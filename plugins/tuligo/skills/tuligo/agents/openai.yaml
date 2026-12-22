@@ -1,0 +1,4 @@
+interface:
+  display_name: "Tuligo"
+  short_description: "精确建模、创意设计、静帧与视频验收"
+  default_prompt: "用 Tuligo 帮我从文字、草图或工程资料制作三维作品。只追问尚未明确的关键选择，每轮问一项，按约定等级分别验收。"

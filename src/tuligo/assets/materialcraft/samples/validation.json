@@ -1,0 +1,1775 @@
+{
+ "bricks_001": {
+  "status": "ok",
+  "channels": {
+   "basecolor": {
+    "file": "basecolor.png",
+    "sha256": "33f00348997a205131202d6a3ac0ca32dcd98aa4be178ea9cc63d78126d32291",
+    "mean": [
+     202.9,
+     177.55,
+     159.41
+    ],
+    "sd": [
+     16.64,
+     21.16,
+     21.62
+    ]
+   },
+   "normal": {
+    "file": "normal.png",
+    "sha256": "473f61de2f99e48c4dcedd8d282a72205638b631998dc04c080bd01b271c58af",
+    "mean": [
+     127.48,
+     127.49,
+     248.57
+    ],
+    "sd": [
+     21.5,
+     32.28,
+     10.27
+    ]
+   },
+   "roughness": {
+    "file": "roughness.png",
+    "sha256": "f0a7075b76a4a6452e0b8dc398d4f2b3ae7e8fbaa7267fb80b390fffd3d77c13",
+    "mean": [
+     148.43,
+     148.43,
+     148.43
+    ],
+    "sd": [
+     22.37,
+     22.37,
+     22.37
+    ]
+   },
+   "metallic": {
+    "file": "metallic.png",
+    "sha256": "69b9cee5b6cc667059704f76228210cda0e83ace087fa2628130df5a803994fb",
+    "mean": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "sd": [
+     0.0,
+     0.0,
+     0.0
+    ]
+   }
+  }
+ },
+ "bricks_005": {
+  "status": "ok",
+  "channels": {
+   "basecolor": {
+    "file": "basecolor.png",
+    "sha256": "d1655adc1fed449ab23afd20fcdfbd596ab40673a0d0179c709d3ea74865b5c2",
+    "mean": [
+     212.64,
+     191.46,
+     173.54
+    ],
+    "sd": [
+     10.62,
+     6.32,
+     10.03
+    ]
+   },
+   "normal": {
+    "file": "normal.png",
+    "sha256": "94bf79401db9220014c6a0fc2565da993b8a480903af7e64792e261bf1881215",
+    "mean": [
+     127.49,
+     127.5,
+     251.35
+    ],
+    "sd": [
+     20.65,
+     21.66,
+     6.27
+    ]
+   },
+   "roughness": {
+    "file": "roughness.png",
+    "sha256": "98ed1299e463fe85b37c67510913ef8519655a32de7f3cc2fc6aea1372613369",
+    "mean": [
+     141.1,
+     141.1,
+     141.1
+    ],
+    "sd": [
+     40.08,
+     40.08,
+     40.08
+    ]
+   },
+   "metallic": {
+    "file": "metallic.png",
+    "sha256": "69b9cee5b6cc667059704f76228210cda0e83ace087fa2628130df5a803994fb",
+    "mean": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "sd": [
+     0.0,
+     0.0,
+     0.0
+    ]
+   }
+  }
+ },
+ "cardboard_001": {
+  "status": "ok",
+  "channels": {
+   "basecolor": {
+    "file": "basecolor.png",
+    "sha256": "45e5b585fbda9d50d640176aacdea03e3e242b654b2c4c757386c34a36e644bb",
+    "mean": [
+     203.76,
+     183.96,
+     157.36
+    ],
+    "sd": [
+     5.42,
+     6.65,
+     8.57
+    ]
+   },
+   "normal": {
+    "file": "normal.png",
+    "sha256": "af0b3e2de8148e4dc5074fafcf566f4594bd24ec587ca10be91baa2fedcca153",
+    "mean": [
+     127.47,
+     127.49,
+     254.11
+    ],
+    "sd": [
+     7.84,
+     13.24,
+     3.78
+    ]
+   },
+   "roughness": {
+    "file": "roughness.png",
+    "sha256": "0578600d62ccaa8e3c9e507e8e78a187b60f39707e0283e705e54cbb1a10e025",
+    "mean": [
+     121.99,
+     121.99,
+     121.99
+    ],
+    "sd": [
+     31.14,
+     31.14,
+     31.14
+    ]
+   },
+   "metallic": {
+    "file": "metallic.png",
+    "sha256": "69b9cee5b6cc667059704f76228210cda0e83ace087fa2628130df5a803994fb",
+    "mean": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "sd": [
+     0.0,
+     0.0,
+     0.0
+    ]
+   }
+  }
+ },
+ "classic_brown_concrete": {
+  "status": "ok",
+  "channels": {
+   "basecolor": {
+    "file": "basecolor.png",
+    "sha256": "36abe2749834fa1d006bacc6c08c784326a585e7ef21af70523fc3d175f8105f",
+    "mean": [
+     224.58,
+     206.89,
+     196.03
+    ],
+    "sd": [
+     3.71,
+     3.14,
+     2.87
+    ]
+   },
+   "normal": {
+    "file": "normal.png",
+    "sha256": "25cb8e16d1fdc89144eaf8e340aabd5dfb4ef48fe74afc8c6b86e13b9cbf4512",
+    "mean": [
+     127.33,
+     127.67,
+     242.74
+    ],
+    "sd": [
+     37.33,
+     37.4,
+     13.7
+    ]
+   },
+   "roughness": {
+    "file": "roughness.png",
+    "sha256": "36776d1e58782dcc064b7b9c10df15eb6782f878c17b1b16259fa30ac9a9683e",
+    "mean": [
+     189.33,
+     189.33,
+     189.33
+    ],
+    "sd": [
+     0.86,
+     0.86,
+     0.86
+    ]
+   },
+   "metallic": {
+    "file": "metallic.png",
+    "sha256": "69b9cee5b6cc667059704f76228210cda0e83ace087fa2628130df5a803994fb",
+    "mean": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "sd": [
+     0.0,
+     0.0,
+     0.0
+    ]
+   }
+  }
+ },
+ "concrete_002": {
+  "status": "ok",
+  "channels": {
+   "basecolor": {
+    "file": "basecolor.png",
+    "sha256": "286c9fd7471b8c9668a5cd049246f5050b929b157429b907a17f0bed5ec1d687",
+    "mean": [
+     197.35,
+     196.81,
+     194.71
+    ],
+    "sd": [
+     19.19,
+     19.21,
+     19.26
+    ]
+   },
+   "normal": {
+    "file": "normal.png",
+    "sha256": "6fc4d55b755ca095b156f618d4f2147372d8eb58e7ffc9dcb56bf4f64dc4b1a3",
+    "mean": [
+     127.32,
+     127.47,
+     230.99
+    ],
+    "sd": [
+     68.73,
+     22.97,
+     17.23
+    ]
+   },
+   "roughness": {
+    "file": "roughness.png",
+    "sha256": "b39cd83180d80dc20cd1abb459aeb98d9661ce3a15f145234f434c972ddf8e1e",
+    "mean": [
+     164.4,
+     164.4,
+     164.4
+    ],
+    "sd": [
+     27.98,
+     27.98,
+     27.98
+    ]
+   },
+   "metallic": {
+    "file": "metallic.png",
+    "sha256": "69b9cee5b6cc667059704f76228210cda0e83ace087fa2628130df5a803994fb",
+    "mean": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "sd": [
+     0.0,
+     0.0,
+     0.0
+    ]
+   }
+  }
+ },
+ "concrete_005": {
+  "status": "ok",
+  "channels": {
+   "basecolor": {
+    "file": "basecolor.png",
+    "sha256": "e25193815a3813ca51756c540517abbe393aecd403c856ff3b7a0948ba20b028",
+    "mean": [
+     175.37,
+     173.49,
+     171.05
+    ],
+    "sd": [
+     16.25,
+     16.69,
+     17.58
+    ]
+   },
+   "normal": {
+    "file": "normal.png",
+    "sha256": "6ce99e8f784e4e20f34bd976869b827755e50cb93d3abbe08100f72745f545c8",
+    "mean": [
+     127.5,
+     127.4,
+     244.73
+    ],
+    "sd": [
+     37.87,
+     30.74,
+     11.4
+    ]
+   },
+   "roughness": {
+    "file": "roughness.png",
+    "sha256": "2d9e03d66c500bf60f9a8bec48daa8d2ab744a7d40c05924f59504b218de8455",
+    "mean": [
+     147.99,
+     147.99,
+     147.99
+    ],
+    "sd": [
+     14.26,
+     14.26,
+     14.26
+    ]
+   },
+   "metallic": {
+    "file": "metallic.png",
+    "sha256": "69b9cee5b6cc667059704f76228210cda0e83ace087fa2628130df5a803994fb",
+    "mean": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "sd": [
+     0.0,
+     0.0,
+     0.0
+    ]
+   }
+  }
+ },
+ "concrete_006": {
+  "status": "ok",
+  "channels": {
+   "basecolor": {
+    "file": "basecolor.png",
+    "sha256": "35ad085fcf8a8cceb9b0d8c8553b519ce332e9355ee2ffab9d293928db0e75d5",
+    "mean": [
+     204.03,
+     204.98,
+     205.07
+    ],
+    "sd": [
+     19.55,
+     19.75,
+     22.28
+    ]
+   },
+   "normal": {
+    "file": "normal.png",
+    "sha256": "544c3870e016d015d0bd892ffb59c800433433bd42e9deca9eb2fff1455c1fa4",
+    "mean": [
+     127.49,
+     127.5,
+     254.57
+    ],
+    "sd": [
+     7.51,
+     8.26,
+     2.03
+    ]
+   },
+   "roughness": {
+    "file": "roughness.png",
+    "sha256": "91582f5e691ec0e09b2ba4f0f782d6da0529e14c6f8414ef84aae6975b9bb26f",
+    "mean": [
+     220.37,
+     220.37,
+     220.37
+    ],
+    "sd": [
+     11.47,
+     11.47,
+     11.47
+    ]
+   },
+   "metallic": {
+    "file": "metallic.png",
+    "sha256": "69b9cee5b6cc667059704f76228210cda0e83ace087fa2628130df5a803994fb",
+    "mean": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "sd": [
+     0.0,
+     0.0,
+     0.0
+    ]
+   }
+  }
+ },
+ "concrete_010": {
+  "status": "ok",
+  "channels": {
+   "basecolor": {
+    "file": "basecolor.png",
+    "sha256": "4d8c9c0daf36b13dca80bef56cccde7b9da9e6d228b78756e6c3092431266936",
+    "mean": [
+     199.73,
+     185.84,
+     181.38
+    ],
+    "sd": [
+     34.36,
+     32.21,
+     31.49
+    ]
+   },
+   "normal": {
+    "file": "normal.png",
+    "sha256": "368ee731959d39d7a5701c1420315d3875f482785424ad5f3703f904d4f9cfbb",
+    "mean": [
+     127.68,
+     127.34,
+     245.62
+    ],
+    "sd": [
+     33.5,
+     33.08,
+     9.46
+    ]
+   },
+   "roughness": {
+    "file": "roughness.png",
+    "sha256": "20c971497d5f90dd341ec91c499d49d9e6000e14cbd9e440fd13712afa94f06a",
+    "mean": [
+     220.08,
+     220.08,
+     220.08
+    ],
+    "sd": [
+     20.2,
+     20.2,
+     20.2
+    ]
+   },
+   "metallic": {
+    "file": "metallic.png",
+    "sha256": "69b9cee5b6cc667059704f76228210cda0e83ace087fa2628130df5a803994fb",
+    "mean": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "sd": [
+     0.0,
+     0.0,
+     0.0
+    ]
+   }
+  }
+ },
+ "concrete_011": {
+  "status": "ok",
+  "channels": {
+   "basecolor": {
+    "file": "basecolor.png",
+    "sha256": "2427cd3c68fe87f9925fdd2ec52a09999c4e7f1dd175d589279f66169913df21",
+    "mean": [
+     215.71,
+     215.23,
+     214.2
+    ],
+    "sd": [
+     9.72,
+     10.24,
+     10.76
+    ]
+   },
+   "normal": {
+    "file": "normal.png",
+    "sha256": "9899a7a0f181bb8301193073663cab64efdcc099efe617f65b62c0214af16f9a",
+    "mean": [
+     127.44,
+     127.56,
+     253.21
+    ],
+    "sd": [
+     15.22,
+     14.95,
+     3.16
+    ]
+   },
+   "roughness": {
+    "file": "roughness.png",
+    "sha256": "d33bffa628bedc2502957e9d8e6faec4e5c92fd89bf0a8ece9512be452e95624",
+    "mean": [
+     212.23,
+     212.23,
+     212.23
+    ],
+    "sd": [
+     37.2,
+     37.2,
+     37.2
+    ]
+   },
+   "metallic": {
+    "file": "metallic.png",
+    "sha256": "69b9cee5b6cc667059704f76228210cda0e83ace087fa2628130df5a803994fb",
+    "mean": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "sd": [
+     0.0,
+     0.0,
+     0.0
+    ]
+   }
+  }
+ },
+ "concrete_044": {
+  "status": "ok",
+  "channels": {
+   "basecolor": {
+    "file": "basecolor.png",
+    "sha256": "44a857a2968b4e3a21563a01f5e6fc14853aab55eb18e1c331d88b07f0ffe4dc",
+    "mean": [
+     167.13,
+     166.93,
+     166.71
+    ],
+    "sd": [
+     6.06,
+     6.24,
+     6.49
+    ]
+   },
+   "normal": {
+    "file": "normal.png",
+    "sha256": "2d84c3f8864c994f4b61d77a4c508cd1304a83872ff6050eee6339eb74aa30f3",
+    "mean": [
+     127.5,
+     127.5,
+     254.99
+    ],
+    "sd": [
+     2.97,
+     2.96,
+     0.08
+    ]
+   },
+   "roughness": {
+    "file": "roughness.png",
+    "sha256": "674b8c3c29df661d216be908bfc486a287bef23c9067bfff687d91dc81ff4daa",
+    "mean": [
+     160.27,
+     160.27,
+     160.27
+    ],
+    "sd": [
+     2.97,
+     2.97,
+     2.97
+    ]
+   },
+   "metallic": {
+    "file": "metallic.png",
+    "sha256": "69b9cee5b6cc667059704f76228210cda0e83ace087fa2628130df5a803994fb",
+    "mean": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "sd": [
+     0.0,
+     0.0,
+     0.0
+    ]
+   }
+  }
+ },
+ "concrete_070": {
+  "status": "ok",
+  "channels": {
+   "basecolor": {
+    "file": "basecolor.png",
+    "sha256": "3be407b78df01fb3cefba03321ef715919e0856ffc06a65592694b2b00b5629d",
+    "mean": [
+     198.46,
+     188.81,
+     177.93
+    ],
+    "sd": [
+     8.03,
+     8.62,
+     9.38
+    ]
+   },
+   "normal": {
+    "file": "normal.png",
+    "sha256": "c12bc2e13aad853cd6ac2357519d41dc1d8f31604895c799777cbd944b47da55",
+    "mean": [
+     127.51,
+     127.5,
+     253.2
+    ],
+    "sd": [
+     14.7,
+     15.56,
+     2.1
+    ]
+   },
+   "roughness": {
+    "file": "roughness.png",
+    "sha256": "9357c50dfa3cdc5dafb2fb999910fdcf94f5c84e239c60b3f6625773d3b458d9",
+    "mean": [
+     202.0,
+     202.0,
+     202.0
+    ],
+    "sd": [
+     8.2,
+     8.2,
+     8.2
+    ]
+   },
+   "metallic": {
+    "file": "metallic.png",
+    "sha256": "69b9cee5b6cc667059704f76228210cda0e83ace087fa2628130df5a803994fb",
+    "mean": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "sd": [
+     0.0,
+     0.0,
+     0.0
+    ]
+   }
+  }
+ },
+ "concrete_pavement": {
+  "status": "ok",
+  "channels": {
+   "basecolor": {
+    "file": "basecolor.png",
+    "sha256": "d3e77235f7f4948fa89586e10fc69cf77f693e458a6073a8581391d08e602ec3",
+    "mean": [
+     167.9,
+     167.62,
+     164.51
+    ],
+    "sd": [
+     17.98,
+     17.76,
+     22.74
+    ]
+   },
+   "normal": {
+    "file": "normal.png",
+    "sha256": "e9d814be99304ce223e87af573e5caa7516ac7717367c5aaece8cc617ea03d66",
+    "mean": [
+     127.57,
+     127.41,
+     247.58
+    ],
+    "sd": [
+     29.13,
+     29.18,
+     12.26
+    ]
+   },
+   "roughness": {
+    "file": "roughness.png",
+    "sha256": "b26951637a484549e3290d226eb01d0cfc4c29302d31c8e066fc89c60ccfd614",
+    "mean": [
+     110.94,
+     110.94,
+     110.94
+    ],
+    "sd": [
+     36.53,
+     36.53,
+     36.53
+    ]
+   },
+   "metallic": {
+    "file": "metallic.png",
+    "sha256": "69b9cee5b6cc667059704f76228210cda0e83ace087fa2628130df5a803994fb",
+    "mean": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "sd": [
+     0.0,
+     0.0,
+     0.0
+    ]
+   }
+  }
+ },
+ "fabric_002": {
+  "status": "ok",
+  "channels": {
+   "basecolor": {
+    "file": "basecolor.png",
+    "sha256": "6573b999e6ba3144106af878774717914ae6425d63f821109c73e3fda89c8d2c",
+    "mean": [
+     163.94,
+     130.44,
+     26.95
+    ],
+    "sd": [
+     39.91,
+     34.07,
+     26.72
+    ]
+   },
+   "normal": {
+    "file": "normal.png",
+    "sha256": "138e935a762f3678b9aea59cbff3c5ede42d09088a22d2cbc0b09aa577311f92",
+    "mean": [
+     127.5,
+     127.49,
+     254.52
+    ],
+    "sd": [
+     3.45,
+     11.37,
+     0.86
+    ]
+   },
+   "roughness": {
+    "file": "roughness.png",
+    "sha256": "d7a879cec2a118ff76bdc58b69b83d98af06fa357e3d5bfaa9b44db99f77605a",
+    "mean": [
+     142.31,
+     142.31,
+     142.31
+    ],
+    "sd": [
+     3.92,
+     3.92,
+     3.92
+    ]
+   },
+   "metallic": {
+    "file": "metallic.png",
+    "sha256": "69b9cee5b6cc667059704f76228210cda0e83ace087fa2628130df5a803994fb",
+    "mean": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "sd": [
+     0.0,
+     0.0,
+     0.0
+    ]
+   }
+  }
+ },
+ "fabric_009": {
+  "status": "ok",
+  "channels": {
+   "basecolor": {
+    "file": "basecolor.png",
+    "sha256": "9643cd75beb353b2844241db4c83a17495461261a7abe7382d9df6123d39f128",
+    "mean": [
+     164.41,
+     147.05,
+     134.04
+    ],
+    "sd": [
+     8.47,
+     8.29,
+     8.3
+    ]
+   },
+   "normal": {
+    "file": "normal.png",
+    "sha256": "9a8729d5f67148accfebd620831dd35b8d71750ef5ce3b4a1ebb1cf1d8d73b56",
+    "mean": [
+     127.44,
+     127.45,
+     254.95
+    ],
+    "sd": [
+     4.62,
+     3.07,
+     0.38
+    ]
+   },
+   "roughness": {
+    "file": "roughness.png",
+    "sha256": "489573847ab16d420ad2ecf7bec9dccfac5e478ebe05816dad0562d2b2cf11db",
+    "mean": [
+     212.39,
+     212.39,
+     212.39
+    ],
+    "sd": [
+     2.07,
+     2.07,
+     2.07
+    ]
+   },
+   "metallic": {
+    "file": "metallic.png",
+    "sha256": "69b9cee5b6cc667059704f76228210cda0e83ace087fa2628130df5a803994fb",
+    "mean": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "sd": [
+     0.0,
+     0.0,
+     0.0
+    ]
+   }
+  }
+ },
+ "fabric_025": {
+  "status": "ok",
+  "channels": {
+   "basecolor": {
+    "file": "basecolor.png",
+    "sha256": "db725fedac3879eeab77d479c298f09a5dd9ce45b548e4983244ae4acaeefec8",
+    "mean": [
+     202.83,
+     196.13,
+     198.74
+    ],
+    "sd": [
+     7.5,
+     7.84,
+     7.7
+    ]
+   },
+   "normal": {
+    "file": "normal.png",
+    "sha256": "883f5a1f0b38306a8d301a041b9fb07c1848ee339474e65e0964af78746bd8c6",
+    "mean": [
+     127.5,
+     127.5,
+     255.0
+    ],
+    "sd": [
+     0.81,
+     0.92,
+     0.0
+    ]
+   },
+   "roughness": {
+    "file": "roughness.png",
+    "sha256": "0593c18edb33b39254e6cd45de528af4458aa8ff0aed9fa52235897fe8c2de0c",
+    "mean": [
+     249.39,
+     249.39,
+     249.39
+    ],
+    "sd": [
+     3.87,
+     3.87,
+     3.87
+    ]
+   },
+   "metallic": {
+    "file": "metallic.png",
+    "sha256": "69b9cee5b6cc667059704f76228210cda0e83ace087fa2628130df5a803994fb",
+    "mean": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "sd": [
+     0.0,
+     0.0,
+     0.0
+    ]
+   }
+  }
+ },
+ "gravel": {
+  "status": "ok",
+  "channels": {
+   "basecolor": {
+    "file": "basecolor.png",
+    "sha256": "83056d609dc80d6ae3f4c25158a961103038b5c27b3a589e13af80b0e08f0bdd",
+    "mean": [
+     207.6,
+     203.53,
+     196.26
+    ],
+    "sd": [
+     14.09,
+     14.22,
+     14.45
+    ]
+   },
+   "normal": {
+    "file": "normal.png",
+    "sha256": "94a3defd17678619ba63ab01361c25fb014d1f346a3820e53c61474cf1eef06d",
+    "mean": [
+     127.79,
+     127.22,
+     244.83
+    ],
+    "sd": [
+     34.27,
+     34.32,
+     11.77
+    ]
+   },
+   "roughness": {
+    "file": "roughness.png",
+    "sha256": "d60606be3e25f9ea1fb50f2182f45b740cf2af0adfef84853266c7e6a7754058",
+    "mean": [
+     145.04,
+     145.04,
+     145.04
+    ],
+    "sd": [
+     18.05,
+     18.05,
+     18.05
+    ]
+   },
+   "metallic": {
+    "file": "metallic.png",
+    "sha256": "69b9cee5b6cc667059704f76228210cda0e83ace087fa2628130df5a803994fb",
+    "mean": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "sd": [
+     0.0,
+     0.0,
+     0.0
+    ]
+   }
+  }
+ },
+ "metal_002": {
+  "status": "ok",
+  "channels": {
+   "basecolor": {
+    "file": "basecolor.png",
+    "sha256": "844f10597ba7710d708221067d7fb2e3f6e5f21069b38e1117a3edc96373c455",
+    "mean": [
+     173.37,
+     163.85,
+     155.4
+    ],
+    "sd": [
+     23.1,
+     25.9,
+     28.55
+    ]
+   },
+   "normal": {
+    "file": "normal.png",
+    "sha256": "d597422fa11670c51cf45f1f62d43acb1d1ce20271b295542e3c90680a0d8c4f",
+    "mean": [
+     127.48,
+     127.51,
+     254.26
+    ],
+    "sd": [
+     9.57,
+     9.49,
+     3.52
+    ]
+   },
+   "roughness": {
+    "file": "roughness.png",
+    "sha256": "0d30b625fd8e736016e96e18e7f5b1a997abe319163fd049a975a1bd9b165c0b",
+    "mean": [
+     101.63,
+     101.63,
+     101.63
+    ],
+    "sd": [
+     14.73,
+     14.73,
+     14.73
+    ]
+   },
+   "metallic": {
+    "file": "metallic.png",
+    "sha256": "137c9af7c95c8a3f26b144c2deb84df7be8e1ef9b8006fe7a891e9939cecd1fd",
+    "mean": [
+     156.41,
+     156.41,
+     156.41
+    ],
+    "sd": [
+     46.02,
+     46.02,
+     46.02
+    ]
+   }
+  }
+ },
+ "metal_003": {
+  "status": "ok",
+  "channels": {
+   "basecolor": {
+    "file": "basecolor.png",
+    "sha256": "6613e86cf226db521dc7a234a31540704738ab831a1bfb40e2e5643aacac34a8",
+    "mean": [
+     208.87,
+     208.81,
+     208.75
+    ],
+    "sd": [
+     6.12,
+     6.2,
+     6.28
+    ]
+   },
+   "normal": {
+    "file": "normal.png",
+    "sha256": "da07d856dfc27af71517fe57b97ecb469041f8537486e9f4537d239c348e20fb",
+    "mean": [
+     127.5,
+     127.5,
+     255.0
+    ],
+    "sd": [
+     1.67,
+     1.57,
+     0.0
+    ]
+   },
+   "roughness": {
+    "file": "roughness.png",
+    "sha256": "ce48de529f968e6e31d8b8e508a5f67485efafbe3c97a2674154f45d6c62cfb3",
+    "mean": [
+     82.5,
+     82.5,
+     82.5
+    ],
+    "sd": [
+     6.32,
+     6.32,
+     6.32
+    ]
+   },
+   "metallic": {
+    "file": "metallic.png",
+    "sha256": "d03d2fccfb06b2e7e14b5791fd3886ab694f61ca1348e16caf9b96c779d6dcd1",
+    "mean": [
+     255.0,
+     255.0,
+     255.0
+    ],
+    "sd": [
+     0.0,
+     0.0,
+     0.0
+    ]
+   }
+  }
+ },
+ "metal_006": {
+  "status": "ok",
+  "channels": {
+   "basecolor": {
+    "file": "basecolor.png",
+    "sha256": "33053fb8e67a8424b2ce44f9c4667b391682c9300674f9a943c7906a9120e1cb",
+    "mean": [
+     158.84,
+     165.73,
+     172.74
+    ],
+    "sd": [
+     3.01,
+     3.12,
+     3.51
+    ]
+   },
+   "normal": {
+    "file": "normal.png",
+    "sha256": "d86e374e9dc737864d5cfa3a6ab3a377c707a0f953ff22f6e905882c97489839",
+    "mean": [
+     127.48,
+     127.49,
+     255.0
+    ],
+    "sd": [
+     0.52,
+     0.53,
+     0.0
+    ]
+   },
+   "roughness": {
+    "file": "roughness.png",
+    "sha256": "a66340c1eab50843fd70ded6ea792222e78530af2771301de5bc3e14c9465a13",
+    "mean": [
+     60.21,
+     60.21,
+     60.21
+    ],
+    "sd": [
+     3.78,
+     3.78,
+     3.78
+    ]
+   },
+   "metallic": {
+    "file": "metallic.png",
+    "sha256": "2df90bdaf654505fb2d0265dccf25bbafff1006563fca2aa4de5398819f496d4",
+    "mean": [
+     252.0,
+     252.0,
+     252.0
+    ],
+    "sd": [
+     9.42,
+     9.42,
+     9.42
+    ]
+   }
+  }
+ },
+ "metal_plate_001": {
+  "status": "ok",
+  "channels": {
+   "basecolor": {
+    "file": "basecolor.png",
+    "sha256": "09aa1cbb88bdc79aecab7f3af187c34cd3dfcd297d556d307e24e7d1909f6176",
+    "mean": [
+     170.43,
+     151.98,
+     140.89
+    ],
+    "sd": [
+     18.59,
+     15.85,
+     16.07
+    ]
+   },
+   "normal": {
+    "file": "normal.png",
+    "sha256": "d6e43d885821befc46eed34765178e1696508a6618ca51dbef46e8d30a1221ea",
+    "mean": [
+     127.51,
+     127.49,
+     254.51
+    ],
+    "sd": [
+     8.41,
+     8.35,
+     1.22
+    ]
+   },
+   "roughness": {
+    "file": "roughness.png",
+    "sha256": "de21e5033e863766cb7e90bfad841a3a6a3bd89a11fc2d2207edefd8b98f48df",
+    "mean": [
+     154.54,
+     154.54,
+     154.54
+    ],
+    "sd": [
+     49.03,
+     49.03,
+     49.03
+    ]
+   },
+   "metallic": {
+    "file": "metallic.png",
+    "sha256": "48df589ab74f2a9e0e58195a8eb6d55920b87df42f15d371fc4b6436ffa96010",
+    "mean": [
+     41.6,
+     41.6,
+     41.6
+    ],
+    "sd": [
+     53.88,
+     53.88,
+     53.88
+    ]
+   }
+  }
+ },
+ "metal_plate_004": {
+  "status": "ok",
+  "channels": {
+   "basecolor": {
+    "file": "basecolor.png",
+    "sha256": "4ea4b17315f43405b123623cf820a2c7b885bf978c24c8efe576b7beacd5e0dd",
+    "mean": [
+     177.41,
+     172.51,
+     167.38
+    ],
+    "sd": [
+     38.02,
+     43.13,
+     46.84
+    ]
+   },
+   "normal": {
+    "file": "normal.png",
+    "sha256": "47709da12f3a191d110cebccf199a2116b35e7d76831a67654b8a63f2c0d864a",
+    "mean": [
+     127.5,
+     127.36,
+     251.32
+    ],
+    "sd": [
+     2.7,
+     30.3,
+     2.82
+    ]
+   },
+   "roughness": {
+    "file": "roughness.png",
+    "sha256": "6e806055b476e8a80ea04b425701cd42592b70b56e29eb9777f523e490915cb9",
+    "mean": [
+     112.0,
+     112.0,
+     112.0
+    ],
+    "sd": [
+     15.74,
+     15.74,
+     15.74
+    ]
+   },
+   "metallic": {
+    "file": "metallic.png",
+    "sha256": "1a2c0ec036a1e86fcb198217861c6c6da86869dc8486584ca2e4566ea7cf6369",
+    "mean": [
+     142.97,
+     142.97,
+     142.97
+    ],
+    "sd": [
+     116.19,
+     116.19,
+     116.19
+    ]
+   }
+  }
+ },
+ "old_painted_planks": {
+  "status": "ok",
+  "channels": {
+   "basecolor": {
+    "file": "basecolor.png",
+    "sha256": "79873d3be3ef5d107b92e6f53a668d1ec705bb9825181d14c2c2690305417030",
+    "mean": [
+     181.66,
+     182.92,
+     175.66
+    ],
+    "sd": [
+     20.88,
+     20.48,
+     19.83
+    ]
+   },
+   "normal": {
+    "file": "normal.png",
+    "sha256": "197b5b319a0b714253ca447be248c39cb7008ab4bda491a1ebf8f0a0b588791c",
+    "mean": [
+     127.5,
+     123.05,
+     252.28
+    ],
+    "sd": [
+     1.72,
+     21.98,
+     11.5
+    ]
+   },
+   "roughness": {
+    "file": "roughness.png",
+    "sha256": "e9c91bcf9e60cf96464ac84782785413f97137806307bf5c42272fed0a4c87d5",
+    "mean": [
+     80.12,
+     80.12,
+     80.12
+    ],
+    "sd": [
+     24.36,
+     24.36,
+     24.36
+    ]
+   },
+   "metallic": {
+    "file": "metallic.png",
+    "sha256": "b2b9e1ff565beec38ddb6b672305f48a49b2639ada75b39ee91c9ae6273c65f6",
+    "mean": [
+     0.39,
+     0.39,
+     0.39
+    ],
+    "sd": [
+     9.91,
+     9.91,
+     9.91
+    ]
+   }
+  }
+ },
+ "paper_005": {
+  "status": "ok",
+  "channels": {
+   "basecolor": {
+    "file": "basecolor.png",
+    "sha256": "449f284990d7c51e29cc470c062c59f216d32861303f61d08fbed9f4d433dff4",
+    "mean": [
+     245.63,
+     223.14,
+     183.87
+    ],
+    "sd": [
+     2.21,
+     3.08,
+     6.21
+    ]
+   },
+   "normal": {
+    "file": "normal.png",
+    "sha256": "7c18d740d2d68992061ce932aad2fecadeaea3b667a5b94a419422c154b57da0",
+    "mean": [
+     127.47,
+     127.5,
+     254.07
+    ],
+    "sd": [
+     7.95,
+     13.62,
+     2.42
+    ]
+   },
+   "roughness": {
+    "file": "roughness.png",
+    "sha256": "c81ad2332c218f8346dc038f93e4011038c0c950c2f2fe863faaec2b2fd9d370",
+    "mean": [
+     140.07,
+     140.07,
+     140.07
+    ],
+    "sd": [
+     7.2,
+     7.2,
+     7.2
+    ]
+   },
+   "metallic": {
+    "file": "metallic.png",
+    "sha256": "69b9cee5b6cc667059704f76228210cda0e83ace087fa2628130df5a803994fb",
+    "mean": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "sd": [
+     0.0,
+     0.0,
+     0.0
+    ]
+   }
+  }
+ },
+ "rough_concrete_with_lines": {
+  "status": "ok",
+  "channels": {
+   "basecolor": {
+    "file": "basecolor.png",
+    "sha256": "d43f0df606a90f8690c821bab79af371ce42f851f4398eb0ff54dc9efeac4a16",
+    "mean": [
+     165.19,
+     165.19,
+     161.85
+    ],
+    "sd": [
+     6.15,
+     6.15,
+     6.21
+    ]
+   },
+   "normal": {
+    "file": "normal.png",
+    "sha256": "cf0777a66801d3020b0d033f3cd2f2c41a10e453ab5efbdb7401b36436532c48",
+    "mean": [
+     127.36,
+     127.38,
+     253.29
+    ],
+    "sd": [
+     4.82,
+     20.28,
+     2.76
+    ]
+   },
+   "roughness": {
+    "file": "roughness.png",
+    "sha256": "00004d21c8281e8cc2d4f8c33ed0bbf0ad6bbc9773b6bc7cf1d6b2e04c71e2fd",
+    "mean": [
+     199.04,
+     199.04,
+     199.04
+    ],
+    "sd": [
+     44.86,
+     44.86,
+     44.86
+    ]
+   },
+   "metallic": {
+    "file": "metallic.png",
+    "sha256": "69b9cee5b6cc667059704f76228210cda0e83ace087fa2628130df5a803994fb",
+    "mean": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "sd": [
+     0.0,
+     0.0,
+     0.0
+    ]
+   }
+  }
+ },
+ "tiles_002": {
+  "status": "ok",
+  "channels": {
+   "basecolor": {
+    "file": "basecolor.png",
+    "sha256": "49b87fec14b6e9936d1cdb13111f3083ebf683a969f8a2fc64bbab082e7f255a",
+    "mean": [
+     181.7,
+     182.31,
+     174.48
+    ],
+    "sd": [
+     27.8,
+     16.83,
+     17.93
+    ]
+   },
+   "normal": {
+    "file": "normal.png",
+    "sha256": "9018a9b783b78862cf5aa704eff161c47a3586fffcfbe05634a65a4106b3fed7",
+    "mean": [
+     127.6,
+     127.31,
+     240.66
+    ],
+    "sd": [
+     36.1,
+     35.99,
+     29.44
+    ]
+   },
+   "roughness": {
+    "file": "roughness.png",
+    "sha256": "1fb9d1758ff03f9874b4be4c1e816aad316c6e9ee62686b93f313aa60851f8c9",
+    "mean": [
+     133.73,
+     133.73,
+     133.73
+    ],
+    "sd": [
+     24.84,
+     24.84,
+     24.84
+    ]
+   },
+   "metallic": {
+    "file": "metallic.png",
+    "sha256": "69b9cee5b6cc667059704f76228210cda0e83ace087fa2628130df5a803994fb",
+    "mean": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "sd": [
+     0.0,
+     0.0,
+     0.0
+    ]
+   }
+  }
+ },
+ "tiles_003": {
+  "status": "ok",
+  "channels": {
+   "basecolor": {
+    "file": "basecolor.png",
+    "sha256": "3b9e2aed3ee5d89e6347068675eef54dd4bd3620f4cf0c36cf8674596eeeb4dc",
+    "mean": [
+     213.02,
+     187.88,
+     176.91
+    ],
+    "sd": [
+     18.71,
+     11.59,
+     14.21
+    ]
+   },
+   "normal": {
+    "file": "normal.png",
+    "sha256": "e22a5c80190bcc13cee87395117865b6e148135f1e7c7e6c906374a82a3404c6",
+    "mean": [
+     127.52,
+     127.5,
+     250.07
+    ],
+    "sd": [
+     22.88,
+     22.96,
+     13.64
+    ]
+   },
+   "roughness": {
+    "file": "roughness.png",
+    "sha256": "6fc604bc3495c171075192b49bfc4632e76a1f95ff7b125ec6c8b63914ae924c",
+    "mean": [
+     100.73,
+     100.73,
+     100.73
+    ],
+    "sd": [
+     33.03,
+     33.03,
+     33.03
+    ]
+   },
+   "metallic": {
+    "file": "metallic.png",
+    "sha256": "69b9cee5b6cc667059704f76228210cda0e83ace087fa2628130df5a803994fb",
+    "mean": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "sd": [
+     0.0,
+     0.0,
+     0.0
+    ]
+   }
+  }
+ },
+ "tiles_008": {
+  "status": "ok",
+  "channels": {
+   "basecolor": {
+    "file": "basecolor.png",
+    "sha256": "263c70ed47f529b5686de3fd1d4b2aa9ade7b474c643477100e94fb09ac30cd8",
+    "mean": [
+     211.62,
+     208.33,
+     203.73
+    ],
+    "sd": [
+     16.64,
+     15.6,
+     15.43
+    ]
+   },
+   "normal": {
+    "file": "normal.png",
+    "sha256": "b3f04686ed587c3d0913f23dfa25fe080e7b8a8423dbaa458e42c07ae9fee3b7",
+    "mean": [
+     127.48,
+     127.53,
+     247.29
+    ],
+    "sd": [
+     28.77,
+     28.76,
+     16.18
+    ]
+   },
+   "roughness": {
+    "file": "roughness.png",
+    "sha256": "dc6a294378e7f365811a46bc8aa33b39529e73077b04acb4087db7eabadd0273",
+    "mean": [
+     132.16,
+     132.16,
+     132.16
+    ],
+    "sd": [
+     31.02,
+     31.02,
+     31.02
+    ]
+   },
+   "metallic": {
+    "file": "metallic.png",
+    "sha256": "69b9cee5b6cc667059704f76228210cda0e83ace087fa2628130df5a803994fb",
+    "mean": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "sd": [
+     0.0,
+     0.0,
+     0.0
+    ]
+   }
+  }
+ },
+ "tiles_011": {
+  "status": "ok",
+  "channels": {
+   "basecolor": {
+    "file": "basecolor.png",
+    "sha256": "7ace97efc10ceb2697f7e7dcaf9ced1468b80e88ab3bc89b5284dd47b9971246",
+    "mean": [
+     199.67,
+     175.07,
+     161.56
+    ],
+    "sd": [
+     6.42,
+     10.55,
+     12.88
+    ]
+   },
+   "normal": {
+    "file": "normal.png",
+    "sha256": "dbea0844ca8723d2de297d84efb6d5991f3645d121d1ce9d32a15b990c4bb545",
+    "mean": [
+     127.49,
+     127.49,
+     252.1
+    ],
+    "sd": [
+     17.91,
+     18.04,
+     10.2
+    ]
+   },
+   "roughness": {
+    "file": "roughness.png",
+    "sha256": "903fd8ff10f4c6f0902c457d7050602404fbfc4b767586801c2bed9d56767632",
+    "mean": [
+     97.82,
+     97.82,
+     97.82
+    ],
+    "sd": [
+     25.26,
+     25.26,
+     25.26
+    ]
+   },
+   "metallic": {
+    "file": "metallic.png",
+    "sha256": "69b9cee5b6cc667059704f76228210cda0e83ace087fa2628130df5a803994fb",
+    "mean": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "sd": [
+     0.0,
+     0.0,
+     0.0
+    ]
+   }
+  }
+ },
+ "tiles_025": {
+  "status": "ok",
+  "channels": {
+   "basecolor": {
+    "file": "basecolor.png",
+    "sha256": "30ee7550b3f3ba46f486c7964cae9bf26408b5b4a2347f899ab360a73484d25c",
+    "mean": [
+     208.97,
+     205.11,
+     201.43
+    ],
+    "sd": [
+     14.29,
+     14.65,
+     14.94
+    ]
+   },
+   "normal": {
+    "file": "normal.png",
+    "sha256": "6ce2f34528559f988da85bf7034d54e6f3b747f8748d47a02a55e56d1e405233",
+    "mean": [
+     127.39,
+     127.42,
+     232.96
+    ],
+    "sd": [
+     47.78,
+     47.32,
+     24.77
+    ]
+   },
+   "roughness": {
+    "file": "roughness.png",
+    "sha256": "a46576857f8c5b4dbdcbffbe516d8203bc57657003e9cd65fce099ae9de4a404",
+    "mean": [
+     211.19,
+     211.19,
+     211.19
+    ],
+    "sd": [
+     9.35,
+     9.35,
+     9.35
+    ]
+   },
+   "metallic": {
+    "file": "metallic.png",
+    "sha256": "69b9cee5b6cc667059704f76228210cda0e83ace087fa2628130df5a803994fb",
+    "mean": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "sd": [
+     0.0,
+     0.0,
+     0.0
+    ]
+   }
+  }
+ },
+ "wood_american_cherry": {
+  "status": "review",
+  "message": "work\\mc\\previews\\wood_american_cherry\\export.log error: `material.cook`: graph `wood_american_cherry`, node 53: unsupported node `motionblur`\n"
+ }
+}

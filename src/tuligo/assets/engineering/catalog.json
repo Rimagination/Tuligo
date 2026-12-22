@@ -1,0 +1,746 @@
+{
+ "mat.mc.cast@1": {
+  "unit": "m",
+  "source": "https://github.com/storytold/materialcraft/blob/6c107abd18158fc31d986316f3ad6ac323ed809d/assets/sbs/materials/pbr/concrete_005.mcraft",
+  "license": "MIT OR Apache-2.0 · MaterialCraft / see ATTRIBUTION.md",
+  "file": "mat.mc.cast@1/basecolor.png",
+  "sha256": "dc7c68d30f50c6a8ba228e719813faf5fc4b3521299a09c597f8c5bd617e9531",
+  "kind": "material",
+  "tags": [
+   "MaterialCraft",
+   "concrete_005",
+   "混凝土",
+   "池壁",
+   "水工"
+  ],
+  "use": "构筑物清水混凝土",
+  "tile_m": 9.6,
+  "channels": {
+   "normal": "mat.mc.cast.normal@1",
+   "roughness": "mat.mc.cast.roughness@1",
+   "metallic": "mat.mc.cast.metallic@1"
+  },
+  "companions": [
+   "mat.mc.cast.normal@1",
+   "mat.mc.cast.roughness@1",
+   "mat.mc.cast.metallic@1"
+  ],
+  "normal_format": "OpenGL",
+  "resolution": 1024,
+  "params": {
+   "normal_format": 1,
+   "frame": false,
+   "holes_amount": 0.1,
+   "cracks": 0.02,
+   "wet": 0.19,
+   "white_stains": 0.17
+  },
+  "source_sha256": "bf56b6030e9ef49244b58dcc5a493385d60b865b3f5b61c832d3b6972d2a40eb"
+ },
+ "mat.mc.cast.normal@1": {
+  "unit": "m",
+  "source": "https://github.com/storytold/materialcraft/blob/6c107abd18158fc31d986316f3ad6ac323ed809d/assets/sbs/materials/pbr/concrete_005.mcraft",
+  "license": "MIT OR Apache-2.0 · MaterialCraft / see ATTRIBUTION.md",
+  "file": "mat.mc.cast@1/normal.png",
+  "sha256": "8ccca7994120484bb2afef7de65f2d00a9da76364ba9d65057364f9e659ff534",
+  "kind": "texture",
+  "tags": [
+   "mat.mc.cast@1",
+   "normal"
+  ],
+  "use": "normal"
+ },
+ "mat.mc.cast.roughness@1": {
+  "unit": "m",
+  "source": "https://github.com/storytold/materialcraft/blob/6c107abd18158fc31d986316f3ad6ac323ed809d/assets/sbs/materials/pbr/concrete_005.mcraft",
+  "license": "MIT OR Apache-2.0 · MaterialCraft / see ATTRIBUTION.md",
+  "file": "mat.mc.cast@1/roughness.png",
+  "sha256": "8089e5a8e7066717660c1885bec8f125ab1954caa7234b925a8edbaedb86cb25",
+  "kind": "texture",
+  "tags": [
+   "mat.mc.cast@1",
+   "roughness"
+  ],
+  "use": "roughness"
+ },
+ "mat.mc.cast.metallic@1": {
+  "unit": "m",
+  "source": "https://github.com/storytold/materialcraft/blob/6c107abd18158fc31d986316f3ad6ac323ed809d/assets/sbs/materials/pbr/concrete_005.mcraft",
+  "license": "MIT OR Apache-2.0 · MaterialCraft / see ATTRIBUTION.md",
+  "file": "mat.mc.cast@1/metallic.png",
+  "sha256": "60901dddef8b2eec52f4945f113bcb8554aadbee67c6c0f65ec6007acdf7b48d",
+  "kind": "texture",
+  "tags": [
+   "mat.mc.cast@1",
+   "metallic"
+  ],
+  "use": "metallic"
+ },
+ "mat.mc.precast@1": {
+  "unit": "m",
+  "source": "https://github.com/storytold/materialcraft/blob/6c107abd18158fc31d986316f3ad6ac323ed809d/assets/sbs/materials/pbr/concrete_011.mcraft",
+  "license": "MIT OR Apache-2.0 · MaterialCraft / see ATTRIBUTION.md",
+  "file": "mat.mc.precast@1/basecolor.png",
+  "sha256": "277acc1d72c606f78531d260f99e583d65f2b597d8332ed857c33861cd09cdb9",
+  "kind": "material",
+  "tags": [
+   "MaterialCraft",
+   "concrete_011",
+   "压顶",
+   "混凝土",
+   "路缘石"
+  ],
+  "use": "预制混凝土压顶",
+  "tile_m": 2.4,
+  "channels": {
+   "normal": "mat.mc.precast.normal@1",
+   "roughness": "mat.mc.precast.roughness@1",
+   "metallic": "mat.mc.precast.metallic@1"
+  },
+  "companions": [
+   "mat.mc.precast.normal@1",
+   "mat.mc.precast.roughness@1",
+   "mat.mc.precast.metallic@1"
+  ],
+  "normal_format": "OpenGL",
+  "resolution": 512,
+  "params": {
+   "normal_format": 1,
+   "weathering": 0.07,
+   "pebbles": 0.2
+  },
+  "source_sha256": "f19769998b2da69ad8009c7b12c103d4b3b8b772abc306ceca68afe7799c4d1c"
+ },
+ "mat.mc.precast.normal@1": {
+  "unit": "m",
+  "source": "https://github.com/storytold/materialcraft/blob/6c107abd18158fc31d986316f3ad6ac323ed809d/assets/sbs/materials/pbr/concrete_011.mcraft",
+  "license": "MIT OR Apache-2.0 · MaterialCraft / see ATTRIBUTION.md",
+  "file": "mat.mc.precast@1/normal.png",
+  "sha256": "26138578e4ffb9c3803adef0c50ddc01bac630baeb125e6d5c46ce22f7c6c0ec",
+  "kind": "texture",
+  "tags": [
+   "mat.mc.precast@1",
+   "normal"
+  ],
+  "use": "normal"
+ },
+ "mat.mc.precast.roughness@1": {
+  "unit": "m",
+  "source": "https://github.com/storytold/materialcraft/blob/6c107abd18158fc31d986316f3ad6ac323ed809d/assets/sbs/materials/pbr/concrete_011.mcraft",
+  "license": "MIT OR Apache-2.0 · MaterialCraft / see ATTRIBUTION.md",
+  "file": "mat.mc.precast@1/roughness.png",
+  "sha256": "5df5069d768e3d50dfcfb23ef6f77e25a78e13b54956c68aadcdc8ecf5222d5b",
+  "kind": "texture",
+  "tags": [
+   "mat.mc.precast@1",
+   "roughness"
+  ],
+  "use": "roughness"
+ },
+ "mat.mc.precast.metallic@1": {
+  "unit": "m",
+  "source": "https://github.com/storytold/materialcraft/blob/6c107abd18158fc31d986316f3ad6ac323ed809d/assets/sbs/materials/pbr/concrete_011.mcraft",
+  "license": "MIT OR Apache-2.0 · MaterialCraft / see ATTRIBUTION.md",
+  "file": "mat.mc.precast@1/metallic.png",
+  "sha256": "4ebc6813f3020382b24a48347b36b8d7d3f8c0351786f602f0470cf84ddb7879",
+  "kind": "texture",
+  "tags": [
+   "mat.mc.precast@1",
+   "metallic"
+  ],
+  "use": "metallic"
+ },
+ "mat.mc.walk@1": {
+  "unit": "m",
+  "source": "https://github.com/storytold/materialcraft/blob/6c107abd18158fc31d986316f3ad6ac323ed809d/assets/sbs/materials/pbr/concrete_pavement.mcraft",
+  "license": "MIT OR Apache-2.0 · MaterialCraft / see ATTRIBUTION.md",
+  "file": "mat.mc.walk@1/basecolor.png",
+  "sha256": "33f1645bb6ab2e9fef53abb889b7777e2c24281b9e8e35477754aa20562a2d09",
+  "kind": "material",
+  "tags": [
+   "MaterialCraft",
+   "concrete_pavement",
+   "铺装",
+   "步道",
+   "混凝土"
+  ],
+  "use": "检修步道板",
+  "tile_m": 4.2,
+  "channels": {
+   "normal": "mat.mc.walk.normal@1",
+   "roughness": "mat.mc.walk.roughness@1",
+   "metallic": "mat.mc.walk.metallic@1"
+  },
+  "companions": [
+   "mat.mc.walk.normal@1",
+   "mat.mc.walk.roughness@1",
+   "mat.mc.walk.metallic@1"
+  ],
+  "normal_format": "OpenGL",
+  "resolution": 1024,
+  "params": {
+   "normal_format": 1,
+   "disorder": 0.08,
+   "edge_warp": 0.05
+  },
+  "source_sha256": "37abf5869373c563c27701ff283f996b21795cd3c6d8a5a2e8dbb30b367aef76"
+ },
+ "mat.mc.walk.normal@1": {
+  "unit": "m",
+  "source": "https://github.com/storytold/materialcraft/blob/6c107abd18158fc31d986316f3ad6ac323ed809d/assets/sbs/materials/pbr/concrete_pavement.mcraft",
+  "license": "MIT OR Apache-2.0 · MaterialCraft / see ATTRIBUTION.md",
+  "file": "mat.mc.walk@1/normal.png",
+  "sha256": "0f409e19d7fbafaf77b6a10a55daad7b29dbce4db12b99a97bdbc9dbf704c684",
+  "kind": "texture",
+  "tags": [
+   "mat.mc.walk@1",
+   "normal"
+  ],
+  "use": "normal"
+ },
+ "mat.mc.walk.roughness@1": {
+  "unit": "m",
+  "source": "https://github.com/storytold/materialcraft/blob/6c107abd18158fc31d986316f3ad6ac323ed809d/assets/sbs/materials/pbr/concrete_pavement.mcraft",
+  "license": "MIT OR Apache-2.0 · MaterialCraft / see ATTRIBUTION.md",
+  "file": "mat.mc.walk@1/roughness.png",
+  "sha256": "717b108aa267e0898b685df0d1427ba70eb7ae83a41917fdafa841b39f00a503",
+  "kind": "texture",
+  "tags": [
+   "mat.mc.walk@1",
+   "roughness"
+  ],
+  "use": "roughness"
+ },
+ "mat.mc.walk.metallic@1": {
+  "unit": "m",
+  "source": "https://github.com/storytold/materialcraft/blob/6c107abd18158fc31d986316f3ad6ac323ed809d/assets/sbs/materials/pbr/concrete_pavement.mcraft",
+  "license": "MIT OR Apache-2.0 · MaterialCraft / see ATTRIBUTION.md",
+  "file": "mat.mc.walk@1/metallic.png",
+  "sha256": "60901dddef8b2eec52f4945f113bcb8554aadbee67c6c0f65ec6007acdf7b48d",
+  "kind": "texture",
+  "tags": [
+   "mat.mc.walk@1",
+   "metallic"
+  ],
+  "use": "metallic"
+ },
+ "mat.mc.zinc@1": {
+  "unit": "m",
+  "source": "https://github.com/storytold/materialcraft/blob/6c107abd18158fc31d986316f3ad6ac323ed809d/assets/sbs/materials/pbr/metal_003.mcraft",
+  "license": "MIT OR Apache-2.0 · MaterialCraft / see ATTRIBUTION.md",
+  "file": "mat.mc.zinc@1/basecolor.png",
+  "sha256": "cffca10d3ccc0ba0c7d8a7c56939e2f2fdfd727d7902f58f17358bac094b6f3f",
+  "kind": "material",
+  "tags": [
+   "MaterialCraft",
+   "metal_003",
+   "银灰",
+   "金属",
+   "栏杆"
+  ],
+  "use": "栏杆浅色金属",
+  "tile_m": 1.2,
+  "channels": {
+   "normal": "mat.mc.zinc.normal@1",
+   "roughness": "mat.mc.zinc.roughness@1",
+   "metallic": "mat.mc.zinc.metallic@1"
+  },
+  "companions": [
+   "mat.mc.zinc.normal@1",
+   "mat.mc.zinc.roughness@1",
+   "mat.mc.zinc.metallic@1"
+  ],
+  "normal_format": "OpenGL",
+  "resolution": 512,
+  "params": {
+   "normal_format": 1,
+   "age": 0.12,
+   "metal_roughness": 0.31
+  },
+  "source_sha256": "4d805aa00d6a0b61ba1d078ccebf52e1aa7a814fbd035d944f56b918e016adcf"
+ },
+ "mat.mc.zinc.normal@1": {
+  "unit": "m",
+  "source": "https://github.com/storytold/materialcraft/blob/6c107abd18158fc31d986316f3ad6ac323ed809d/assets/sbs/materials/pbr/metal_003.mcraft",
+  "license": "MIT OR Apache-2.0 · MaterialCraft / see ATTRIBUTION.md",
+  "file": "mat.mc.zinc@1/normal.png",
+  "sha256": "c4d44930efcc4e1097df55b1a4e379b568e237a92390d00ba1ef8670f8bac5bb",
+  "kind": "texture",
+  "tags": [
+   "mat.mc.zinc@1",
+   "normal"
+  ],
+  "use": "normal"
+ },
+ "mat.mc.zinc.roughness@1": {
+  "unit": "m",
+  "source": "https://github.com/storytold/materialcraft/blob/6c107abd18158fc31d986316f3ad6ac323ed809d/assets/sbs/materials/pbr/metal_003.mcraft",
+  "license": "MIT OR Apache-2.0 · MaterialCraft / see ATTRIBUTION.md",
+  "file": "mat.mc.zinc@1/roughness.png",
+  "sha256": "f606444987a11371e6ac26d953a55ab6aa95384735ad36d0444b617ba9b09c7f",
+  "kind": "texture",
+  "tags": [
+   "mat.mc.zinc@1",
+   "roughness"
+  ],
+  "use": "roughness"
+ },
+ "mat.mc.zinc.metallic@1": {
+  "unit": "m",
+  "source": "https://github.com/storytold/materialcraft/blob/6c107abd18158fc31d986316f3ad6ac323ed809d/assets/sbs/materials/pbr/metal_003.mcraft",
+  "license": "MIT OR Apache-2.0 · MaterialCraft / see ATTRIBUTION.md",
+  "file": "mat.mc.zinc@1/metallic.png",
+  "sha256": "e11c72ff0a00ea1a5f1c59f56bf88406e2d795c41ea1528fb72987a71c3435e1",
+  "kind": "texture",
+  "tags": [
+   "mat.mc.zinc@1",
+   "metallic"
+  ],
+  "use": "metallic"
+ },
+ "mat.mc.brushed@1": {
+  "unit": "m",
+  "source": "https://github.com/storytold/materialcraft/blob/6c107abd18158fc31d986316f3ad6ac323ed809d/assets/sbs/materials/pbr/metal_006.mcraft",
+  "license": "MIT OR Apache-2.0 · MaterialCraft / see ATTRIBUTION.md",
+  "file": "mat.mc.brushed@1/basecolor.png",
+  "sha256": "08ce9d0221fc63e4ec28a930b3fdfa0248e0e2561ad497e6cd30029c7c1dce38",
+  "kind": "material",
+  "tags": [
+   "MaterialCraft",
+   "metal_006",
+   "钢",
+   "金属",
+   "设备",
+   "桥架"
+  ],
+  "use": "拉丝金属构件",
+  "tile_m": 1.6,
+  "channels": {
+   "normal": "mat.mc.brushed.normal@1",
+   "roughness": "mat.mc.brushed.roughness@1",
+   "metallic": "mat.mc.brushed.metallic@1"
+  },
+  "companions": [
+   "mat.mc.brushed.normal@1",
+   "mat.mc.brushed.roughness@1",
+   "mat.mc.brushed.metallic@1"
+  ],
+  "normal_format": "OpenGL",
+  "resolution": 512,
+  "params": {
+   "normal_format": 1,
+   "dirtiness": 0.06,
+   "scratches": 0.24,
+   "metal_roughness": 0.29
+  },
+  "source_sha256": "9ba0f5cd6ba1707565c8a483d29ed9362d407215c8a65472462bb20a96b7dc32"
+ },
+ "mat.mc.brushed.normal@1": {
+  "unit": "m",
+  "source": "https://github.com/storytold/materialcraft/blob/6c107abd18158fc31d986316f3ad6ac323ed809d/assets/sbs/materials/pbr/metal_006.mcraft",
+  "license": "MIT OR Apache-2.0 · MaterialCraft / see ATTRIBUTION.md",
+  "file": "mat.mc.brushed@1/normal.png",
+  "sha256": "aecc85326b67b7b06d0bfce2dc6e4109a63215ee0ed815788d6fcadd7aab0f77",
+  "kind": "texture",
+  "tags": [
+   "mat.mc.brushed@1",
+   "normal"
+  ],
+  "use": "normal"
+ },
+ "mat.mc.brushed.roughness@1": {
+  "unit": "m",
+  "source": "https://github.com/storytold/materialcraft/blob/6c107abd18158fc31d986316f3ad6ac323ed809d/assets/sbs/materials/pbr/metal_006.mcraft",
+  "license": "MIT OR Apache-2.0 · MaterialCraft / see ATTRIBUTION.md",
+  "file": "mat.mc.brushed@1/roughness.png",
+  "sha256": "fbf8aee85806d1a0f41c94dba60979371b35ec07dc4c855260786e56a05d5daf",
+  "kind": "texture",
+  "tags": [
+   "mat.mc.brushed@1",
+   "roughness"
+  ],
+  "use": "roughness"
+ },
+ "mat.mc.brushed.metallic@1": {
+  "unit": "m",
+  "source": "https://github.com/storytold/materialcraft/blob/6c107abd18158fc31d986316f3ad6ac323ed809d/assets/sbs/materials/pbr/metal_006.mcraft",
+  "license": "MIT OR Apache-2.0 · MaterialCraft / see ATTRIBUTION.md",
+  "file": "mat.mc.brushed@1/metallic.png",
+  "sha256": "285fb80a47b576af8c54231c5af4efc715846fbfec585f1b82e64c164d28c76b",
+  "kind": "texture",
+  "tags": [
+   "mat.mc.brushed@1",
+   "metallic"
+  ],
+  "use": "metallic"
+ },
+ "mat.mc.aggregate@1": {
+  "unit": "m",
+  "source": "https://github.com/storytold/materialcraft/blob/6c107abd18158fc31d986316f3ad6ac323ed809d/assets/sbs/materials/pbr/gravel.mcraft",
+  "license": "MIT OR Apache-2.0 · MaterialCraft / see ATTRIBUTION.md",
+  "file": "mat.mc.aggregate@1/basecolor.png",
+  "sha256": "2756865908a7830c4a7f4f1d2e647bcfe6d90edb699a5728219f74ea7814c8b4",
+  "kind": "material",
+  "tags": [
+   "MaterialCraft",
+   "gravel",
+   "骨料",
+   "碎石",
+   "道路"
+  ],
+  "use": "细集料路面母材",
+  "tile_m": 3,
+  "channels": {
+   "normal": "mat.mc.aggregate.normal@1",
+   "roughness": "mat.mc.aggregate.roughness@1",
+   "metallic": "mat.mc.aggregate.metallic@1"
+  },
+  "companions": [
+   "mat.mc.aggregate.normal@1",
+   "mat.mc.aggregate.roughness@1",
+   "mat.mc.aggregate.metallic@1"
+  ],
+  "normal_format": "OpenGL",
+  "resolution": 1024,
+  "params": {
+   "normal_format": 1,
+   "amount": 0.28
+  },
+  "source_sha256": "7d5bcc00ee7b4a90e1c2be1534bf42d8431cf05010277996a1c694c52fe4db29"
+ },
+ "mat.mc.aggregate.normal@1": {
+  "unit": "m",
+  "source": "https://github.com/storytold/materialcraft/blob/6c107abd18158fc31d986316f3ad6ac323ed809d/assets/sbs/materials/pbr/gravel.mcraft",
+  "license": "MIT OR Apache-2.0 · MaterialCraft / see ATTRIBUTION.md",
+  "file": "mat.mc.aggregate@1/normal.png",
+  "sha256": "cc61a2f663b2559f014e537f2e079a524b8d05218b437101528896e52e588abc",
+  "kind": "texture",
+  "tags": [
+   "mat.mc.aggregate@1",
+   "normal"
+  ],
+  "use": "normal"
+ },
+ "mat.mc.aggregate.roughness@1": {
+  "unit": "m",
+  "source": "https://github.com/storytold/materialcraft/blob/6c107abd18158fc31d986316f3ad6ac323ed809d/assets/sbs/materials/pbr/gravel.mcraft",
+  "license": "MIT OR Apache-2.0 · MaterialCraft / see ATTRIBUTION.md",
+  "file": "mat.mc.aggregate@1/roughness.png",
+  "sha256": "71052771b07e552fa40272b9aecbaf7bb9ef74d91515cf03c48c337d30bcfd18",
+  "kind": "texture",
+  "tags": [
+   "mat.mc.aggregate@1",
+   "roughness"
+  ],
+  "use": "roughness"
+ },
+ "mat.mc.aggregate.metallic@1": {
+  "unit": "m",
+  "source": "https://github.com/storytold/materialcraft/blob/6c107abd18158fc31d986316f3ad6ac323ed809d/assets/sbs/materials/pbr/gravel.mcraft",
+  "license": "MIT OR Apache-2.0 · MaterialCraft / see ATTRIBUTION.md",
+  "file": "mat.mc.aggregate@1/metallic.png",
+  "sha256": "60901dddef8b2eec52f4945f113bcb8554aadbee67c6c0f65ec6007acdf7b48d",
+  "kind": "texture",
+  "tags": [
+   "mat.mc.aggregate@1",
+   "metallic"
+  ],
+  "use": "metallic"
+ },
+ "mat.mc.facade@1": {
+  "unit": "m",
+  "source": "https://github.com/storytold/materialcraft/blob/6c107abd18158fc31d986316f3ad6ac323ed809d/assets/sbs/materials/pbr/concrete_006.mcraft",
+  "license": "MIT OR Apache-2.0 · MaterialCraft / see ATTRIBUTION.md",
+  "file": "mat.mc.facade@1/basecolor.png",
+  "sha256": "e299b969012a3a0de03e175e18553e5d4ae720865d66e5ecf4335cc8cc08b39f",
+  "kind": "material",
+  "tags": [
+   "MaterialCraft",
+   "concrete_006",
+   "涂装",
+   "外墙",
+   "混凝土"
+  ],
+  "use": "浅色厂房外墙",
+  "tile_m": 5,
+  "channels": {
+   "normal": "mat.mc.facade.normal@1",
+   "roughness": "mat.mc.facade.roughness@1",
+   "metallic": "mat.mc.facade.metallic@1"
+  },
+  "companions": [
+   "mat.mc.facade.normal@1",
+   "mat.mc.facade.roughness@1",
+   "mat.mc.facade.metallic@1"
+  ],
+  "normal_format": "OpenGL",
+  "resolution": 512,
+  "params": {
+   "normal_format": 1,
+   "damages": 0.03,
+   "moisture": 0.07,
+   "paint": 0.95
+  },
+  "source_sha256": "9cf0fff4182e5a9b41791762fa2401ea8ab507a81d12dfda6c4358e574c29af1"
+ },
+ "mat.mc.facade.normal@1": {
+  "unit": "m",
+  "source": "https://github.com/storytold/materialcraft/blob/6c107abd18158fc31d986316f3ad6ac323ed809d/assets/sbs/materials/pbr/concrete_006.mcraft",
+  "license": "MIT OR Apache-2.0 · MaterialCraft / see ATTRIBUTION.md",
+  "file": "mat.mc.facade@1/normal.png",
+  "sha256": "89e1c33d967374b749d2e36a48bbcc5ba3db185c4ae079b01d2ae226158207d9",
+  "kind": "texture",
+  "tags": [
+   "mat.mc.facade@1",
+   "normal"
+  ],
+  "use": "normal"
+ },
+ "mat.mc.facade.roughness@1": {
+  "unit": "m",
+  "source": "https://github.com/storytold/materialcraft/blob/6c107abd18158fc31d986316f3ad6ac323ed809d/assets/sbs/materials/pbr/concrete_006.mcraft",
+  "license": "MIT OR Apache-2.0 · MaterialCraft / see ATTRIBUTION.md",
+  "file": "mat.mc.facade@1/roughness.png",
+  "sha256": "21aeaf536469dfccdfc8bd359643de9fd5043abb9ca9f517707ca9c3d530ecbc",
+  "kind": "texture",
+  "tags": [
+   "mat.mc.facade@1",
+   "roughness"
+  ],
+  "use": "roughness"
+ },
+ "mat.mc.facade.metallic@1": {
+  "unit": "m",
+  "source": "https://github.com/storytold/materialcraft/blob/6c107abd18158fc31d986316f3ad6ac323ed809d/assets/sbs/materials/pbr/concrete_006.mcraft",
+  "license": "MIT OR Apache-2.0 · MaterialCraft / see ATTRIBUTION.md",
+  "file": "mat.mc.facade@1/metallic.png",
+  "sha256": "4ebc6813f3020382b24a48347b36b8d7d3f8c0351786f602f0470cf84ddb7879",
+  "kind": "texture",
+  "tags": [
+   "mat.mc.facade@1",
+   "metallic"
+  ],
+  "use": "metallic"
+ },
+ "mat.mc.brick@1": {
+  "unit": "m",
+  "source": "https://github.com/storytold/materialcraft/blob/6c107abd18158fc31d986316f3ad6ac323ed809d/assets/sbs/materials/pbr/bricks_001.mcraft",
+  "license": "MIT OR Apache-2.0 · MaterialCraft / see ATTRIBUTION.md",
+  "file": "mat.mc.brick@1/basecolor.png",
+  "sha256": "bd97669504a36ee4a96b59f1ddc1638952ebf67462371456beb846d96ddfe191",
+  "kind": "material",
+  "tags": [
+   "MaterialCraft",
+   "bricks_001",
+   "红砖",
+   "砌体",
+   "砖墙"
+  ],
+  "use": "烧结砖砌体",
+  "tile_m": 1,
+  "channels": {
+   "normal": "mat.mc.brick.normal@1",
+   "roughness": "mat.mc.brick.roughness@1",
+   "metallic": "mat.mc.brick.metallic@1"
+  },
+  "companions": [
+   "mat.mc.brick.normal@1",
+   "mat.mc.brick.roughness@1",
+   "mat.mc.brick.metallic@1"
+  ],
+  "normal_format": "OpenGL",
+  "resolution": 512,
+  "params": {
+   "normal_format": 1,
+   "age": 0.12
+  },
+  "source_sha256": "99e98955d9c515b15df931670ab556c2b81a9c7707d2a9a6f3a445f1e3fcb99f"
+ },
+ "mat.mc.brick.normal@1": {
+  "unit": "m",
+  "source": "https://github.com/storytold/materialcraft/blob/6c107abd18158fc31d986316f3ad6ac323ed809d/assets/sbs/materials/pbr/bricks_001.mcraft",
+  "license": "MIT OR Apache-2.0 · MaterialCraft / see ATTRIBUTION.md",
+  "file": "mat.mc.brick@1/normal.png",
+  "sha256": "86202a6e425d771187ca9d4427e0c25ce56ba80a2ed061a4663e130affc3136d",
+  "kind": "texture",
+  "tags": [
+   "mat.mc.brick@1",
+   "normal"
+  ],
+  "use": "normal"
+ },
+ "mat.mc.brick.roughness@1": {
+  "unit": "m",
+  "source": "https://github.com/storytold/materialcraft/blob/6c107abd18158fc31d986316f3ad6ac323ed809d/assets/sbs/materials/pbr/bricks_001.mcraft",
+  "license": "MIT OR Apache-2.0 · MaterialCraft / see ATTRIBUTION.md",
+  "file": "mat.mc.brick@1/roughness.png",
+  "sha256": "607c2d5b0c1796402dd191dbf6d0947df6a2b54ddf958e396b963c5e8fd8e7d2",
+  "kind": "texture",
+  "tags": [
+   "mat.mc.brick@1",
+   "roughness"
+  ],
+  "use": "roughness"
+ },
+ "mat.mc.brick.metallic@1": {
+  "unit": "m",
+  "source": "https://github.com/storytold/materialcraft/blob/6c107abd18158fc31d986316f3ad6ac323ed809d/assets/sbs/materials/pbr/bricks_001.mcraft",
+  "license": "MIT OR Apache-2.0 · MaterialCraft / see ATTRIBUTION.md",
+  "file": "mat.mc.brick@1/metallic.png",
+  "sha256": "4ebc6813f3020382b24a48347b36b8d7d3f8c0351786f602f0470cf84ddb7879",
+  "kind": "texture",
+  "tags": [
+   "mat.mc.brick@1",
+   "metallic"
+  ],
+  "use": "metallic"
+ },
+ "mat.mc.form@1": {
+  "unit": "m",
+  "source": "https://github.com/storytold/materialcraft/blob/6c107abd18158fc31d986316f3ad6ac323ed809d/assets/sbs/materials/pbr/rough_concrete_with_lines.mcraft",
+  "license": "MIT OR Apache-2.0 · MaterialCraft / see ATTRIBUTION.md",
+  "file": "mat.mc.form@1/basecolor.png",
+  "sha256": "57de5370097a28f61e30599c6e45d299f999710942e61ad86655c0a8614ee124",
+  "kind": "material",
+  "tags": [
+   "MaterialCraft",
+   "rough_concrete_with_lines",
+   "混凝土",
+   "接缝",
+   "挡墙"
+  ],
+  "use": "拼板混凝土",
+  "tile_m": 6,
+  "channels": {
+   "normal": "mat.mc.form.normal@1",
+   "roughness": "mat.mc.form.roughness@1",
+   "metallic": "mat.mc.form.metallic@1"
+  },
+  "companions": [
+   "mat.mc.form.normal@1",
+   "mat.mc.form.roughness@1",
+   "mat.mc.form.metallic@1"
+  ],
+  "normal_format": "OpenGL",
+  "resolution": 1024,
+  "params": {
+   "normal_format": 1,
+   "age": 0.11,
+   "joints": 5
+  },
+  "source_sha256": "afdeecbc9310530185e627ffdc8830960c3fa66e47aac9ef635bfd2b33ba6cfc"
+ },
+ "mat.mc.form.normal@1": {
+  "unit": "m",
+  "source": "https://github.com/storytold/materialcraft/blob/6c107abd18158fc31d986316f3ad6ac323ed809d/assets/sbs/materials/pbr/rough_concrete_with_lines.mcraft",
+  "license": "MIT OR Apache-2.0 · MaterialCraft / see ATTRIBUTION.md",
+  "file": "mat.mc.form@1/normal.png",
+  "sha256": "a55b767d123cb9f22beb99d7fad46462362e8af34f34f86bd4c99958c60a995a",
+  "kind": "texture",
+  "tags": [
+   "mat.mc.form@1",
+   "normal"
+  ],
+  "use": "normal"
+ },
+ "mat.mc.form.roughness@1": {
+  "unit": "m",
+  "source": "https://github.com/storytold/materialcraft/blob/6c107abd18158fc31d986316f3ad6ac323ed809d/assets/sbs/materials/pbr/rough_concrete_with_lines.mcraft",
+  "license": "MIT OR Apache-2.0 · MaterialCraft / see ATTRIBUTION.md",
+  "file": "mat.mc.form@1/roughness.png",
+  "sha256": "e09a1c947ebcde374295471a6a0b5e773723b9fbd3ea01650d94af6ae68a6629",
+  "kind": "texture",
+  "tags": [
+   "mat.mc.form@1",
+   "roughness"
+  ],
+  "use": "roughness"
+ },
+ "mat.mc.form.metallic@1": {
+  "unit": "m",
+  "source": "https://github.com/storytold/materialcraft/blob/6c107abd18158fc31d986316f3ad6ac323ed809d/assets/sbs/materials/pbr/rough_concrete_with_lines.mcraft",
+  "license": "MIT OR Apache-2.0 · MaterialCraft / see ATTRIBUTION.md",
+  "file": "mat.mc.form@1/metallic.png",
+  "sha256": "60901dddef8b2eec52f4945f113bcb8554aadbee67c6c0f65ec6007acdf7b48d",
+  "kind": "texture",
+  "tags": [
+   "mat.mc.form@1",
+   "metallic"
+  ],
+  "use": "metallic"
+ },
+ "mat.mc.plain@1": {
+  "unit": "m",
+  "source": "https://github.com/storytold/materialcraft/blob/6c107abd18158fc31d986316f3ad6ac323ed809d/assets/sbs/materials/pbr/concrete_044.mcraft",
+  "license": "MIT OR Apache-2.0 · MaterialCraft / see ATTRIBUTION.md",
+  "file": "mat.mc.plain@1/basecolor.png",
+  "sha256": "939a27e67a195d062f402a34fd292757199ea977deb34ef0cefa1c5026acb23e",
+  "kind": "material",
+  "tags": [
+   "MaterialCraft",
+   "concrete_044",
+   "混凝土",
+   "池壁",
+   "底板"
+  ],
+  "use": "素混凝土底材",
+  "tile_m": 4.8,
+  "channels": {
+   "normal": "mat.mc.plain.normal@1",
+   "roughness": "mat.mc.plain.roughness@1",
+   "metallic": "mat.mc.plain.metallic@1"
+  },
+  "companions": [
+   "mat.mc.plain.normal@1",
+   "mat.mc.plain.roughness@1",
+   "mat.mc.plain.metallic@1"
+  ],
+  "normal_format": "OpenGL",
+  "resolution": 1024,
+  "params": {
+   "normal_format": 1,
+   "cracks": 0,
+   "dirtiness": 0.08
+  },
+  "source_sha256": "256f965616e6f83021a2fb269eb76372b7d6f19b6569174358d9352b3ec420b6"
+ },
+ "mat.mc.plain.normal@1": {
+  "unit": "m",
+  "source": "https://github.com/storytold/materialcraft/blob/6c107abd18158fc31d986316f3ad6ac323ed809d/assets/sbs/materials/pbr/concrete_044.mcraft",
+  "license": "MIT OR Apache-2.0 · MaterialCraft / see ATTRIBUTION.md",
+  "file": "mat.mc.plain@1/normal.png",
+  "sha256": "486c6b37b7cf8d4266bb4659bff6cbd970425f3793bb46005037b3c376da6e8c",
+  "kind": "texture",
+  "tags": [
+   "mat.mc.plain@1",
+   "normal"
+  ],
+  "use": "normal"
+ },
+ "mat.mc.plain.roughness@1": {
+  "unit": "m",
+  "source": "https://github.com/storytold/materialcraft/blob/6c107abd18158fc31d986316f3ad6ac323ed809d/assets/sbs/materials/pbr/concrete_044.mcraft",
+  "license": "MIT OR Apache-2.0 · MaterialCraft / see ATTRIBUTION.md",
+  "file": "mat.mc.plain@1/roughness.png",
+  "sha256": "885f9c84e415fb7d74e3e5e0cdfbd368109fd1fad688c25b2fb426cddeab7bbb",
+  "kind": "texture",
+  "tags": [
+   "mat.mc.plain@1",
+   "roughness"
+  ],
+  "use": "roughness"
+ },
+ "mat.mc.plain.metallic@1": {
+  "unit": "m",
+  "source": "https://github.com/storytold/materialcraft/blob/6c107abd18158fc31d986316f3ad6ac323ed809d/assets/sbs/materials/pbr/concrete_044.mcraft",
+  "license": "MIT OR Apache-2.0 · MaterialCraft / see ATTRIBUTION.md",
+  "file": "mat.mc.plain@1/metallic.png",
+  "sha256": "60901dddef8b2eec52f4945f113bcb8554aadbee67c6c0f65ec6007acdf7b48d",
+  "kind": "texture",
+  "tags": [
+   "mat.mc.plain@1",
+   "metallic"
+  ],
+  "use": "metallic"
+ }
+}

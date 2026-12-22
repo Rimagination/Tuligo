@@ -1,0 +1,69 @@
+{
+  "grid4d": {
+    "name": "Grid4D", "kind": "native", "license": "MIT", "notice": "Grid4D.LICENSE",
+    "repo": "https://github.com/Mitsislav/Grid4D",
+    "commit": "f09acd924790420060e2dc76eefe3f62ab861899",
+    "source": "crates/geom/src/deform.rs", "module": "grid.rs",
+    "scope": "Bend, Twist, Taper and Bulge point maps. Omitted editor handles, guides and FFD. Tuligo supplies the metre frame and differential normal transfer.",
+    "ops": ["bend", "twist", "taper", "bulge"],
+    "examples": [
+      {"op":"bend","center_m":[0,0,0.3],"span_m":0.6,"degrees":12,"direction":0,"origin":"bottom"},
+      {"op":"twist","center_m":[0,0,0.3],"span_m":0.6,"degrees":30},
+      {"op":"taper","center_m":[0,0,0.3],"span_m":0.6,"strength":0.08},
+      {"op":"bulge","center_m":[0,0,0.3],"span_m":0.6,"strength":0.1,"curvature":0.2}
+    ]
+  },
+  "clide3d": {
+    "name": "Clide3D", "kind": "native", "license": "MIT", "notice": "clide3d.LICENSE",
+    "repo": "https://github.com/addamb/clide3d",
+    "commit": "522600d9115adccfdbe6ee59a284e27f2bef1467",
+    "source": "src/brush/curve.rs", "module": "brush.rs",
+    "scope": "Preset, focal shift and monotone falloff. Removed serialization and legacy paint modes. Tuligo applies the field to mesh vertices.",
+    "ops": ["dab"],
+    "examples": [{"op":"dab","center_m":[0.372,-0.101,0.432],"radius_m":0.22,"offset_m":[0,0,-0.018],"falloff":"smooth"}]
+  },
+  "vork": {
+    "name": "Vork", "kind": "native", "license": "MIT", "notice": "vork.LICENSE",
+    "repo": "https://github.com/voyager-so/vork",
+    "commit": "7d71975b74af1fa1dc1c154baa15ff995889c856",
+    "source": "crates/moda-scene/src/blend/steps.rs", "module": "motion.rs",
+    "scope": "Isolated ease() from the Moda blend layer. Tuligo supplies keyframes, camera, rendering and encoding.",
+    "ops": ["ease"],
+    "examples": [{"frame":0,"azimuth":-70,"curve":{"ease":[0.75,0.3]}},{"frame":24,"azimuth":30}]
+  },
+  "pbrt_sobol": {
+    "name": "pbrt-v4", "kind": "native", "license": "Apache-2.0", "notice": "pbrt.LICENSE",
+    "repo": "https://github.com/mmp/pbrt-v4", "blob": "dfa9231979f655bfe150a64dae4d7832af82749f",
+    "source": "src/pbrt/util/lowdiscrepancy.h", "module": "sobol.rs",
+    "scope": "Two camera dimensions of SobolSample and FastOwenScrambler. Other path dimensions use Tuligo's sampler.",
+    "ops": ["sobol"], "examples": ["--sobol"]
+  },
+  "vork_oidn": {
+    "name": "Vork Vulkan interop", "kind": "native", "license": "MIT", "notice": "vork.LICENSE",
+    "repo": "https://github.com/voyager-so/vork", "commit": "7d71975b74af1fa1dc1c154baa15ff995889c856",
+    "source": "crates/vork-render/src/denoise/gpu.rs", "module": "../oidn/shared.rs",
+    "scope": "Windows Vulkan shared buffer adapted for a trusted external OIDN 2.x CUDA device with matching UUID.",
+    "ops": ["oidn_shared"], "examples": ["--oidn-shared TRUSTED_DLL"]
+  },
+  "pbrt_filter": {
+    "name": "pbrt-v4", "kind": "native", "license": "Apache-2.0", "notice": "pbrt.LICENSE",
+    "repo": "https://github.com/mmp/pbrt-v4", "blob": "af6b97ba331f75a4220c4aae4fa6ec512fe6692e",
+    "source": "src/pbrt/filters.h", "module": "../../oidn_input.slang",
+    "scope": "Truncated Gaussian reconstruction adapted to a 3x3 edge-aware guide and HDR pass before OIDN.",
+    "ops": [], "examples": []
+  },
+  "sculta": {
+    "name": "Sculta", "kind": "external", "license": "GPL-3.0-or-later", "executable": "sculta",
+    "scope": "Separate optional executable. Strict scene evaluation in metres with --no-fs. No bundled program or library.",
+    "ops": ["sculta"],
+    "examples": ["Base = box(@{length},@{width},@{height},z0=0)"]
+  },
+  "materialcraft": {
+    "name": "MaterialCraft", "kind": "assets",
+    "repo": "https://github.com/storytold/materialcraft",
+    "commit": "6c107abd18158fc31d986316f3ad6ac323ed809d",
+    "scope": "Versioned local PBR assets. Licences, attribution and hash per asset in the Tuligo shelf.",
+    "ops": ["surfaces"],
+    "examples": [{"surfaces":{"Concrete":{"asset":"mat.mc.cast@1","tile_m":3.2}}}]
+  }
+}

@@ -1,0 +1,4 @@
+interface:
+  display_name: "Tuligo"
+  short_description: "调用独立的 Tuligo CLI 完成工程建模、核验和视觉交付"
+  default_prompt: "用 $aec-studio 调用 Tuligo，按我的目标交付工程成果和核验摘要。"

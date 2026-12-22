@@ -1,0 +1,24 @@
+{
+  "result": {
+    "requested_level": "FILM",
+    "approved_level": "FILM",
+    "stage": "final",
+    "revision_id": "bf3930675e6ab5a8e390d1901284d1e003a614a5d849974c95f6b9e1dfb7061c",
+    "scene_sha256": "eb056e126111c613b67ff775f96f00a708e632be3909c30aad4b8a3d4d4bd120",
+    "delivery_allowed": true,
+    "review_required": false,
+    "blockers": [],
+    "delivered": true,
+    "production_id": "4b52fd9a551f20c79ca0c974b935c1e3c7f19e36ca1e0d147d737c36e539f7eb",
+    "approved_products": [
+      "model",
+      "still"
+    ],
+    "approved_quality": "Q4"
+  },
+  "production_id": "4b52fd9a551f20c79ca0c974b935c1e3c7f19e36ca1e0d147d737c36e539f7eb",
+  "source_revision": "r2",
+  "reviewed_model_sha256": "eb056e126111c613b67ff775f96f00a708e632be3909c30aad4b8a3d4d4bd120",
+  "reviewed_still_sha256": "caf40c898402bd12382e2c63aa81e8fed94671d1d6a781a3c7a1f54c0e7b2c37",
+  "package_sha256": "eef099b8d7cc8f547124d6db094c512b083339d1cb143432a6fb97fce7458299"
+}

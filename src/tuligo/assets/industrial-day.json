@@ -1,0 +1,539 @@
+{
+  "pbr": {
+    "rc": {
+      "asset": "mat.mc.cast@1",
+      "tile_m": 9.6,
+      "finish": "formwork",
+      "gain": 0.65,
+      "tint": [
+        1.0,
+        0.98,
+        0.945
+      ],
+      "normal_scale": 0.46,
+      "roughness_mul": 1.38,
+      "metallic_mul": 0.0,
+      "damp": 0.3,
+      "grade_m": 0.0
+    },
+    "rc_wet": {
+      "asset": "mat.mc.cast@1",
+      "tile_m": 4.8,
+      "finish": "formwork",
+      "gain": 0.58,
+      "tint": [
+        0.76,
+        0.84,
+        0.8
+      ],
+      "normal_scale": 0.48,
+      "roughness_mul": 1.02,
+      "metallic_mul": 0.0,
+      "damp": 0.6,
+      "grade_m": 0.0
+    },
+    "rc_dark": {
+      "asset": "mat.mc.plain@1",
+      "tile_m": 4.8,
+      "finish": "raw",
+      "gain": 0.56,
+      "tint": [
+        0.6,
+        0.62,
+        0.6
+      ],
+      "normal_scale": 0.48,
+      "roughness_mul": 1.18,
+      "metallic_mul": 0.0
+    },
+    "walk": {
+      "asset": "mat.mc.walk@1",
+      "tile_m": 4.2,
+      "finish": "raw",
+      "gain": 0.35,
+      "tint": [
+        0.87,
+        0.85,
+        0.8
+      ],
+      "normal_scale": 0.72,
+      "roughness_mul": 2.3,
+      "metallic_mul": 0.0
+    },
+    "asphalt": {
+      "asset": "mat.mc.aggregate@1",
+      "tile_m": 5.0,
+      "finish": "asphalt",
+      "gain": 0.62,
+      "tint": [
+        0.9,
+        0.92,
+        0.96
+      ],
+      "aggregate": 0.3,
+      "normal_scale": 0.64,
+      "roughness_mul": 1.42,
+      "metallic_mul": 0.0
+    },
+    "brick": {
+      "asset": "mat.mc.brick@1",
+      "tile_m": 1.0,
+      "finish": "raw",
+      "gain": 0.54,
+      "tint": [
+        0.82,
+        0.74,
+        0.68
+      ],
+      "normal_scale": 0.68,
+      "roughness_mul": 1.5,
+      "metallic_mul": 0.0
+    },
+    "roof_flat": {
+      "asset": "mat.mc.plain@1",
+      "tile_m": 4.8,
+      "finish": "raw",
+      "gain": 0.53,
+      "tint": [
+        0.88,
+        0.9,
+        0.88
+      ],
+      "normal_scale": 0.5,
+      "roughness_mul": 1.25,
+      "metallic_mul": 0.0
+    },
+    "wall": {
+      "asset": "mat.mc.facade@1",
+      "tile_m": 5.0,
+      "finish": "raw",
+      "gain": 0.6,
+      "tint": [
+        1.0,
+        0.96,
+        0.9
+      ],
+      "normal_scale": 0.38,
+      "roughness_mul": 1.08,
+      "metallic_mul": 0.0
+    },
+    "roof_metal": {
+      "asset": "mat.mc.brushed@1",
+      "tile_m": 1.6,
+      "finish": "raw",
+      "gain": 0.48,
+      "tint": [
+        0.33,
+        0.5,
+        0.72
+      ],
+      "normal_scale": 0.4,
+      "roughness_mul": 1.45,
+      "metallic_mul": 0.48
+    },
+    "steel": {
+      "asset": "mat.mc.zinc@1",
+      "tile_m": 1.2,
+      "finish": "raw",
+      "gain": 0.58,
+      "tint": [
+        0.95,
+        0.97,
+        1.0
+      ],
+      "normal_scale": 0.25,
+      "roughness_mul": 1.0,
+      "metallic_mul": 0.88
+    },
+    "steel_dark": {
+      "asset": "mat.mc.brushed@1",
+      "tile_m": 1.6,
+      "finish": "raw",
+      "gain": 0.36,
+      "tint": [
+        0.82,
+        0.86,
+        0.9
+      ],
+      "normal_scale": 0.4,
+      "roughness_mul": 1.45,
+      "metallic_mul": 0.6
+    },
+    "steel_blue": {
+      "asset": "mat.mc.brushed@1",
+      "tile_m": 1.2,
+      "finish": "raw",
+      "gain": 0.46,
+      "tint": [
+        0.28,
+        0.5,
+        0.78
+      ],
+      "normal_scale": 0.4,
+      "roughness_mul": 1.35,
+      "metallic_mul": 0.55
+    }
+  },
+  "materials": {
+    "turf": {
+      "color": [
+        0.108,
+        0.242,
+        0.088
+      ],
+      "roughness": 1.0,
+      "metallic": 0.0
+    },
+    "w_ox": {
+      "color": [
+        0.013,
+        0.027,
+        0.021
+      ],
+      "roughness": 0.095,
+      "metallic": 0.0
+    },
+    "w_blue": {
+      "color": [
+        0.005,
+        0.026,
+        0.034
+      ],
+      "roughness": 0.072,
+      "metallic": 0.0
+    },
+    "river": {
+      "color": [
+        0.012,
+        0.03,
+        0.032
+      ],
+      "roughness": 0.105,
+      "metallic": 0.0
+    },
+    "line": {
+      "color": [
+        0.4,
+        0.39,
+        0.34
+      ],
+      "roughness": 0.65,
+      "metallic": 0.0
+    },
+    "white": {
+      "color": [
+        0.58,
+        0.57,
+        0.52
+      ],
+      "roughness": 0.48,
+      "metallic": 0.0
+    },
+    "sand": {
+      "color": [
+        0.38,
+        0.32,
+        0.22
+      ],
+      "roughness": 0.9,
+      "metallic": 0.0
+    },
+    "sludge": {
+      "color": [
+        0.075,
+        0.048,
+        0.025
+      ],
+      "roughness": 0.82,
+      "metallic": 0.0
+    },
+    "glass": {
+      "color": [
+        0.16,
+        0.25,
+        0.34
+      ],
+      "roughness": 0.058,
+      "metallic": 0.85
+    },
+    "paint_red": {
+      "color": [
+        0.32,
+        0.045,
+        0.03
+      ],
+      "roughness": 0.5,
+      "metallic": 0.05
+    },
+    "paint_yellow": {
+      "color": [
+        0.44,
+        0.26,
+        0.045
+      ],
+      "roughness": 0.52,
+      "metallic": 0.05
+    },
+    "pipe_sludge": {
+      "color": [
+        0.075,
+        0.045,
+        0.028
+      ],
+      "roughness": 0.42,
+      "metallic": 0.38
+    },
+    "pipe_reuse": {
+      "color": [
+        0.032,
+        0.135,
+        0.082
+      ],
+      "roughness": 0.4,
+      "metallic": 0.38
+    },
+    "pipe_sewage": {
+      "color": [
+        0.15,
+        0.07,
+        0.042
+      ],
+      "roughness": 0.38,
+      "metallic": 0.45
+    },
+    "tree_leaf": {
+      "color": [
+        0.028,
+        0.054,
+        0.022
+      ],
+      "roughness": 0.95,
+      "metallic": 0.0
+    },
+    "trunk": {
+      "color": [
+        0.065,
+        0.047,
+        0.032
+      ],
+      "roughness": 0.93,
+      "metallic": 0.0
+    },
+    "island_tree_01_leaves": {
+      "color": [
+        0.82,
+        1.16,
+        0.66
+      ],
+      "roughness": 0.88,
+      "metallic": 0.0
+    },
+    "island_tree_01_branches": {
+      "color": [
+        0.4,
+        0.36,
+        0.29
+      ],
+      "roughness": 0.9,
+      "metallic": 0.0
+    },
+    "island_tree_02_leaves": {
+      "color": [
+        0.94,
+        1.03,
+        0.57
+      ],
+      "roughness": 0.88,
+      "metallic": 0.0
+    },
+    "island_tree_02_branches": {
+      "color": [
+        0.4,
+        0.36,
+        0.29
+      ],
+      "roughness": 0.9,
+      "metallic": 0.0
+    },
+    "court_paint": {
+      "color": [
+        0.02,
+        0.064,
+        0.108
+      ],
+      "roughness": 0.88,
+      "metallic": 0.0
+    },
+    "shrub_0": {
+      "color": [
+        0.04,
+        0.09,
+        0.026
+      ],
+      "roughness": 0.87,
+      "metallic": 0.0
+    },
+    "leaf_0": {
+      "color": [
+        0.055,
+        0.118,
+        0.032
+      ],
+      "roughness": 0.85,
+      "metallic": 0.0
+    },
+    "shrub_1": {
+      "color": [
+        0.048,
+        0.096,
+        0.029
+      ],
+      "roughness": 0.87,
+      "metallic": 0.0
+    },
+    "leaf_1": {
+      "color": [
+        0.062,
+        0.122,
+        0.035
+      ],
+      "roughness": 0.85,
+      "metallic": 0.0
+    },
+    "shrub_2": {
+      "color": [
+        0.056,
+        0.09,
+        0.034
+      ],
+      "roughness": 0.87,
+      "metallic": 0.0
+    },
+    "leaf_2": {
+      "color": [
+        0.072,
+        0.112,
+        0.041
+      ],
+      "roughness": 0.85,
+      "metallic": 0.0
+    },
+    "shrub_3": {
+      "color": [
+        0.062,
+        0.084,
+        0.034
+      ],
+      "roughness": 0.87,
+      "metallic": 0.0
+    },
+    "leaf_3": {
+      "color": [
+        0.079,
+        0.102,
+        0.04
+      ],
+      "roughness": 0.85,
+      "metallic": 0.0
+    },
+    "shrub_4": {
+      "color": [
+        0.047,
+        0.08,
+        0.037
+      ],
+      "roughness": 0.87,
+      "metallic": 0.0
+    },
+    "leaf_4": {
+      "color": [
+        0.06,
+        0.098,
+        0.044
+      ],
+      "roughness": 0.85,
+      "metallic": 0.0
+    },
+    "shrub_5": {
+      "color": [
+        0.033,
+        0.07,
+        0.026
+      ],
+      "roughness": 0.87,
+      "metallic": 0.0
+    },
+    "leaf_5": {
+      "color": [
+        0.044,
+        0.088,
+        0.032
+      ],
+      "roughness": 0.85,
+      "metallic": 0.0
+    },
+    "shrub_6": {
+      "color": [
+        0.037,
+        0.067,
+        0.036
+      ],
+      "roughness": 0.87,
+      "metallic": 0.0
+    },
+    "leaf_6": {
+      "color": [
+        0.048,
+        0.084,
+        0.045
+      ],
+      "roughness": 0.85,
+      "metallic": 0.0
+    },
+    "shrub_7": {
+      "color": [
+        0.046,
+        0.078,
+        0.033
+      ],
+      "roughness": 0.87,
+      "metallic": 0.0
+    },
+    "leaf_7": {
+      "color": [
+        0.058,
+        0.097,
+        0.041
+      ],
+      "roughness": 0.85,
+      "metallic": 0.0
+    }
+  },
+  "cast": 0.46,
+  "grass": 0.52,
+  "grain": 0.26,
+  "mow": 0.09,
+  "grass_lift": 0.95,
+  "wave": 1.9,
+  "cross": 1.05,
+  "breeze": 1.6,
+  "grove": 0.26,
+  "canopy": 0.92,
+  "leaf_spray": 1.0,
+  "far_mist": 0.0,
+  "exposure": 0.93,
+  "fill": 0.83,
+  "direct": 9.7,
+  "sun_angle": 1.22,
+  "warmth": 0.55,
+  "cloud_cover": 0.22,
+  "sky": 0.93,
+  "haze": 0.0002,
+  "bloom": 0.036,
+  "glare": 0.48,
+  "scatter": 1.0,
+  "shoulder": 0.42,
+  "contrast": 1.11,
+  "saturation": 1.05,
+  "air": 0.1
+}

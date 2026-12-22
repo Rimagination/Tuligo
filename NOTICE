@@ -1,0 +1,20 @@
+Tuligo
+Copyright 2026 Tuligo contributors
+
+Tuligo's original code is licensed under the Apache License, Version 2.0.
+Bundled components and assets retain their own terms. See THIRD_PARTY.md.
+
+This distribution includes software developed by The Khronos Group Inc.
+(glTF Validator) and notices for the Dart SDK supplied with it.
+
+Portions adapted from pbrt-v4
+Copyright (c) 1998-2020 Matt Pharr, Wenzel Jakob, and Greg Humphreys.
+
+Portions adapted from Grid4D, clide3d and Vork
+Copyright (c) 2026 The Grid4D contributors
+Copyright (c) 2026 Addam Bell
+Copyright (c) 2026 Nullframe, Inc.
+
+MaterialCraft
+Copyright (c) 2026 ArtCraft Team and the MaterialCraft contributors.
+See src/tuligo/assets/materialcraft/NOTICE and ATTRIBUTION.md for details.

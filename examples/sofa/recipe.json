@@ -1,0 +1,1130 @@
+{
+  "parts": {
+    "Plinth": {
+      "type": "upholstery",
+      "material": "Walnut",
+      "size_m": [
+        1.79,
+        0.8320000000000001,
+        0.059000000000000004
+      ],
+      "center_m": [
+        0.0,
+        0.0,
+        0.17350000000000002
+      ],
+      "corner_m": 0.073,
+      "roll_m": 0.009000000000000001,
+      "crown_m": 0.0,
+      "fold_m": 0.0,
+      "phase": 0,
+      "tilt_deg": [
+        0,
+        0,
+        0
+      ],
+      "tile_m": 0.657,
+      "resolution": 90
+    },
+    "Deck": {
+      "type": "upholstery",
+      "material": "Saffron",
+      "size_m": [
+        1.5,
+        0.854,
+        0.091
+      ],
+      "center_m": [
+        0.0,
+        0.0,
+        0.246
+      ],
+      "corner_m": 0.07100000000000001,
+      "roll_m": 0.018000000000000002,
+      "crown_m": 0.004,
+      "fold_m": 0.0005,
+      "phase": 2.5,
+      "tilt_deg": [
+        0,
+        0,
+        0
+      ],
+      "tile_m": 0.198,
+      "resolution": 66
+    },
+    "Rear": {
+      "type": "upholstery",
+      "material": "Saffron",
+      "size_m": [
+        1.464,
+        0.58,
+        0.1
+      ],
+      "center_m": [
+        0.0,
+        0.405,
+        0.5
+      ],
+      "corner_m": 0.054,
+      "roll_m": 0.029,
+      "crown_m": 0.01,
+      "fold_m": 0.001,
+      "phase": 3.5,
+      "tilt_deg": [
+        -90,
+        0,
+        0
+      ],
+      "tile_m": 0.198,
+      "resolution": 66
+    },
+    "LeftFrontLeg": {
+      "type": "turned",
+      "material": "Legwood",
+      "center_m": [
+        -0.842,
+        -0.35100000000000003,
+        0
+      ],
+      "lean_m": [
+        0.025,
+        0.025,
+        0
+      ],
+      "resolution": 64,
+      "profile_m": [
+        [
+          0.015,
+          0.0,
+          0
+        ],
+        [
+          0.02,
+          0.0,
+          0
+        ],
+        [
+          0.021,
+          0.0010337837837837837,
+          0
+        ],
+        [
+          0.0216,
+          0.004135135135135135,
+          0
+        ],
+        [
+          0.022,
+          0.012405405405405407,
+          0
+        ],
+        [
+          0.027,
+          0.08477027027027027,
+          0
+        ],
+        [
+          0.031,
+          0.14059459459459459,
+          0
+        ],
+        [
+          0.031,
+          0.15093243243243243,
+          0
+        ],
+        [
+          0.03,
+          0.153,
+          0
+        ],
+        [
+          0.005,
+          0.153,
+          0
+        ],
+        [
+          0.0001,
+          0.153,
+          0
+        ],
+        [
+          0.0001,
+          0.0,
+          0
+        ]
+      ]
+    },
+    "LeftRearLeg": {
+      "type": "turned",
+      "material": "Legwood",
+      "center_m": [
+        -0.842,
+        0.35100000000000003,
+        0
+      ],
+      "lean_m": [
+        0.025,
+        -0.025,
+        0
+      ],
+      "resolution": 64,
+      "profile_m": [
+        [
+          0.015,
+          0.0,
+          0
+        ],
+        [
+          0.02,
+          0.0,
+          0
+        ],
+        [
+          0.021,
+          0.0010337837837837837,
+          0
+        ],
+        [
+          0.0216,
+          0.004135135135135135,
+          0
+        ],
+        [
+          0.022,
+          0.012405405405405407,
+          0
+        ],
+        [
+          0.027,
+          0.08477027027027027,
+          0
+        ],
+        [
+          0.031,
+          0.14059459459459459,
+          0
+        ],
+        [
+          0.031,
+          0.15093243243243243,
+          0
+        ],
+        [
+          0.03,
+          0.153,
+          0
+        ],
+        [
+          0.005,
+          0.153,
+          0
+        ],
+        [
+          0.0001,
+          0.153,
+          0
+        ],
+        [
+          0.0001,
+          0.0,
+          0
+        ]
+      ]
+    },
+    "LeftArm": {
+      "type": "upholstery",
+      "material": "Saffron",
+      "size_m": [
+        0.47500000000000003,
+        0.904,
+        0.228
+      ],
+      "center_m": [
+        -0.846,
+        -0.003,
+        0.4375
+      ],
+      "corner_m": 0.106,
+      "roll_m": 0.074,
+      "crown_m": 0.028,
+      "fold_m": 0.0036000000000000003,
+      "phase": -1.7,
+      "tilt_deg": [
+        0,
+        -90,
+        0
+      ],
+      "tile_m": 0.198,
+      "resolution": 66
+    },
+    "LeftArmWelt": {
+      "type": "welt",
+      "material": "Cording",
+      "size_m": [
+        0.47500000000000003,
+        0.904,
+        0.228
+      ],
+      "center_m": [
+        -0.846,
+        -0.003,
+        0.4375
+      ],
+      "corner_m": 0.106,
+      "roll_m": 0.074,
+      "crown_m": 0.028,
+      "fold_m": 0.0036000000000000003,
+      "phase": -1.7,
+      "tilt_deg": [
+        0,
+        -90,
+        0
+      ],
+      "tile_m": 0.198,
+      "resolution": 104,
+      "thread_m": 0.0031000000000000003
+    },
+    "LeftArmThread": {
+      "type": "stitch",
+      "material": "Flax",
+      "size_m": [
+        0.47500000000000003,
+        0.904,
+        0.228
+      ],
+      "center_m": [
+        -0.846,
+        -0.003,
+        0.4375
+      ],
+      "corner_m": 0.106,
+      "roll_m": 0.074,
+      "crown_m": 0.028,
+      "fold_m": 0.0036000000000000003,
+      "phase": -1.7,
+      "tilt_deg": [
+        0,
+        -90,
+        0
+      ],
+      "tile_m": 0.198,
+      "resolution": 66,
+      "thread_m": 0.0005200000000000001,
+      "stitches": 305
+    },
+    "LeftSeat": {
+      "type": "upholstery",
+      "material": "Saffron",
+      "size_m": [
+        0.728,
+        0.6950000000000001,
+        0.199
+      ],
+      "center_m": [
+        -0.366,
+        -0.10300000000000001,
+        0.375
+      ],
+      "corner_m": 0.083,
+      "roll_m": 0.058,
+      "crown_m": 0.019,
+      "fold_m": 0.0034,
+      "phase": 1.2000000000000002,
+      "tilt_deg": [
+        0,
+        0,
+        0
+      ],
+      "tile_m": 0.198,
+      "resolution": 66,
+      "press_m": [
+        -0.116,
+        0.098,
+        0.01
+      ]
+    },
+    "LeftSeatWelt": {
+      "type": "welt",
+      "material": "Cording",
+      "size_m": [
+        0.728,
+        0.6950000000000001,
+        0.199
+      ],
+      "center_m": [
+        -0.366,
+        -0.10300000000000001,
+        0.375
+      ],
+      "corner_m": 0.083,
+      "roll_m": 0.058,
+      "crown_m": 0.019,
+      "fold_m": 0.0034,
+      "phase": 1.2000000000000002,
+      "tilt_deg": [
+        0,
+        0,
+        0
+      ],
+      "tile_m": 0.198,
+      "resolution": 104,
+      "thread_m": 0.0031000000000000003
+    },
+    "LeftSeatThread": {
+      "type": "stitch",
+      "material": "Flax",
+      "size_m": [
+        0.728,
+        0.6950000000000001,
+        0.199
+      ],
+      "center_m": [
+        -0.366,
+        -0.10300000000000001,
+        0.375
+      ],
+      "corner_m": 0.083,
+      "roll_m": 0.058,
+      "crown_m": 0.019,
+      "fold_m": 0.0034,
+      "phase": 1.2000000000000002,
+      "tilt_deg": [
+        0,
+        0,
+        0
+      ],
+      "tile_m": 0.198,
+      "resolution": 66,
+      "thread_m": 0.0005200000000000001,
+      "stitches": 340
+    },
+    "LeftBack": {
+      "type": "upholstery",
+      "material": "Saffron",
+      "size_m": [
+        0.723,
+        0.417,
+        0.22
+      ],
+      "center_m": [
+        -0.365,
+        0.264,
+        0.655
+      ],
+      "corner_m": 0.089,
+      "roll_m": 0.058,
+      "crown_m": 0.03,
+      "fold_m": 0.0044,
+      "phase": 3.9000000000000004,
+      "tilt_deg": [
+        81,
+        0,
+        0
+      ],
+      "tile_m": 0.198,
+      "resolution": 66
+    },
+    "LeftBackWelt": {
+      "type": "welt",
+      "material": "Cording",
+      "size_m": [
+        0.723,
+        0.417,
+        0.22
+      ],
+      "center_m": [
+        -0.365,
+        0.264,
+        0.655
+      ],
+      "corner_m": 0.089,
+      "roll_m": 0.058,
+      "crown_m": 0.03,
+      "fold_m": 0.0044,
+      "phase": 3.9000000000000004,
+      "tilt_deg": [
+        81,
+        0,
+        0
+      ],
+      "tile_m": 0.198,
+      "resolution": 104,
+      "thread_m": 0.0031000000000000003
+    },
+    "LeftBackThread": {
+      "type": "stitch",
+      "material": "Flax",
+      "size_m": [
+        0.723,
+        0.417,
+        0.22
+      ],
+      "center_m": [
+        -0.365,
+        0.264,
+        0.655
+      ],
+      "corner_m": 0.089,
+      "roll_m": 0.058,
+      "crown_m": 0.03,
+      "fold_m": 0.0044,
+      "phase": 3.9000000000000004,
+      "tilt_deg": [
+        81,
+        0,
+        0
+      ],
+      "tile_m": 0.198,
+      "resolution": 66,
+      "thread_m": 0.0005200000000000001,
+      "stitches": 292
+    },
+    "RightFrontLeg": {
+      "type": "turned",
+      "material": "Legwood",
+      "center_m": [
+        0.842,
+        -0.35100000000000003,
+        0
+      ],
+      "lean_m": [
+        -0.025,
+        0.025,
+        0
+      ],
+      "resolution": 64,
+      "profile_m": [
+        [
+          0.015,
+          0.0,
+          0
+        ],
+        [
+          0.02,
+          0.0,
+          0
+        ],
+        [
+          0.021,
+          0.0010337837837837837,
+          0
+        ],
+        [
+          0.0216,
+          0.004135135135135135,
+          0
+        ],
+        [
+          0.022,
+          0.012405405405405407,
+          0
+        ],
+        [
+          0.027,
+          0.08477027027027027,
+          0
+        ],
+        [
+          0.031,
+          0.14059459459459459,
+          0
+        ],
+        [
+          0.031,
+          0.15093243243243243,
+          0
+        ],
+        [
+          0.03,
+          0.153,
+          0
+        ],
+        [
+          0.005,
+          0.153,
+          0
+        ],
+        [
+          0.0001,
+          0.153,
+          0
+        ],
+        [
+          0.0001,
+          0.0,
+          0
+        ]
+      ]
+    },
+    "RightRearLeg": {
+      "type": "turned",
+      "material": "Legwood",
+      "center_m": [
+        0.842,
+        0.35100000000000003,
+        0
+      ],
+      "lean_m": [
+        -0.025,
+        -0.025,
+        0
+      ],
+      "resolution": 64,
+      "profile_m": [
+        [
+          0.015,
+          0.0,
+          0
+        ],
+        [
+          0.02,
+          0.0,
+          0
+        ],
+        [
+          0.021,
+          0.0010337837837837837,
+          0
+        ],
+        [
+          0.0216,
+          0.004135135135135135,
+          0
+        ],
+        [
+          0.022,
+          0.012405405405405407,
+          0
+        ],
+        [
+          0.027,
+          0.08477027027027027,
+          0
+        ],
+        [
+          0.031,
+          0.14059459459459459,
+          0
+        ],
+        [
+          0.031,
+          0.15093243243243243,
+          0
+        ],
+        [
+          0.03,
+          0.153,
+          0
+        ],
+        [
+          0.005,
+          0.153,
+          0
+        ],
+        [
+          0.0001,
+          0.153,
+          0
+        ],
+        [
+          0.0001,
+          0.0,
+          0
+        ]
+      ]
+    },
+    "RightArm": {
+      "type": "upholstery",
+      "material": "Saffron",
+      "size_m": [
+        0.47500000000000003,
+        0.904,
+        0.228
+      ],
+      "center_m": [
+        0.846,
+        -0.003,
+        0.4375
+      ],
+      "corner_m": 0.106,
+      "roll_m": 0.074,
+      "crown_m": 0.028,
+      "fold_m": 0.0036000000000000003,
+      "phase": 1.7,
+      "tilt_deg": [
+        0,
+        90,
+        0
+      ],
+      "tile_m": 0.198,
+      "resolution": 66
+    },
+    "RightArmWelt": {
+      "type": "welt",
+      "material": "Cording",
+      "size_m": [
+        0.47500000000000003,
+        0.904,
+        0.228
+      ],
+      "center_m": [
+        0.846,
+        -0.003,
+        0.4375
+      ],
+      "corner_m": 0.106,
+      "roll_m": 0.074,
+      "crown_m": 0.028,
+      "fold_m": 0.0036000000000000003,
+      "phase": 1.7,
+      "tilt_deg": [
+        0,
+        90,
+        0
+      ],
+      "tile_m": 0.198,
+      "resolution": 104,
+      "thread_m": 0.0031000000000000003
+    },
+    "RightArmThread": {
+      "type": "stitch",
+      "material": "Flax",
+      "size_m": [
+        0.47500000000000003,
+        0.904,
+        0.228
+      ],
+      "center_m": [
+        0.846,
+        -0.003,
+        0.4375
+      ],
+      "corner_m": 0.106,
+      "roll_m": 0.074,
+      "crown_m": 0.028,
+      "fold_m": 0.0036000000000000003,
+      "phase": 1.7,
+      "tilt_deg": [
+        0,
+        90,
+        0
+      ],
+      "tile_m": 0.198,
+      "resolution": 66,
+      "thread_m": 0.0005200000000000001,
+      "stitches": 305
+    },
+    "RightSeat": {
+      "type": "upholstery",
+      "material": "Saffron",
+      "size_m": [
+        0.728,
+        0.6950000000000001,
+        0.199
+      ],
+      "center_m": [
+        0.366,
+        -0.10300000000000001,
+        0.375
+      ],
+      "corner_m": 0.083,
+      "roll_m": 0.058,
+      "crown_m": 0.019,
+      "fold_m": 0.0034,
+      "phase": 3.2,
+      "tilt_deg": [
+        0,
+        0,
+        0
+      ],
+      "tile_m": 0.198,
+      "resolution": 66,
+      "press_m": [
+        0.116,
+        0.098,
+        0.01
+      ]
+    },
+    "RightSeatWelt": {
+      "type": "welt",
+      "material": "Cording",
+      "size_m": [
+        0.728,
+        0.6950000000000001,
+        0.199
+      ],
+      "center_m": [
+        0.366,
+        -0.10300000000000001,
+        0.375
+      ],
+      "corner_m": 0.083,
+      "roll_m": 0.058,
+      "crown_m": 0.019,
+      "fold_m": 0.0034,
+      "phase": 3.2,
+      "tilt_deg": [
+        0,
+        0,
+        0
+      ],
+      "tile_m": 0.198,
+      "resolution": 104,
+      "thread_m": 0.0031000000000000003
+    },
+    "RightSeatThread": {
+      "type": "stitch",
+      "material": "Flax",
+      "size_m": [
+        0.728,
+        0.6950000000000001,
+        0.199
+      ],
+      "center_m": [
+        0.366,
+        -0.10300000000000001,
+        0.375
+      ],
+      "corner_m": 0.083,
+      "roll_m": 0.058,
+      "crown_m": 0.019,
+      "fold_m": 0.0034,
+      "phase": 3.2,
+      "tilt_deg": [
+        0,
+        0,
+        0
+      ],
+      "tile_m": 0.198,
+      "resolution": 66,
+      "thread_m": 0.0005200000000000001,
+      "stitches": 340
+    },
+    "RightBack": {
+      "type": "upholstery",
+      "material": "Saffron",
+      "size_m": [
+        0.723,
+        0.417,
+        0.22
+      ],
+      "center_m": [
+        0.365,
+        0.264,
+        0.655
+      ],
+      "corner_m": 0.089,
+      "roll_m": 0.058,
+      "crown_m": 0.03,
+      "fold_m": 0.0044,
+      "phase": 5.9,
+      "tilt_deg": [
+        81,
+        0,
+        0
+      ],
+      "tile_m": 0.198,
+      "resolution": 66
+    },
+    "RightBackWelt": {
+      "type": "welt",
+      "material": "Cording",
+      "size_m": [
+        0.723,
+        0.417,
+        0.22
+      ],
+      "center_m": [
+        0.365,
+        0.264,
+        0.655
+      ],
+      "corner_m": 0.089,
+      "roll_m": 0.058,
+      "crown_m": 0.03,
+      "fold_m": 0.0044,
+      "phase": 5.9,
+      "tilt_deg": [
+        81,
+        0,
+        0
+      ],
+      "tile_m": 0.198,
+      "resolution": 104,
+      "thread_m": 0.0031000000000000003
+    },
+    "RightBackThread": {
+      "type": "stitch",
+      "material": "Flax",
+      "size_m": [
+        0.723,
+        0.417,
+        0.22
+      ],
+      "center_m": [
+        0.365,
+        0.264,
+        0.655
+      ],
+      "corner_m": 0.089,
+      "roll_m": 0.058,
+      "crown_m": 0.03,
+      "fold_m": 0.0044,
+      "phase": 5.9,
+      "tilt_deg": [
+        81,
+        0,
+        0
+      ],
+      "tile_m": 0.198,
+      "resolution": 66,
+      "thread_m": 0.0005200000000000001,
+      "stitches": 292
+    },
+    "ForestPillow": {
+      "type": "upholstery",
+      "material": "Juniper",
+      "size_m": [
+        0.353,
+        0.356,
+        0.199
+      ],
+      "center_m": [
+        -0.5,
+        0.059000000000000004,
+        0.638
+      ],
+      "corner_m": 0.065,
+      "roll_m": 0.037,
+      "crown_m": 0.042,
+      "fold_m": 0.0055,
+      "phase": 1.3,
+      "tilt_deg": [
+        75,
+        -6,
+        6
+      ],
+      "tile_m": 0.155,
+      "resolution": 66
+    },
+    "ForestPillowWelt": {
+      "type": "welt",
+      "material": "Juniper",
+      "size_m": [
+        0.353,
+        0.356,
+        0.199
+      ],
+      "center_m": [
+        -0.5,
+        0.059000000000000004,
+        0.638
+      ],
+      "corner_m": 0.065,
+      "roll_m": 0.037,
+      "crown_m": 0.042,
+      "fold_m": 0.0055,
+      "phase": 1.3,
+      "tilt_deg": [
+        75,
+        -6,
+        6
+      ],
+      "tile_m": 0.155,
+      "resolution": 104,
+      "thread_m": 0.0031000000000000003
+    },
+    "StripePillow": {
+      "type": "upholstery",
+      "material": "Oat",
+      "size_m": [
+        0.425,
+        0.276,
+        0.136
+      ],
+      "center_m": [
+        0.464,
+        0.081,
+        0.597
+      ],
+      "corner_m": 0.052000000000000005,
+      "roll_m": 0.03,
+      "crown_m": 0.034,
+      "fold_m": 0.005,
+      "phase": 3.7,
+      "tilt_deg": [
+        73,
+        6,
+        -10
+      ],
+      "tile_m": 0.127,
+      "resolution": 66
+    },
+    "StripePillowWelt": {
+      "type": "welt",
+      "material": "OatCord",
+      "size_m": [
+        0.425,
+        0.276,
+        0.136
+      ],
+      "center_m": [
+        0.464,
+        0.081,
+        0.597
+      ],
+      "corner_m": 0.052000000000000005,
+      "roll_m": 0.03,
+      "crown_m": 0.034,
+      "fold_m": 0.005,
+      "phase": 3.7,
+      "tilt_deg": [
+        73,
+        6,
+        -10
+      ],
+      "tile_m": 0.127,
+      "resolution": 104,
+      "thread_m": 0.0031000000000000003
+    }
+  },
+  "materials": {
+    "Saffron": {
+      "finish": "linen",
+      "color": [
+        0.672,
+        0.441,
+        0.314
+      ],
+      "roughness": 0.83,
+      "variation": 0.224,
+      "relief": 0.00041,
+      "cells": 43,
+      "size": [
+        768,
+        768
+      ],
+      "seed": 14
+    },
+    "Cording": {
+      "finish": "linen",
+      "color": [
+        0.572,
+        0.335,
+        0.211
+      ],
+      "roughness": 0.79,
+      "variation": 0.18,
+      "relief": 0.00048,
+      "cells": 7,
+      "size": [
+        128,
+        128
+      ],
+      "seed": 31
+    },
+    "Flax": {
+      "finish": "linen",
+      "color": [
+        0.936,
+        0.718,
+        0.506
+      ],
+      "roughness": 0.79,
+      "variation": 0.19,
+      "relief": 0.00035,
+      "cells": 8,
+      "size": [
+        128,
+        128
+      ],
+      "seed": 16
+    },
+    "OatCord": {
+      "finish": "linen",
+      "color": [
+        0.81,
+        0.716,
+        0.548
+      ],
+      "roughness": 0.81,
+      "variation": 0.16,
+      "relief": 0.00038,
+      "cells": 7,
+      "size": [
+        128,
+        128
+      ],
+      "seed": 25
+    },
+    "Walnut": {
+      "finish": "walnut",
+      "color": [
+        0.392,
+        0.241,
+        0.151
+      ],
+      "roughness": 0.33,
+      "variation": 0.36,
+      "relief": 0.00019,
+      "cells": 18,
+      "size": [
+        768,
+        768
+      ],
+      "seed": 29
+    },
+    "Legwood": {
+      "finish": "walnut_axial",
+      "color": [
+        0.389,
+        0.234,
+        0.142
+      ],
+      "roughness": 0.37,
+      "variation": 0.38,
+      "relief": 0.00013,
+      "cells": 18,
+      "size": [
+        512,
+        512
+      ],
+      "seed": 51
+    },
+    "Juniper": {
+      "finish": "linen",
+      "color": [
+        0.139,
+        0.328,
+        0.288
+      ],
+      "roughness": 0.9,
+      "variation": 0.37,
+      "relief": 0.00053,
+      "cells": 39,
+      "size": [
+        768,
+        768
+      ],
+      "seed": 27
+    },
+    "Oat": {
+      "finish": "stripe",
+      "color": [
+        0.909,
+        0.813,
+        0.644
+      ],
+      "roughness": 0.87,
+      "variation": 0.2,
+      "relief": 0.00043,
+      "cells": 41,
+      "size": [
+        768,
+        768
+      ],
+      "seed": 7
+    }
+  }
+}

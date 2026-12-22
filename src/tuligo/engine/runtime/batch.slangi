@@ -1,0 +1,22 @@
+// Included after the pinned offline camera and trace_one(). One invocation owns
+// one pixel. Only its first sample may read the previous dispatch's result.
+[shader("raygeneration")]
+void main_ray_gen()
+{
+    const uint2 thread_id = DispatchRaysIndex().xy;
+    float4 result = float4(0.0f);
+    if (push_const.spp_idx != 0)
+        result = renderer::render_passes::offline_rt::rt_single_frame_output.Load(thread_id);
+
+    [loop] for (uint sub = 0; sub < push_const._padding_0; ++sub)
+    {
+        const uint sample_index = push_const.spp_idx + sub;
+        const float2 dj = sub == 0 ? push_const.sample_jitter_px
+                                        : push_const.extra[max(1u, sub) - 1u];
+        float4 radiance = trace_one(sample_index, dj);
+        // Keep post_accum's exact running order. Do not average group means.
+        if (sample_index == 0) result = radiance;
+        else result = lerp(result, radiance, 1.0 / float(sample_index + 1u));
+    }
+    renderer::render_passes::offline_rt::rt_single_frame_output.Store(thread_id, result);
+}

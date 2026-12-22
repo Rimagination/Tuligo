@@ -1,0 +1,619 @@
+{
+ "engine": "materialcraft-cli 0.5.1",
+ "commit": "6c107abd18158fc31d986316f3ad6ac323ed809d",
+ "executable_sha256": "852fbe947665254d78a823b0611bbf58335a88d1b779218b247d9a5bf56fb055",
+ "library_sha256": "18b4852a5a74eeaab41fecc4ffad21949849e939d4723d78f1c390d904633782",
+ "recipes_sha256": "1b893e59d12dccb9213ed4514a84c3f94c5cd6ccd73540951c1c36b42409a58d",
+ "assets": {
+  "mat.mc.cast@1": {
+   "seconds": 8.984,
+   "maps": {
+    "basecolor": {
+     "file": "basecolor.png",
+     "sha256": "dc7c68d30f50c6a8ba228e719813faf5fc4b3521299a09c597f8c5bd617e9531",
+     "mean": [
+      182.01,
+      179.92,
+      177.33
+     ],
+     "sd": [
+      18.06,
+      18.77,
+      20.01
+     ]
+    },
+    "normal": {
+     "file": "normal.png",
+     "sha256": "8ccca7994120484bb2afef7de65f2d00a9da76364ba9d65057364f9e659ff534",
+     "mean": [
+      127.16,
+      127.71,
+      232.3
+     ],
+     "sd": [
+      49.57,
+      47.33,
+      23.9
+     ]
+    },
+    "roughness": {
+     "file": "roughness.png",
+     "sha256": "8089e5a8e7066717660c1885bec8f125ab1954caa7234b925a8edbaedb86cb25",
+     "mean": [
+      148.42,
+      148.42,
+      148.42
+     ],
+     "sd": [
+      14.2,
+      14.2,
+      14.2
+     ]
+    },
+    "metallic": {
+     "file": "metallic.png",
+     "sha256": "60901dddef8b2eec52f4945f113bcb8554aadbee67c6c0f65ec6007acdf7b48d",
+     "mean": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "sd": [
+      0.0,
+      0.0,
+      0.0
+     ]
+    }
+   }
+  },
+  "mat.mc.precast@1": {
+   "seconds": 7.172,
+   "maps": {
+    "basecolor": {
+     "file": "basecolor.png",
+     "sha256": "277acc1d72c606f78531d260f99e583d65f2b597d8332ed857c33861cd09cdb9",
+     "mean": [
+      218.77,
+      218.22,
+      217.18
+     ],
+     "sd": [
+      2.4,
+      2.45,
+      2.45
+     ]
+    },
+    "normal": {
+     "file": "normal.png",
+     "sha256": "26138578e4ffb9c3803adef0c50ddc01bac630baeb125e6d5c46ce22f7c6c0ec",
+     "mean": [
+      127.49,
+      127.51,
+      252.94
+     ],
+     "sd": [
+      16.48,
+      15.73,
+      2.59
+     ]
+    },
+    "roughness": {
+     "file": "roughness.png",
+     "sha256": "5df5069d768e3d50dfcfb23ef6f77e25a78e13b54956c68aadcdc8ecf5222d5b",
+     "mean": [
+      221.76,
+      221.76,
+      221.76
+     ],
+     "sd": [
+      18.23,
+      18.23,
+      18.23
+     ]
+    },
+    "metallic": {
+     "file": "metallic.png",
+     "sha256": "4ebc6813f3020382b24a48347b36b8d7d3f8c0351786f602f0470cf84ddb7879",
+     "mean": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "sd": [
+      0.0,
+      0.0,
+      0.0
+     ]
+    }
+   }
+  },
+  "mat.mc.walk@1": {
+   "seconds": 15.578,
+   "maps": {
+    "basecolor": {
+     "file": "basecolor.png",
+     "sha256": "33f1645bb6ab2e9fef53abb889b7777e2c24281b9e8e35477754aa20562a2d09",
+     "mean": [
+      170.12,
+      169.97,
+      165.79
+     ],
+     "sd": [
+      19.6,
+      19.05,
+      25.79
+     ]
+    },
+    "normal": {
+     "file": "normal.png",
+     "sha256": "0f409e19d7fbafaf77b6a10a55daad7b29dbce4db12b99a97bdbc9dbf704c684",
+     "mean": [
+      127.73,
+      127.29,
+      243.97
+     ],
+     "sd": [
+      34.71,
+      34.71,
+      16.86
+     ]
+    },
+    "roughness": {
+     "file": "roughness.png",
+     "sha256": "717b108aa267e0898b685df0d1427ba70eb7ae83a41917fdafa841b39f00a503",
+     "mean": [
+      111.03,
+      111.03,
+      111.03
+     ],
+     "sd": [
+      39.38,
+      39.38,
+      39.38
+     ]
+    },
+    "metallic": {
+     "file": "metallic.png",
+     "sha256": "60901dddef8b2eec52f4945f113bcb8554aadbee67c6c0f65ec6007acdf7b48d",
+     "mean": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "sd": [
+      0.0,
+      0.0,
+      0.0
+     ]
+    }
+   }
+  },
+  "mat.mc.zinc@1": {
+   "seconds": 12.563,
+   "maps": {
+    "basecolor": {
+     "file": "basecolor.png",
+     "sha256": "cffca10d3ccc0ba0c7d8a7c56939e2f2fdfd727d7902f58f17358bac094b6f3f",
+     "mean": [
+      209.19,
+      209.18,
+      209.17
+     ],
+     "sd": [
+      6.07,
+      6.09,
+      6.1
+     ]
+    },
+    "normal": {
+     "file": "normal.png",
+     "sha256": "c4d44930efcc4e1097df55b1a4e379b568e237a92390d00ba1ef8670f8bac5bb",
+     "mean": [
+      127.5,
+      127.5,
+      255.0
+     ],
+     "sd": [
+      1.81,
+      1.7,
+      0.04
+     ]
+    },
+    "roughness": {
+     "file": "roughness.png",
+     "sha256": "f606444987a11371e6ac26d953a55ab6aa95384735ad36d0444b617ba9b09c7f",
+     "mean": [
+      97.86,
+      97.86,
+      97.86
+     ],
+     "sd": [
+      5.04,
+      5.04,
+      5.04
+     ]
+    },
+    "metallic": {
+     "file": "metallic.png",
+     "sha256": "e11c72ff0a00ea1a5f1c59f56bf88406e2d795c41ea1528fb72987a71c3435e1",
+     "mean": [
+      255.0,
+      255.0,
+      255.0
+     ],
+     "sd": [
+      0.0,
+      0.0,
+      0.0
+     ]
+    }
+   }
+  },
+  "mat.mc.brushed@1": {
+   "seconds": 12.89,
+   "maps": {
+    "basecolor": {
+     "file": "basecolor.png",
+     "sha256": "08ce9d0221fc63e4ec28a930b3fdfa0248e0e2561ad497e6cd30029c7c1dce38",
+     "mean": [
+      158.33,
+      165.43,
+      172.76
+     ],
+     "sd": [
+      2.21,
+      2.1,
+      1.99
+     ]
+    },
+    "normal": {
+     "file": "normal.png",
+     "sha256": "aecc85326b67b7b06d0bfce2dc6e4109a63215ee0ed815788d6fcadd7aab0f77",
+     "mean": [
+      127.48,
+      127.48,
+      255.0
+     ],
+     "sd": [
+      0.55,
+      0.6,
+      0.0
+     ]
+    },
+    "roughness": {
+     "file": "roughness.png",
+     "sha256": "fbf8aee85806d1a0f41c94dba60979371b35ec07dc4c855260786e56a05d5daf",
+     "mean": [
+      72.55,
+      72.55,
+      72.55
+     ],
+     "sd": [
+      2.61,
+      2.61,
+      2.61
+     ]
+    },
+    "metallic": {
+     "file": "metallic.png",
+     "sha256": "285fb80a47b576af8c54231c5af4efc715846fbfec585f1b82e64c164d28c76b",
+     "mean": [
+      255.0,
+      255.0,
+      255.0
+     ],
+     "sd": [
+      0.08,
+      0.08,
+      0.08
+     ]
+    }
+   }
+  },
+  "mat.mc.aggregate@1": {
+   "seconds": 5.235,
+   "maps": {
+    "basecolor": {
+     "file": "basecolor.png",
+     "sha256": "2756865908a7830c4a7f4f1d2e647bcfe6d90edb699a5728219f74ea7814c8b4",
+     "mean": [
+      206.85,
+      202.88,
+      195.35
+     ],
+     "sd": [
+      12.55,
+      12.74,
+      12.93
+     ]
+    },
+    "normal": {
+     "file": "normal.png",
+     "sha256": "cc61a2f663b2559f014e537f2e079a524b8d05218b437101528896e52e588abc",
+     "mean": [
+      127.59,
+      127.38,
+      236.53
+     ],
+     "sd": [
+      45.27,
+      45.26,
+      16.47
+     ]
+    },
+    "roughness": {
+     "file": "roughness.png",
+     "sha256": "71052771b07e552fa40272b9aecbaf7bb9ef74d91515cf03c48c337d30bcfd18",
+     "mean": [
+      151.18,
+      151.18,
+      151.18
+     ],
+     "sd": [
+      16.81,
+      16.81,
+      16.81
+     ]
+    },
+    "metallic": {
+     "file": "metallic.png",
+     "sha256": "60901dddef8b2eec52f4945f113bcb8554aadbee67c6c0f65ec6007acdf7b48d",
+     "mean": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "sd": [
+      0.0,
+      0.0,
+      0.0
+     ]
+    }
+   }
+  },
+  "mat.mc.facade@1": {
+   "seconds": 10.234,
+   "maps": {
+    "basecolor": {
+     "file": "basecolor.png",
+     "sha256": "e299b969012a3a0de03e175e18553e5d4ae720865d66e5ecf4335cc8cc08b39f",
+     "mean": [
+      215.72,
+      216.92,
+      218.88
+     ],
+     "sd": [
+      2.8,
+      2.84,
+      3.07
+     ]
+    },
+    "normal": {
+     "file": "normal.png",
+     "sha256": "89e1c33d967374b749d2e36a48bbcc5ba3db185c4ae079b01d2ae226158207d9",
+     "mean": [
+      127.49,
+      127.5,
+      254.82
+     ],
+     "sd": [
+      5.52,
+      5.8,
+      1.47
+     ]
+    },
+    "roughness": {
+     "file": "roughness.png",
+     "sha256": "21aeaf536469dfccdfc8bd359643de9fd5043abb9ca9f517707ca9c3d530ecbc",
+     "mean": [
+      214.2,
+      214.2,
+      214.2
+     ],
+     "sd": [
+      4.92,
+      4.92,
+      4.92
+     ]
+    },
+    "metallic": {
+     "file": "metallic.png",
+     "sha256": "4ebc6813f3020382b24a48347b36b8d7d3f8c0351786f602f0470cf84ddb7879",
+     "mean": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "sd": [
+      0.0,
+      0.0,
+      0.0
+     ]
+    }
+   }
+  },
+  "mat.mc.brick@1": {
+   "seconds": 5.797,
+   "maps": {
+    "basecolor": {
+     "file": "basecolor.png",
+     "sha256": "bd97669504a36ee4a96b59f1ddc1638952ebf67462371456beb846d96ddfe191",
+     "mean": [
+      202.65,
+      177.0,
+      158.49
+     ],
+     "sd": [
+      17.56,
+      23.3,
+      24.14
+     ]
+    },
+    "normal": {
+     "file": "normal.png",
+     "sha256": "86202a6e425d771187ca9d4427e0c25ce56ba80a2ed061a4663e130affc3136d",
+     "mean": [
+      127.49,
+      127.51,
+      246.07
+     ],
+     "sd": [
+      23.33,
+      38.32,
+      13.97
+     ]
+    },
+    "roughness": {
+     "file": "roughness.png",
+     "sha256": "607c2d5b0c1796402dd191dbf6d0947df6a2b54ddf958e396b963c5e8fd8e7d2",
+     "mean": [
+      146.44,
+      146.44,
+      146.44
+     ],
+     "sd": [
+      23.15,
+      23.15,
+      23.15
+     ]
+    },
+    "metallic": {
+     "file": "metallic.png",
+     "sha256": "4ebc6813f3020382b24a48347b36b8d7d3f8c0351786f602f0470cf84ddb7879",
+     "mean": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "sd": [
+      0.0,
+      0.0,
+      0.0
+     ]
+    }
+   }
+  },
+  "mat.mc.form@1": {
+   "seconds": 3.14,
+   "maps": {
+    "basecolor": {
+     "file": "basecolor.png",
+     "sha256": "57de5370097a28f61e30599c6e45d299f999710942e61ad86655c0a8614ee124",
+     "mean": [
+      165.04,
+      165.04,
+      161.7
+     ],
+     "sd": [
+      8.96,
+      8.96,
+      9.12
+     ]
+    },
+    "normal": {
+     "file": "normal.png",
+     "sha256": "a55b767d123cb9f22beb99d7fad46462362e8af34f34f86bd4c99958c60a995a",
+     "mean": [
+      127.34,
+      127.37,
+      253.47
+     ],
+     "sd": [
+      10.11,
+      16.83,
+      2.68
+     ]
+    },
+    "roughness": {
+     "file": "roughness.png",
+     "sha256": "e09a1c947ebcde374295471a6a0b5e773723b9fbd3ea01650d94af6ae68a6629",
+     "mean": [
+      200.81,
+      200.81,
+      200.81
+     ],
+     "sd": [
+      29.49,
+      29.49,
+      29.49
+     ]
+    },
+    "metallic": {
+     "file": "metallic.png",
+     "sha256": "60901dddef8b2eec52f4945f113bcb8554aadbee67c6c0f65ec6007acdf7b48d",
+     "mean": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "sd": [
+      0.0,
+      0.0,
+      0.0
+     ]
+    }
+   }
+  },
+  "mat.mc.plain@1": {
+   "seconds": 5.813,
+   "maps": {
+    "basecolor": {
+     "file": "basecolor.png",
+     "sha256": "939a27e67a195d062f402a34fd292757199ea977deb34ef0cefa1c5026acb23e",
+     "mean": [
+      166.92,
+      166.7,
+      166.46
+     ],
+     "sd": [
+      6.56,
+      6.81,
+      7.17
+     ]
+    },
+    "normal": {
+     "file": "normal.png",
+     "sha256": "486c6b37b7cf8d4266bb4659bff6cbd970425f3793bb46005037b3c376da6e8c",
+     "mean": [
+      127.5,
+      127.5,
+      253.79
+     ],
+     "sd": [
+      12.57,
+      12.57,
+      1.87
+     ]
+    },
+    "roughness": {
+     "file": "roughness.png",
+     "sha256": "885f9c84e415fb7d74e3e5e0cdfbd368109fd1fad688c25b2fb426cddeab7bbb",
+     "mean": [
+      160.23,
+      160.23,
+      160.23
+     ],
+     "sd": [
+      2.64,
+      2.64,
+      2.64
+     ]
+    },
+    "metallic": {
+     "file": "metallic.png",
+     "sha256": "60901dddef8b2eec52f4945f113bcb8554aadbee67c6c0f65ec6007acdf7b48d",
+     "mean": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "sd": [
+      0.0,
+      0.0,
+      0.0
+     ]
+    }
+   }
+  }
+ }
+}

@@ -1,0 +1,17 @@
+{
+  "eye_m": [
+    0.376,
+    -0.626,
+    0.35
+  ],
+  "target_m": [
+    0,
+    0,
+    0.1
+  ],
+  "sensor_mm": 36.0,
+  "lens_mm": 77,
+  "height_ratio": 0.875,
+  "azimuth_deg": -120.0,
+  "elevation_deg": 36.0
+}

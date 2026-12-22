@@ -1,0 +1,166 @@
+{
+  "mat.mc.cast@1": {
+    "use": "构筑物清水混凝土",
+    "source": "concrete_005",
+    "size": 1024,
+    "tile_m": 9.6,
+    "tags": [
+      "混凝土",
+      "池壁",
+      "水工"
+    ],
+    "params": {
+      "normal_format": 1,
+      "frame": false,
+      "holes_amount": 0.1,
+      "cracks": 0.02,
+      "wet": 0.19,
+      "white_stains": 0.17
+    }
+  },
+  "mat.mc.precast@1": {
+    "use": "预制混凝土压顶",
+    "source": "concrete_011",
+    "size": 512,
+    "tile_m": 2.4,
+    "tags": [
+      "压顶",
+      "混凝土",
+      "路缘石"
+    ],
+    "params": {
+      "normal_format": 1,
+      "weathering": 0.07,
+      "pebbles": 0.2
+    }
+  },
+  "mat.mc.walk@1": {
+    "use": "检修步道板",
+    "source": "concrete_pavement",
+    "size": 1024,
+    "tile_m": 4.2,
+    "tags": [
+      "铺装",
+      "步道",
+      "混凝土"
+    ],
+    "params": {
+      "normal_format": 1,
+      "disorder": 0.08,
+      "edge_warp": 0.05
+    }
+  },
+  "mat.mc.zinc@1": {
+    "use": "栏杆浅色金属",
+    "source": "metal_003",
+    "size": 512,
+    "tile_m": 1.2,
+    "tags": [
+      "银灰",
+      "金属",
+      "栏杆"
+    ],
+    "params": {
+      "normal_format": 1,
+      "age": 0.12,
+      "metal_roughness": 0.31
+    }
+  },
+  "mat.mc.brushed@1": {
+    "use": "拉丝金属构件",
+    "source": "metal_006",
+    "size": 512,
+    "tile_m": 1.6,
+    "tags": [
+      "钢",
+      "金属",
+      "设备",
+      "桥架"
+    ],
+    "params": {
+      "normal_format": 1,
+      "dirtiness": 0.06,
+      "scratches": 0.24,
+      "metal_roughness": 0.29
+    }
+  },
+  "mat.mc.aggregate@1": {
+    "use": "细集料路面母材",
+    "source": "gravel",
+    "size": 1024,
+    "tile_m": 3,
+    "tags": [
+      "骨料",
+      "碎石",
+      "道路"
+    ],
+    "params": {
+      "normal_format": 1,
+      "amount": 0.28
+    }
+  },
+  "mat.mc.facade@1": {
+    "use": "浅色厂房外墙",
+    "source": "concrete_006",
+    "size": 512,
+    "tile_m": 5,
+    "tags": [
+      "涂装",
+      "外墙",
+      "混凝土"
+    ],
+    "params": {
+      "normal_format": 1,
+      "damages": 0.03,
+      "moisture": 0.07,
+      "paint": 0.95
+    }
+  },
+  "mat.mc.brick@1": {
+    "use": "烧结砖砌体",
+    "source": "bricks_001",
+    "size": 512,
+    "tile_m": 1,
+    "tags": [
+      "红砖",
+      "砌体",
+      "砖墙"
+    ],
+    "params": {
+      "normal_format": 1,
+      "age": 0.12
+    }
+  },
+  "mat.mc.form@1": {
+    "use": "拼板混凝土",
+    "source": "rough_concrete_with_lines",
+    "size": 1024,
+    "tile_m": 6,
+    "tags": [
+      "混凝土",
+      "接缝",
+      "挡墙"
+    ],
+    "params": {
+      "normal_format": 1,
+      "age": 0.11,
+      "joints": 5
+    }
+  },
+  "mat.mc.plain@1": {
+    "use": "素混凝土底材",
+    "source": "concrete_044",
+    "size": 1024,
+    "tile_m": 4.8,
+    "tags": [
+      "混凝土",
+      "池壁",
+      "底板"
+    ],
+    "params": {
+      "normal_format": 1,
+      "cracks": 0,
+      "dirtiness": 0.08
+    }
+  }
+}

@@ -1,0 +1,27 @@
+    // Each invocation owns one pixel. Bits 0..30 are a conservative set of
+    // hit instances (collisions can only cost work). Bit 31 is this pass's
+    // active flag. The first dispatch must clear it on newly skipped pixels.
+    const uint address = DispatchRaysIndex().y * DispatchRaysDimensions().x + DispatchRaysIndex().x;
+    const bool beauty = push_const.channel == 0;
+    uint touched = 0u;
+    if (beauty)
+    {
+        if (push_const.spp_idx == 0)
+        {
+            if (push_const.changed != 0xffffffffu)
+            {
+                const uint old = paths[address] & 0x7fffffffu;
+                if ((old & push_const.changed) == 0u)
+                {
+                    paths[address] = old;
+                    return;
+                }
+            }
+        }
+        else
+        {
+            const uint active = paths[address];
+            if ((active & 0x80000000u) == 0u) return;
+            touched = active & 0x7fffffffu;
+        }
+    }

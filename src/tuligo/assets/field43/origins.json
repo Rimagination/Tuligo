@@ -1,0 +1,204 @@
+{
+ "park.hdr": {
+  "url": "https://dl.polyhaven.org/file/ph-assets/HDRIs/hdr/4k/ballawley_park_4k.hdr",
+  "size": 27759294,
+  "sha256": "c0fe5e6849d7d18e3c98e71754a4fef8c10b09fad19c209e2990ffc167da7e4f"
+ },
+ "marble_01_nor_gl.jpg": {
+  "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/marble_01/marble_01_nor_gl_1k.jpg",
+  "size": 110230,
+  "sha256": "77c2a9b549a6a408659f8197be91945aeb0abc33e697f1dd2ce24ee8dc7c2bc0"
+ },
+ "marble_01_Rough.jpg": {
+  "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/marble_01/marble_01_rough_1k.jpg",
+  "size": 91848,
+  "sha256": "a3e9f373d22aebc449af73f6a18c9817e2146f17e567a083609ba8fbb62a72f5"
+ },
+ "marble_01_Diffuse.jpg": {
+  "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/marble_01/marble_01_diff_1k.jpg",
+  "size": 305029,
+  "sha256": "b10dabea976d68baa976a0d4e8dac58789df8d26a1b50697f320106f1b00a229"
+ },
+ "white_plaster_02_nor_gl.jpg": {
+  "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/white_plaster_02/white_plaster_02_nor_gl_1k.jpg",
+  "size": 652310,
+  "sha256": "eb572ca3630d5bfde72e2601b1f02412da23ca005cd19384dced8690be4cb783"
+ },
+ "white_plaster_02_Rough.jpg": {
+  "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/white_plaster_02/white_plaster_02_rough_1k.jpg",
+  "size": 295900,
+  "sha256": "4ff1fe957cd161b07f721fe6c28a9459c8c2e8ec65627a26c16e483a07c80d85"
+ },
+ "white_plaster_02_Diffuse.jpg": {
+  "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/white_plaster_02/white_plaster_02_diff_1k.jpg",
+  "size": 527219,
+  "sha256": "a1ebbe091bd1ae93d2abd5de8d69f9003a8d0ee6532bcf9a87c2492c97051f23"
+ },
+ "stone_pavers_nor_gl.jpg": {
+  "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/stone_pavers/stone_pavers_nor_gl_1k.jpg",
+  "size": 910668,
+  "sha256": "b06868bf171c9ffdaee50d08ee65ce8b36cb660ea772d711095a47890ee81deb"
+ },
+ "stone_pavers_Rough.jpg": {
+  "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/stone_pavers/stone_pavers_rough_1k.jpg",
+  "size": 425066,
+  "sha256": "801a4bb6878e9584c3b56fc7eb06c4ba96a424b642560832868cc244d8724528"
+ },
+ "stone_pavers_Diffuse.jpg": {
+  "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/stone_pavers/stone_pavers_diff_1k.jpg",
+  "size": 772390,
+  "sha256": "1e13349b9b6f956ba6ec8bf5443addde1ad31813879bf646918e7943684bba25"
+ },
+ "precast_stone_paving_nor_gl.jpg": {
+  "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/precast_stone_paving/precast_stone_paving_nor_gl_2k.jpg",
+  "size": 3001000,
+  "sha256": "b318a0769b23385f4609299683ce68210e428c02dac1c8c1f4c96da08fdae99f"
+ },
+ "precast_stone_paving_Rough.jpg": {
+  "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/precast_stone_paving/precast_stone_paving_rough_2k.jpg",
+  "size": 1804691,
+  "sha256": "d6784447435791034b080cb0e64774d10ce93ad0a2698249967b6f22f49785e7"
+ },
+ "precast_stone_paving_Diffuse.jpg": {
+  "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/precast_stone_paving/precast_stone_paving_diff_2k.jpg",
+  "size": 2730938,
+  "sha256": "85279cf14266da8d4e4bacd2caa33236d10c7f4a2a34eee155584e80289894ef"
+ },
+ "floor_pavement_nor_gl.jpg": {
+  "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/floor_pavement/floor_pavement_nor_gl_1k.jpg",
+  "size": 734732,
+  "sha256": "2570d2502679e4295416cfb39aa58f546ed17e022a086314f6496cb889937b09"
+ },
+ "floor_pavement_Rough.jpg": {
+  "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/floor_pavement/floor_pavement_rough_1k.jpg",
+  "size": 257439,
+  "sha256": "e939acc480ef917d40efac3ded29d2bc2c53ed82cb9f08cb665bc5a8be3a1493"
+ },
+ "floor_pavement_Diffuse.jpg": {
+  "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/floor_pavement/floor_pavement_diff_1k.jpg",
+  "size": 680734,
+  "sha256": "dffb9e799cfd6e648c4ed526f1ddf3009789a9af2b62f26d272307aeff5dc950"
+ },
+ "fern_02.bin": {
+  "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/8k/fern_02/fern_02.bin",
+  "size": 176176,
+  "sha256": "fe1abb762bcbbc7ad9e86925c8080437a62add257d9280e9142fdc85c226e64c"
+ },
+ "fern_02.jpg": {
+  "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/fern_02/fern_02_diff_1k.jpg",
+  "size": 315705,
+  "sha256": "a828a6e7b4c01c826911e2eac4b3afc7457dab7b3b392a31c681ed88b7d50029"
+ },
+ "fern_02.gltf": {
+  "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/fern_02/fern_02_1k.gltf",
+  "size": 6899,
+  "sha256": "33974295ee19670af4877705fc7d91f33f42d6302f0d44a625e072271223031f",
+  "adaptation": "Local GPU import: retain mesh, UV, normals and albedo, drop unused material channels"
+ },
+ "grass_medium_02.bin": {
+  "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/4k/grass_medium_02/grass_medium_02.bin",
+  "size": 272048,
+  "sha256": "aa8493bc1544a89e08bf440c7ba361042bfe6ea48b1fefc7e4af2dfff42fdf4a"
+ },
+ "grass_medium_02.jpg": {
+  "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/grass_medium_02/grass_medium_02_diff_1k.jpg",
+  "size": 161235,
+  "sha256": "91ae99005b449011aceb207a68a937258fd9bfd66ff367d344c50398b1df389c"
+ },
+ "grass_medium_02.gltf": {
+  "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/grass_medium_02/grass_medium_02_1k.gltf",
+  "size": 8864,
+  "sha256": "7037f8d2dfc6aeec0bf72f4eeb96cfa3f6b3a5e6c6f0bc5de537c055b2fd5d04",
+  "adaptation": "Local GPU import: retain mesh, UV, normals and albedo, drop unused material channels"
+ },
+ "periwinkle_plant.bin": {
+  "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/4k/periwinkle_plant/periwinkle_plant.bin",
+  "size": 1859752,
+  "sha256": "f039855d84d59f764838285c2b041a5cf255d103afc856e219a62482826d9655"
+ },
+ "periwinkle_plant.jpg": {
+  "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/periwinkle_plant/periwinkle_plant_diff_1k.jpg",
+  "size": 349879,
+  "sha256": "32d61084e6c07fa3ca8e03b35b347a12717f971efc90e8fe1185931ee2298c56"
+ },
+ "periwinkle_plant.gltf": {
+  "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/periwinkle_plant/periwinkle_plant_1k.gltf",
+  "size": 15189,
+  "sha256": "df781eea76123fc6eee97e6e8d466743e3a5fb08e1a2c3f5025a57e090d2cc55",
+  "adaptation": "Local GPU import: retain mesh, UV, normals and albedo, drop unused material channels"
+ },
+ "shrub_01.bin": {
+  "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/4k/shrub_01/shrub_01.bin",
+  "size": 5239664,
+  "sha256": "a8646f51386c84b12a6be8324dd0c2357c393c9108aac911847a203cf490b426"
+ },
+ "shrub_01.jpg": {
+  "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/shrub_01/shrub_01_diff_1k.jpg",
+  "size": 502162,
+  "sha256": "fe60e639d694e1807c0a3ae97dd1d5a7e7b3f84e5fc32d0610b868ce48f36331"
+ },
+ "shrub_01.gltf": {
+  "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/shrub_01/shrub_01_1k.gltf",
+  "size": 2895,
+  "sha256": "c3bb3340687d46c684b9dab82f5b2f92b7b0fe761842423d3c9e19f59a839393",
+  "adaptation": "Local GPU import: retain mesh, UV, normals and albedo, drop unused material channels"
+ },
+ "shrub_02.bin": {
+  "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/4k/shrub_02/shrub_02.bin",
+  "size": 758692,
+  "sha256": "5c1b79da1cfdbac90599542ccd1f75ba433a3a4d356b1ea03655adb39b0e2c96"
+ },
+ "shrub_02.jpg": {
+  "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/shrub_02/shrub_02_diff_1k.jpg",
+  "size": 395120,
+  "sha256": "9956eff294034d70516d867e9668428a23d782feb3d4c34061dce5e44bacd5a8"
+ },
+ "shrub_02.gltf": {
+  "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/shrub_02/shrub_02_1k.gltf",
+  "size": 8083,
+  "sha256": "99de0a70fe88ad414615cc8d8e020617c8512e2abfe08b911b153a6fcc40d93e",
+  "adaptation": "Local GPU import: retain mesh, UV, normals and albedo, drop unused material channels"
+ },
+ "shrub_04.bin": {
+  "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/4k/shrub_04/shrub_04.bin",
+  "size": 749084,
+  "sha256": "cb442c39682e54cc63f912aa78ab17a03566f947a61adbbbaaa6473166744f01"
+ },
+ "shrub_04.jpg": {
+  "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/shrub_04/shrub_04_diff_1k.jpg",
+  "size": 373350,
+  "sha256": "0b0fa0a474753d13f3093858cea79d0de05da1e6a0c5d6e181cd351080980b6c"
+ },
+ "shrub_04.gltf": {
+  "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/shrub_04/shrub_04_1k.gltf",
+  "size": 2882,
+  "sha256": "782832cbc57e96686b78c6ef9df6234c25f564f78421c8ed4bd42c3631f5aeae",
+  "adaptation": "Local GPU import: retain mesh, UV, normals and albedo, drop unused material channels"
+ },
+ "flower_gazania.bin": {
+  "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/8k/flower_gazania/flower_gazania.bin",
+  "size": 848136,
+  "sha256": "a3864c51fce2dacb01629a0c364730e5988ac5a7a937acc0e2635c946d786797"
+ },
+ "flower_gazania.jpg": {
+  "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/flower_gazania/flower_gazania_diff_1k.jpg",
+  "size": 435784,
+  "sha256": "9d3022ebe7bfe0493a3e46aad87ea4746ea51df8c8b3e19294f1bb718a3147bb"
+ },
+ "flower_gazania.gltf": {
+  "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/flower_gazania/flower_gazania_1k.gltf",
+  "size": 19686,
+  "sha256": "73c7f4094f2ad78ddfbe6373f8372ddb736a5d9fc6485db08ae32301edc95a24",
+  "adaptation": "Local GPU import: retain mesh, UV, normals and albedo, drop unused material channels"
+ },
+ "pretoria_gardens.hdr": {
+  "url": "https://dl.polyhaven.org/file/ph-assets/HDRIs/hdr/4k/pretoria_gardens_4k.hdr",
+  "sha256": "e0ab5ccc71616365835f4fc98b391d242dbe2577107265f848100e610b08f13c",
+  "size": 26752676
+ },
+ "kloofendal_48d_partly_cloudy_puresky.hdr": {
+  "url": "https://dl.polyhaven.org/file/ph-assets/HDRIs/hdr/4k/kloofendal_48d_partly_cloudy_puresky_4k.hdr",
+  "sha256": "3061c00a16ecae748e84fd6c44c04804f539c118bb66325db858bad87b11bf88",
+  "size": 20674857
+ }
+}

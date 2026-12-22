@@ -1,0 +1,9 @@
+{
+  "metres_per_unit": 1,
+  "rules": [
+    {"id": "base-on-table", "kind": "level", "source": "A", "mesh": "Base", "face": "bottom", "z_m": 0, "tol_m": 0.0001},
+    {"id": "collar-size", "kind": "size", "source": "B", "mesh": "Collar", "xyz_m": [0.046, 0.046, 0.016], "tol_m": 0.0001},
+    {"id": "shade-size", "kind": "size", "source": "C", "mesh": "Shade", "xyz_m": [0.280, 0.280, 0.100], "tol_m": 0.0001},
+    {"id": "overall-height", "kind": "level", "source": "D", "mesh": "Shade", "face": "top", "z_m": 0.320, "tol_m": 0.0001}
+  ]
+}

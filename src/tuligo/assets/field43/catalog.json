@@ -1,0 +1,777 @@
+{
+  "sky.ballawley_park@1": {
+    "kind": "data",
+    "unit": "m",
+    "file": "park.hdr",
+    "source": "https://polyhaven.com/a/ballawley_park",
+    "license": "CC0-1.0",
+    "sha256": "c0fe5e6849d7d18e3c98e71754a4fef8c10b09fad19c209e2990ffc167da7e4f",
+    "tags": [
+      "field43",
+      "sky.ballawley_park"
+    ],
+    "use": "4k linear sky, RGBE",
+    "authors": "Savva Zakharov"
+  },
+  "field.zero1024@1": {
+    "kind": "texture",
+    "unit": "m",
+    "file": "dielectric1024.png",
+    "source": "constant:0",
+    "license": "CC0-1.0",
+    "sha256": "c8b6bb3e837f846489438b47ae42f3960b820a17095ea66df3c5fa00fcd60665",
+    "tags": [
+      "field43",
+      "field.zero1024"
+    ],
+    "use": "Dielectric, no metal",
+    "authors": "Tuligo"
+  },
+  "field.zero2048@1": {
+    "kind": "texture",
+    "unit": "m",
+    "file": "dielectric2048.png",
+    "source": "constant:0",
+    "license": "CC0-1.0",
+    "sha256": "e7e746011b4aa5eb384e36b062d5d0689172afe30d3a2e0a40cd35696ea12d0b",
+    "tags": [
+      "field43",
+      "field.zero2048"
+    ],
+    "use": "Dielectric, no metal",
+    "authors": "Tuligo"
+  },
+  "field.marble_01.normal@1": {
+    "kind": "texture",
+    "unit": "m",
+    "file": "marble_01_nor_gl.jpg",
+    "source": "https://polyhaven.com/a/marble_01",
+    "license": "CC0-1.0",
+    "sha256": "77c2a9b549a6a408659f8197be91945aeb0abc33e697f1dd2ce24ee8dc7c2bc0",
+    "tags": [
+      "field43",
+      "field.marble_01.normal"
+    ],
+    "use": "normal",
+    "authors": {
+      "Rob Tuytel": "All"
+    }
+  },
+  "field.marble_01.roughness@1": {
+    "kind": "texture",
+    "unit": "m",
+    "file": "marble_01_Rough.jpg",
+    "source": "https://polyhaven.com/a/marble_01",
+    "license": "CC0-1.0",
+    "sha256": "a3e9f373d22aebc449af73f6a18c9817e2146f17e567a083609ba8fbb62a72f5",
+    "tags": [
+      "field43",
+      "field.marble_01.roughness"
+    ],
+    "use": "roughness",
+    "authors": {
+      "Rob Tuytel": "All"
+    }
+  },
+  "mat.field.marble_01@1": {
+    "kind": "material",
+    "unit": "m",
+    "file": "marble_01_Diffuse.jpg",
+    "source": "https://polyhaven.com/a/marble_01",
+    "license": "CC0-1.0",
+    "sha256": "b10dabea976d68baa976a0d4e8dac58789df8d26a1b50697f320106f1b00a229",
+    "tags": [
+      "field43",
+      "mat.field.marble_01"
+    ],
+    "use": "marble_01",
+    "authors": {
+      "Rob Tuytel": "All"
+    },
+    "channels": {
+      "metallic": "field.zero1024@1",
+      "normal": "field.marble_01.normal@1",
+      "roughness": "field.marble_01.roughness@1"
+    },
+    "normal_format": "OpenGL",
+    "tile_m": 1.5,
+    "companions": [
+      "field.zero1024@1",
+      "field.marble_01.normal@1",
+      "field.marble_01.roughness@1"
+    ]
+  },
+  "field.white_plaster_02.normal@1": {
+    "kind": "texture",
+    "unit": "m",
+    "file": "white_plaster_02_nor_gl.jpg",
+    "source": "https://polyhaven.com/a/white_plaster_02",
+    "license": "CC0-1.0",
+    "sha256": "eb572ca3630d5bfde72e2601b1f02412da23ca005cd19384dced8690be4cb783",
+    "tags": [
+      "field43",
+      "field.white_plaster_02.normal"
+    ],
+    "use": "normal",
+    "authors": {
+      "Rob Tuytel": "All"
+    }
+  },
+  "field.white_plaster_02.roughness@1": {
+    "kind": "texture",
+    "unit": "m",
+    "file": "white_plaster_02_Rough.jpg",
+    "source": "https://polyhaven.com/a/white_plaster_02",
+    "license": "CC0-1.0",
+    "sha256": "4ff1fe957cd161b07f721fe6c28a9459c8c2e8ec65627a26c16e483a07c80d85",
+    "tags": [
+      "field43",
+      "field.white_plaster_02.roughness"
+    ],
+    "use": "roughness",
+    "authors": {
+      "Rob Tuytel": "All"
+    }
+  },
+  "mat.field.white_plaster_02@1": {
+    "kind": "material",
+    "unit": "m",
+    "file": "white_plaster_02_Diffuse.jpg",
+    "source": "https://polyhaven.com/a/white_plaster_02",
+    "license": "CC0-1.0",
+    "sha256": "a1ebbe091bd1ae93d2abd5de8d69f9003a8d0ee6532bcf9a87c2492c97051f23",
+    "tags": [
+      "field43",
+      "mat.field.white_plaster_02"
+    ],
+    "use": "white_plaster_02",
+    "authors": {
+      "Rob Tuytel": "All"
+    },
+    "channels": {
+      "metallic": "field.zero1024@1",
+      "normal": "field.white_plaster_02.normal@1",
+      "roughness": "field.white_plaster_02.roughness@1"
+    },
+    "normal_format": "OpenGL",
+    "tile_m": 1.0,
+    "companions": [
+      "field.zero1024@1",
+      "field.white_plaster_02.normal@1",
+      "field.white_plaster_02.roughness@1"
+    ]
+  },
+  "field.stone_pavers.normal@1": {
+    "kind": "texture",
+    "unit": "m",
+    "file": "stone_pavers_nor_gl.jpg",
+    "source": "https://polyhaven.com/a/stone_pavers",
+    "license": "CC0-1.0",
+    "sha256": "b06868bf171c9ffdaee50d08ee65ce8b36cb660ea772d711095a47890ee81deb",
+    "tags": [
+      "field43",
+      "field.stone_pavers.normal"
+    ],
+    "use": "normal",
+    "authors": {
+      "Amal Kumar": "All"
+    }
+  },
+  "field.stone_pavers.roughness@1": {
+    "kind": "texture",
+    "unit": "m",
+    "file": "stone_pavers_Rough.jpg",
+    "source": "https://polyhaven.com/a/stone_pavers",
+    "license": "CC0-1.0",
+    "sha256": "801a4bb6878e9584c3b56fc7eb06c4ba96a424b642560832868cc244d8724528",
+    "tags": [
+      "field43",
+      "field.stone_pavers.roughness"
+    ],
+    "use": "roughness",
+    "authors": {
+      "Amal Kumar": "All"
+    }
+  },
+  "mat.field.stone_pavers@1": {
+    "kind": "material",
+    "unit": "m",
+    "file": "stone_pavers_Diffuse.jpg",
+    "source": "https://polyhaven.com/a/stone_pavers",
+    "license": "CC0-1.0",
+    "sha256": "1e13349b9b6f956ba6ec8bf5443addde1ad31813879bf646918e7943684bba25",
+    "tags": [
+      "field43",
+      "mat.field.stone_pavers"
+    ],
+    "use": "stone_pavers",
+    "authors": {
+      "Amal Kumar": "All"
+    },
+    "channels": {
+      "metallic": "field.zero1024@1",
+      "normal": "field.stone_pavers.normal@1",
+      "roughness": "field.stone_pavers.roughness@1"
+    },
+    "normal_format": "OpenGL",
+    "tile_m": 2.0,
+    "companions": [
+      "field.zero1024@1",
+      "field.stone_pavers.normal@1",
+      "field.stone_pavers.roughness@1"
+    ]
+  },
+  "field.precast_stone_paving.normal@1": {
+    "kind": "texture",
+    "unit": "m",
+    "file": "precast_stone_paving_nor_gl.jpg",
+    "source": "https://polyhaven.com/a/precast_stone_paving",
+    "license": "CC0-1.0",
+    "sha256": "b318a0769b23385f4609299683ce68210e428c02dac1c8c1f4c96da08fdae99f",
+    "tags": [
+      "field43",
+      "field.precast_stone_paving.normal"
+    ],
+    "use": "normal",
+    "authors": {
+      "Dimitrios Savva": "All"
+    }
+  },
+  "field.precast_stone_paving.roughness@1": {
+    "kind": "texture",
+    "unit": "m",
+    "file": "precast_stone_paving_Rough.jpg",
+    "source": "https://polyhaven.com/a/precast_stone_paving",
+    "license": "CC0-1.0",
+    "sha256": "d6784447435791034b080cb0e64774d10ce93ad0a2698249967b6f22f49785e7",
+    "tags": [
+      "field43",
+      "field.precast_stone_paving.roughness"
+    ],
+    "use": "roughness",
+    "authors": {
+      "Dimitrios Savva": "All"
+    }
+  },
+  "mat.field.precast_stone_paving@1": {
+    "kind": "material",
+    "unit": "m",
+    "file": "precast_stone_paving_Diffuse.jpg",
+    "source": "https://polyhaven.com/a/precast_stone_paving",
+    "license": "CC0-1.0",
+    "sha256": "85279cf14266da8d4e4bacd2caa33236d10c7f4a2a34eee155584e80289894ef",
+    "tags": [
+      "field43",
+      "mat.field.precast_stone_paving"
+    ],
+    "use": "precast_stone_paving",
+    "authors": {
+      "Dimitrios Savva": "All"
+    },
+    "channels": {
+      "metallic": "field.zero2048@1",
+      "normal": "field.precast_stone_paving.normal@1",
+      "roughness": "field.precast_stone_paving.roughness@1"
+    },
+    "normal_format": "OpenGL",
+    "tile_m": 2.24,
+    "companions": [
+      "field.zero2048@1",
+      "field.precast_stone_paving.normal@1",
+      "field.precast_stone_paving.roughness@1"
+    ]
+  },
+  "field.floor_pavement.normal@1": {
+    "kind": "texture",
+    "unit": "m",
+    "file": "floor_pavement_nor_gl.jpg",
+    "source": "https://polyhaven.com/a/floor_pavement",
+    "license": "CC0-1.0",
+    "sha256": "2570d2502679e4295416cfb39aa58f546ed17e022a086314f6496cb889937b09",
+    "tags": [
+      "field43",
+      "field.floor_pavement.normal"
+    ],
+    "use": "normal",
+    "authors": {
+      "Dario Barresi": "processing",
+      "Charlotte Baglioni": "photography"
+    }
+  },
+  "field.floor_pavement.roughness@1": {
+    "kind": "texture",
+    "unit": "m",
+    "file": "floor_pavement_Rough.jpg",
+    "source": "https://polyhaven.com/a/floor_pavement",
+    "license": "CC0-1.0",
+    "sha256": "e939acc480ef917d40efac3ded29d2bc2c53ed82cb9f08cb665bc5a8be3a1493",
+    "tags": [
+      "field43",
+      "field.floor_pavement.roughness"
+    ],
+    "use": "roughness",
+    "authors": {
+      "Dario Barresi": "processing",
+      "Charlotte Baglioni": "photography"
+    }
+  },
+  "mat.field.floor_pavement@1": {
+    "kind": "material",
+    "unit": "m",
+    "file": "floor_pavement_Diffuse.jpg",
+    "source": "https://polyhaven.com/a/floor_pavement",
+    "license": "CC0-1.0",
+    "sha256": "dffb9e799cfd6e648c4ed526f1ddf3009789a9af2b62f26d272307aeff5dc950",
+    "tags": [
+      "field43",
+      "mat.field.floor_pavement"
+    ],
+    "use": "floor_pavement",
+    "authors": {
+      "Dario Barresi": "processing",
+      "Charlotte Baglioni": "photography"
+    },
+    "channels": {
+      "metallic": "field.zero1024@1",
+      "normal": "field.floor_pavement.normal@1",
+      "roughness": "field.floor_pavement.roughness@1"
+    },
+    "normal_format": "OpenGL",
+    "tile_m": 2.0,
+    "companions": [
+      "field.zero1024@1",
+      "field.floor_pavement.normal@1",
+      "field.floor_pavement.roughness@1"
+    ]
+  },
+  "field.fern_02.bin@1": {
+    "kind": "data",
+    "unit": "m",
+    "file": "fern_02.bin",
+    "source": "https://polyhaven.com/a/fern_02",
+    "license": "CC0-1.0",
+    "sha256": "fe1abb762bcbbc7ad9e86925c8080437a62add257d9280e9142fdc85c226e64c",
+    "tags": [
+      "field43",
+      "field.fern_02.bin"
+    ],
+    "use": "fern_02",
+    "authors": {
+      "Rob Tuytel": "scanning",
+      "Rico Cilliers": "modeling"
+    }
+  },
+  "field.fern_02.jpg@1": {
+    "kind": "texture",
+    "unit": "m",
+    "file": "fern_02.jpg",
+    "source": "https://polyhaven.com/a/fern_02",
+    "license": "CC0-1.0",
+    "sha256": "a828a6e7b4c01c826911e2eac4b3afc7457dab7b3b392a31c681ed88b7d50029",
+    "tags": [
+      "field43",
+      "field.fern_02.jpg"
+    ],
+    "use": "fern_02",
+    "authors": {
+      "Rob Tuytel": "scanning",
+      "Rico Cilliers": "modeling"
+    }
+  },
+  "field.fern_02@1": {
+    "kind": "collection",
+    "unit": "m",
+    "file": "fern_02.gltf",
+    "source": "https://polyhaven.com/a/fern_02",
+    "license": "CC0-1.0",
+    "sha256": "ace9d7e2dd66e9cc76537a7646937f085bdcec3e44dba730bf3907db90202f0f",
+    "tags": [
+      "field43",
+      "field.fern_02"
+    ],
+    "use": "fern_02",
+    "authors": {
+      "Rob Tuytel": "scanning",
+      "Rico Cilliers": "modeling"
+    },
+    "companions": [
+      "field.fern_02.bin@1",
+      "field.fern_02.jpg@1"
+    ],
+    "forms": 4
+  },
+  "field.grass_medium_02.bin@1": {
+    "kind": "data",
+    "unit": "m",
+    "file": "grass_medium_02.bin",
+    "source": "https://polyhaven.com/a/grass_medium_02",
+    "license": "CC0-1.0",
+    "sha256": "aa8493bc1544a89e08bf440c7ba361042bfe6ea48b1fefc7e4af2dfff42fdf4a",
+    "tags": [
+      "field43",
+      "field.grass_medium_02.bin"
+    ],
+    "use": "grass_medium_02",
+    "authors": {
+      "Rico Cilliers": "All"
+    }
+  },
+  "field.grass_medium_02.jpg@1": {
+    "kind": "texture",
+    "unit": "m",
+    "file": "grass_medium_02.jpg",
+    "source": "https://polyhaven.com/a/grass_medium_02",
+    "license": "CC0-1.0",
+    "sha256": "91ae99005b449011aceb207a68a937258fd9bfd66ff367d344c50398b1df389c",
+    "tags": [
+      "field43",
+      "field.grass_medium_02.jpg"
+    ],
+    "use": "grass_medium_02",
+    "authors": {
+      "Rico Cilliers": "All"
+    }
+  },
+  "field.grass_medium_02@1": {
+    "kind": "collection",
+    "unit": "m",
+    "file": "grass_medium_02.gltf",
+    "source": "https://polyhaven.com/a/grass_medium_02",
+    "license": "CC0-1.0",
+    "sha256": "741b8cb68dc283bf2ccf3802b6d7079bf36a901c8b900eabe21582f367993ef5",
+    "tags": [
+      "field43",
+      "field.grass_medium_02"
+    ],
+    "use": "grass_medium_02",
+    "authors": {
+      "Rico Cilliers": "All"
+    },
+    "companions": [
+      "field.grass_medium_02.bin@1",
+      "field.grass_medium_02.jpg@1"
+    ],
+    "forms": 5
+  },
+  "field.periwinkle_plant.bin@1": {
+    "kind": "data",
+    "unit": "m",
+    "file": "periwinkle_plant.bin",
+    "source": "https://polyhaven.com/a/periwinkle_plant",
+    "license": "CC0-1.0",
+    "sha256": "f039855d84d59f764838285c2b041a5cf255d103afc856e219a62482826d9655",
+    "tags": [
+      "field43",
+      "field.periwinkle_plant.bin"
+    ],
+    "use": "periwinkle_plant",
+    "authors": {
+      "Amal Kumar": "All"
+    }
+  },
+  "field.periwinkle_plant.jpg@1": {
+    "kind": "texture",
+    "unit": "m",
+    "file": "periwinkle_plant.jpg",
+    "source": "https://polyhaven.com/a/periwinkle_plant",
+    "license": "CC0-1.0",
+    "sha256": "32d61084e6c07fa3ca8e03b35b347a12717f971efc90e8fe1185931ee2298c56",
+    "tags": [
+      "field43",
+      "field.periwinkle_plant.jpg"
+    ],
+    "use": "periwinkle_plant",
+    "authors": {
+      "Amal Kumar": "All"
+    }
+  },
+  "field.periwinkle_plant@1": {
+    "kind": "collection",
+    "unit": "m",
+    "file": "periwinkle_plant.gltf",
+    "source": "https://polyhaven.com/a/periwinkle_plant",
+    "license": "CC0-1.0",
+    "sha256": "8cdd982a939d12e85a7dd096cc1bcab55fa1b62a4764a1f0f63770c5b69f98bb",
+    "tags": [
+      "field43",
+      "field.periwinkle_plant"
+    ],
+    "use": "periwinkle_plant",
+    "authors": {
+      "Amal Kumar": "All"
+    },
+    "companions": [
+      "field.periwinkle_plant.bin@1",
+      "field.periwinkle_plant.jpg@1"
+    ],
+    "forms": 6
+  },
+  "field.shrub_01.bin@1": {
+    "kind": "data",
+    "unit": "m",
+    "file": "shrub_01.bin",
+    "source": "https://polyhaven.com/a/shrub_01",
+    "license": "CC0-1.0",
+    "sha256": "a8646f51386c84b12a6be8324dd0c2357c393c9108aac911847a203cf490b426",
+    "tags": [
+      "field43",
+      "field.shrub_01.bin"
+    ],
+    "use": "shrub_01",
+    "authors": {
+      "Rico Cilliers": "All"
+    }
+  },
+  "field.shrub_01.jpg@1": {
+    "kind": "texture",
+    "unit": "m",
+    "file": "shrub_01.jpg",
+    "source": "https://polyhaven.com/a/shrub_01",
+    "license": "CC0-1.0",
+    "sha256": "fe60e639d694e1807c0a3ae97dd1d5a7e7b3f84e5fc32d0610b868ce48f36331",
+    "tags": [
+      "field43",
+      "field.shrub_01.jpg"
+    ],
+    "use": "shrub_01",
+    "authors": {
+      "Rico Cilliers": "All"
+    }
+  },
+  "field.shrub_01@1": {
+    "kind": "collection",
+    "unit": "m",
+    "file": "shrub_01.gltf",
+    "source": "https://polyhaven.com/a/shrub_01",
+    "license": "CC0-1.0",
+    "sha256": "f2e7434fa706db800986e87136ebae9d4e19acc2119d361b3a05df9d6ae3aee7",
+    "tags": [
+      "field43",
+      "field.shrub_01"
+    ],
+    "use": "shrub_01",
+    "authors": {
+      "Rico Cilliers": "All"
+    },
+    "companions": [
+      "field.shrub_01.bin@1",
+      "field.shrub_01.jpg@1"
+    ],
+    "forms": 1
+  },
+  "field.shrub_02.bin@1": {
+    "kind": "data",
+    "unit": "m",
+    "file": "shrub_02.bin",
+    "source": "https://polyhaven.com/a/shrub_02",
+    "license": "CC0-1.0",
+    "sha256": "5c1b79da1cfdbac90599542ccd1f75ba433a3a4d356b1ea03655adb39b0e2c96",
+    "tags": [
+      "field43",
+      "field.shrub_02.bin"
+    ],
+    "use": "shrub_02",
+    "authors": {
+      "Rico Cilliers": "All"
+    }
+  },
+  "field.shrub_02.jpg@1": {
+    "kind": "texture",
+    "unit": "m",
+    "file": "shrub_02.jpg",
+    "source": "https://polyhaven.com/a/shrub_02",
+    "license": "CC0-1.0",
+    "sha256": "9956eff294034d70516d867e9668428a23d782feb3d4c34061dce5e44bacd5a8",
+    "tags": [
+      "field43",
+      "field.shrub_02.jpg"
+    ],
+    "use": "shrub_02",
+    "authors": {
+      "Rico Cilliers": "All"
+    }
+  },
+  "field.shrub_02@1": {
+    "kind": "collection",
+    "unit": "m",
+    "file": "shrub_02.gltf",
+    "source": "https://polyhaven.com/a/shrub_02",
+    "license": "CC0-1.0",
+    "sha256": "83582c45a91c9879872108bf01c40e1ea163ec0e3e6de6cf0ee205ca7b435aa1",
+    "tags": [
+      "field43",
+      "field.shrub_02"
+    ],
+    "use": "shrub_02",
+    "authors": {
+      "Rico Cilliers": "All"
+    },
+    "companions": [
+      "field.shrub_02.bin@1",
+      "field.shrub_02.jpg@1"
+    ],
+    "forms": 4
+  },
+  "field.shrub_04.bin@1": {
+    "kind": "data",
+    "unit": "m",
+    "file": "shrub_04.bin",
+    "source": "https://polyhaven.com/a/shrub_04",
+    "license": "CC0-1.0",
+    "sha256": "cb442c39682e54cc63f912aa78ab17a03566f947a61adbbbaaa6473166744f01",
+    "tags": [
+      "field43",
+      "field.shrub_04.bin"
+    ],
+    "use": "shrub_04",
+    "authors": {
+      "Rico Cilliers": "All"
+    }
+  },
+  "field.shrub_04.jpg@1": {
+    "kind": "texture",
+    "unit": "m",
+    "file": "shrub_04.jpg",
+    "source": "https://polyhaven.com/a/shrub_04",
+    "license": "CC0-1.0",
+    "sha256": "0b0fa0a474753d13f3093858cea79d0de05da1e6a0c5d6e181cd351080980b6c",
+    "tags": [
+      "field43",
+      "field.shrub_04.jpg"
+    ],
+    "use": "shrub_04",
+    "authors": {
+      "Rico Cilliers": "All"
+    }
+  },
+  "field.shrub_04@1": {
+    "kind": "collection",
+    "unit": "m",
+    "file": "shrub_04.gltf",
+    "source": "https://polyhaven.com/a/shrub_04",
+    "license": "CC0-1.0",
+    "sha256": "3e4a93aec5c6365c25dc4a102d541bbf832a141472d3758b5c95abe70816ccc0",
+    "tags": [
+      "field43",
+      "field.shrub_04"
+    ],
+    "use": "shrub_04",
+    "authors": {
+      "Rico Cilliers": "All"
+    },
+    "companions": [
+      "field.shrub_04.bin@1",
+      "field.shrub_04.jpg@1"
+    ],
+    "forms": 1
+  },
+  "field.flower_gazania.bin@1": {
+    "kind": "data",
+    "unit": "m",
+    "file": "flower_gazania.bin",
+    "source": "https://polyhaven.com/a/flower_gazania",
+    "license": "CC0-1.0",
+    "sha256": "a3864c51fce2dacb01629a0c364730e5988ac5a7a937acc0e2635c946d786797",
+    "tags": [
+      "field43",
+      "field.flower_gazania.bin"
+    ],
+    "use": "flower_gazania",
+    "authors": {
+      "James Ray Cock": "modeling",
+      "Jenelle van Heerden": "Photography"
+    }
+  },
+  "field.flower_gazania.jpg@1": {
+    "kind": "texture",
+    "unit": "m",
+    "file": "flower_gazania.jpg",
+    "source": "https://polyhaven.com/a/flower_gazania",
+    "license": "CC0-1.0",
+    "sha256": "9d3022ebe7bfe0493a3e46aad87ea4746ea51df8c8b3e19294f1bb718a3147bb",
+    "tags": [
+      "field43",
+      "field.flower_gazania.jpg"
+    ],
+    "use": "flower_gazania",
+    "authors": {
+      "James Ray Cock": "modeling",
+      "Jenelle van Heerden": "Photography"
+    }
+  },
+  "field.flower_gazania@1": {
+    "kind": "collection",
+    "unit": "m",
+    "file": "flower_gazania.gltf",
+    "source": "https://polyhaven.com/a/flower_gazania",
+    "license": "CC0-1.0",
+    "sha256": "ca9b447c464e1ab35bd3c4f5e8dd201084e8c63b762e14b799d5320b31e3e4cf",
+    "tags": [
+      "field43",
+      "field.flower_gazania"
+    ],
+    "use": "flower_gazania",
+    "authors": {
+      "James Ray Cock": "modeling",
+      "Jenelle van Heerden": "Photography"
+    },
+    "companions": [
+      "field.flower_gazania.bin@1",
+      "field.flower_gazania.jpg@1"
+    ],
+    "forms": 8
+  },
+  "field.botany@1": {
+    "kind": "collection",
+    "unit": "m",
+    "file": "origins.json",
+    "source": "https://polyhaven.com/license",
+    "license": "CC0-1.0",
+    "sha256": "0f2117fc98d9bf59ce220a7fb545bf846b243690d36391091db5c1261a87e05f",
+    "tags": [
+      "field43",
+      "field.botany"
+    ],
+    "use": "Park vegetation kit",
+    "authors": "Poly Haven",
+    "companions": [
+      "field.fern_02@1",
+      "field.grass_medium_02@1",
+      "field.periwinkle_plant@1",
+      "field.shrub_01@1",
+      "field.shrub_02@1",
+      "field.shrub_04@1",
+      "field.flower_gazania@1"
+    ]
+  },
+  "sky.pretoria_gardens@1": {
+    "kind": "data",
+    "unit": "m",
+    "file": "pretoria_gardens.hdr",
+    "source": "https://polyhaven.com/a/pretoria_gardens",
+    "license": "CC0-1.0",
+    "sha256": "e0ab5ccc71616365835f4fc98b391d242dbe2577107265f848100e610b08f13c",
+    "tags": [
+      "field43",
+      "hdri",
+      "pretoria_gardens"
+    ],
+    "use": "4k HDR",
+    "authors": "Dimitrios Savva & Jarod Guest"
+  },
+  "sky.kloofendal_48d_partly_cloudy_puresky@1": {
+    "kind": "data",
+    "unit": "m",
+    "file": "kloofendal_48d_partly_cloudy_puresky.hdr",
+    "source": "https://polyhaven.com/a/kloofendal_48d_partly_cloudy_puresky",
+    "license": "CC0-1.0",
+    "sha256": "3061c00a16ecae748e84fd6c44c04804f539c118bb66325db858bad87b11bf88",
+    "tags": [
+      "field43",
+      "hdri",
+      "kloofendal_48d_partly_cloudy_puresky"
+    ],
+    "use": "4k HDR",
+    "authors": "Poly Haven"
+  }
+}

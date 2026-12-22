@@ -1,0 +1,34 @@
+// Same camera, random numbers and RGB accumulation order as batch.slangi.
+// The HDR channel's otherwise unused alpha stores the trace of RGB M2
+// (Welford), or the negative sample count of a finished pixel.
+[shader("raygeneration")]
+void main_ray_gen()
+{
+    const uint2 pixel = DispatchRaysIndex().xy;
+    const uint first = push_const.spp_idx;
+    float4 state = float4(0.0f);
+    if (first != 0)
+    {
+        state = renderer::render_passes::offline_rt::rt_single_frame_output.Load(pixel);
+        if (state.w < 0.0f) return;
+    }
+    [loop] for (uint k = 0; k < push_const._padding_0; ++k)
+    {
+        const uint index = first + k;
+        const float2 jitter = k == 0 ? push_const.sample_jitter_px : push_const.extra[max(1u,k)-1u];
+        const float3 value = trace_one(index, jitter).xyz;
+        float3 delta = value - state.xyz;
+        state.xyz = index == 0 ? value : lerp(state.xyz, value, 1.0f / float(index + 1u));
+        state.w += max(0.0f, dot(delta, value - state.xyz));
+    }
+    const uint n = first + push_const._padding_0;
+    // Test the estimated standard error of the mean. A small absolute floor
+    // avoids spending the whole budget on very dark pixels. Guides never stop.
+    if (push_const.channel == 0 && n >= push_const.min_samples)
+    {
+        const float e = push_const.relative_error;
+        const float limit = e * e * max(dot(state.xyz, state.xyz), 3.0f * 0.02f * 0.02f);
+        if (state.w <= float(n) * float(n-1u) * limit) state.w = -float(n);
+    }
+    renderer::render_passes::offline_rt::rt_single_frame_output.Store(pixel, state);
+}

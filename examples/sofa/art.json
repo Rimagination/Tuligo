@@ -1,0 +1,98 @@
+{
+  "pbr": {
+    "Saffron": {
+      "asset": "glb:uv0"
+    },
+    "Cording": {
+      "asset": "glb:uv0"
+    },
+    "Flax": {
+      "asset": "glb:uv0"
+    },
+    "OatCord": {
+      "asset": "glb:uv0"
+    },
+    "Walnut": {
+      "asset": "glb:uv0"
+    },
+    "Legwood": {
+      "asset": "glb:uv0"
+    },
+    "Juniper": {
+      "asset": "glb:uv0"
+    },
+    "Oat": {
+      "asset": "glb:uv0"
+    }
+  },
+  "studio_set": {
+    "floor_rgb": [
+      0.51,
+      0.45,
+      0.386
+    ],
+    "roughness": 0.86
+  },
+  "exposure": 0.57,
+  "fill": 0.18,
+  "contrast": 1.04,
+  "saturation": 1.02,
+  "bloom": 0.012,
+  "haze": 0.0,
+  "grain": 0.0,
+  "ray_scale": 8,
+  "softboxes": [
+    {
+      "azimuth_deg": -150,
+      "elevation_deg": 40,
+      "size_deg": [
+        36,
+        45
+      ],
+      "radiance": [
+        12.9,
+        11.7,
+        10.2
+      ]
+    },
+    {
+      "azimuth_deg": -42,
+      "elevation_deg": 26,
+      "size_deg": [
+        38,
+        35
+      ],
+      "radiance": [
+        2.38,
+        2.5,
+        2.75
+      ]
+    },
+    {
+      "azimuth_deg": 100,
+      "elevation_deg": 56,
+      "size_deg": [
+        37,
+        21
+      ],
+      "radiance": [
+        8.8,
+        9.1,
+        9.6
+      ]
+    },
+    {
+      "azimuth_deg": -112,
+      "elevation_deg": 14,
+      "size_deg": [
+        8,
+        47
+      ],
+      "radiance": [
+        3.9,
+        3.68,
+        3.4
+      ]
+    }
+  ]
+}

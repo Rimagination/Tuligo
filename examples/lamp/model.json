@@ -1,0 +1,39 @@
+{
+  "metres_per_unit": 1,
+  "materials": {
+    "Stoneware": {"color": [0.018, 0.165, 0.145], "roughness": 0.24},
+    "Brass": {"color": [0.78, 0.43, 0.14], "roughness": 0.28, "metallic": 0.85},
+    "Vermilion": {"color": [0.75, 0.13, 0.048], "roughness": 0.31}
+  },
+  "parts": [
+    {
+      "name": "Base", "kind": "loft", "material": "Stoneware",
+      "params": {
+        "segments": 192, "subdivisions": 8,
+        "sections": [
+          [0, 0.064], [0.004, 0.069], [0.012, 0.070], [0.020, 0.068],
+          [0.042, 0.051], [0.068, 0.034], [0.100, 0.024], [0.136, 0.020],
+          [0.175, 0.020], [0.198, 0.023], [0.204, 0.023]
+        ]
+      }
+    },
+    {
+      "name": "Collar", "kind": "cylinder", "material": "Brass",
+      "origin": [0, 0, 0.204],
+      "params": {"radius": 0.023, "height": 0.016, "segments": 96}
+    },
+    {
+      "name": "Shade", "kind": "loft", "material": "Vermilion",
+      "origin": [0, 0, 0.220],
+      "params": {
+        "segments": 256, "subdivisions": 8,
+        "sections": [
+          [0, 0.139], [0.001, 0.1398], [0.002, 0.140], [0.005, 0.1398], [0.014, 0.139],
+          [0.025, 0.136], [0.036, 0.131], [0.047, 0.124], [0.058, 0.115],
+          [0.068, 0.104], [0.077, 0.091], [0.085, 0.075], [0.091, 0.059],
+          [0.096, 0.040], [0.099, 0.020], [0.100, 0.004]
+        ]
+      }
+    }
+  ]
+}

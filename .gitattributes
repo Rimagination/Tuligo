@@ -1,0 +1,12 @@
+* text=auto eol=lf
+
+# Preserve file digests used by the asset catalogs and independent reviews.
+src/tuligo/assets/** -text
+src/tuligo/engine/validator/** -text
+*.glb binary
+*.bin binary
+*.spv binary
+*.hdr binary
+*.jpg binary
+*.png binary
+*.webp binary

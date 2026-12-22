@@ -1,0 +1,345 @@
+{
+  "mat.concrete@1": {
+    "kind": "material",
+    "tags": [
+      "混凝土",
+      "池壁",
+      "清水",
+      "砼",
+      "rc",
+      "stone"
+    ],
+    "file": "concrete_wall_004.jpg",
+    "source": "https://polyhaven.com/a/concrete_wall_004",
+    "unit": "m",
+    "use": "lookdev",
+    "license": "CC0-1.0",
+    "sha256": "446261c8d9ae49e5ca9858fe590a71a53cbd3c3b5fcf54f6adcc5c14a649c14f"
+  },
+  "mat.grass@1": {
+    "kind": "material",
+    "tags": [
+      "草坪",
+      "草地",
+      "地表",
+      "turf"
+    ],
+    "file": "grass_ground.jpg",
+    "source": "https://polyhaven.com/a/grass_ground",
+    "unit": "m",
+    "use": "lookdev",
+    "license": "CC0-1.0",
+    "sha256": "a79cc5ed65af0f80261b39a383b64a8c5272c5144d724deb43dbc29f0e4cd19b"
+  },
+  "mat.asphalt@1": {
+    "kind": "material",
+    "tags": [
+      "沥青",
+      "道路",
+      "路面",
+      "tar"
+    ],
+    "file": "clean_asphalt.jpg",
+    "source": "https://polyhaven.com/a/clean_asphalt",
+    "unit": "m",
+    "use": "lookdev",
+    "license": "CC0-1.0",
+    "sha256": "ddf9224e9cfa3eb2998d9097e4cd34bd3630c85e0e6798e5a0a000415a684083"
+  },
+  "file.island_tree_01@1": {
+    "kind": "data",
+    "tags": [
+      "dependency"
+    ],
+    "file": "island_tree_01/island_tree_01.bin",
+    "source": "https://polyhaven.com/a/island_tree_01",
+    "unit": "m",
+    "use": "lookdev",
+    "license": "CC0-1.0",
+    "sha256": "1faa817b46e24ed6fc90d3ec72188a0dc5ac75e82c89b3dd3c5fdaecf7cc005c"
+  },
+  "file.island_tree_01_arm_1k@1": {
+    "kind": "texture",
+    "tags": [
+      "dependency"
+    ],
+    "file": "island_tree_01/textures/island_tree_01_arm_1k.jpg",
+    "source": "https://polyhaven.com/a/island_tree_01",
+    "unit": "m",
+    "use": "lookdev",
+    "license": "CC0-1.0",
+    "sha256": "bf972dff0fbc71f146b4c02103fc3596477a49a9eff46b87b13c89b7b90d18ca"
+  },
+  "file.island_tree_01_branches_arm_1k@1": {
+    "kind": "texture",
+    "tags": [
+      "dependency"
+    ],
+    "file": "island_tree_01/textures/island_tree_01_branches_arm_1k.jpg",
+    "source": "https://polyhaven.com/a/island_tree_01",
+    "unit": "m",
+    "use": "lookdev",
+    "license": "CC0-1.0",
+    "sha256": "9e3f82263247ce4f619692cea4c4f6fe9936ff465a86623481849062642c7d05"
+  },
+  "file.island_tree_01_branches_diff_1k@1": {
+    "kind": "texture",
+    "tags": [
+      "dependency"
+    ],
+    "file": "island_tree_01/textures/island_tree_01_branches_diff_1k.jpg",
+    "source": "https://polyhaven.com/a/island_tree_01",
+    "unit": "m",
+    "use": "lookdev",
+    "license": "CC0-1.0",
+    "sha256": "bee5ec22196e9e31ad0c95a5a9b4636571cc0124d5bb27a92f1e307d289cc60d"
+  },
+  "file.island_tree_01_branches_nor_gl_1k@1": {
+    "kind": "texture",
+    "tags": [
+      "dependency"
+    ],
+    "file": "island_tree_01/textures/island_tree_01_branches_nor_gl_1k.jpg",
+    "source": "https://polyhaven.com/a/island_tree_01",
+    "unit": "m",
+    "use": "lookdev",
+    "license": "CC0-1.0",
+    "sha256": "2d67393ba76a0f49cf965fa0c99d8c16268e71e87b1203d35539bfdb971a514e"
+  },
+  "file.island_tree_01_diff_1k@1": {
+    "kind": "texture",
+    "tags": [
+      "dependency"
+    ],
+    "file": "island_tree_01/textures/island_tree_01_diff_1k.jpg",
+    "source": "https://polyhaven.com/a/island_tree_01",
+    "unit": "m",
+    "use": "lookdev",
+    "license": "CC0-1.0",
+    "sha256": "51bff9a3a6ed7d89ff4c73f01708b7267ed8d7a82b0cb12343741894f708218f"
+  },
+  "file.island_tree_01_leaves_arm_1k@1": {
+    "kind": "texture",
+    "tags": [
+      "dependency"
+    ],
+    "file": "island_tree_01/textures/island_tree_01_leaves_arm_1k.jpg",
+    "source": "https://polyhaven.com/a/island_tree_01",
+    "unit": "m",
+    "use": "lookdev",
+    "license": "CC0-1.0",
+    "sha256": "90da3a072dbcb052715b1313b9dbc69a4aa8a09a31a4b3868411a2bb51d72037"
+  },
+  "file.island_tree_01_leaves_diff_1k@1": {
+    "kind": "texture",
+    "tags": [
+      "dependency"
+    ],
+    "file": "island_tree_01/textures/island_tree_01_leaves_diff_1k.jpg",
+    "source": "https://polyhaven.com/a/island_tree_01",
+    "unit": "m",
+    "use": "lookdev",
+    "license": "CC0-1.0",
+    "sha256": "f56d762a1507754752abf164cc12acbc1e87ce87fa609ac44b98a1b0037c89d8"
+  },
+  "file.island_tree_01_leaves_nor_gl_1k@1": {
+    "kind": "texture",
+    "tags": [
+      "dependency"
+    ],
+    "file": "island_tree_01/textures/island_tree_01_leaves_nor_gl_1k.jpg",
+    "source": "https://polyhaven.com/a/island_tree_01",
+    "unit": "m",
+    "use": "lookdev",
+    "license": "CC0-1.0",
+    "sha256": "07ba461c0c95da4e49a42981766bdb6191d4c3c4d815796c082266dcc3cecdb8"
+  },
+  "file.island_tree_01_nor_gl_1k@1": {
+    "kind": "texture",
+    "tags": [
+      "dependency"
+    ],
+    "file": "island_tree_01/textures/island_tree_01_nor_gl_1k.jpg",
+    "source": "https://polyhaven.com/a/island_tree_01",
+    "unit": "m",
+    "use": "lookdev",
+    "license": "CC0-1.0",
+    "sha256": "ca22e428e1b1ebac47b2fc67ec355700c8779d6628d2fc6c3ebae9002988f63e"
+  },
+  "veg.island_tree_01@1": {
+    "kind": "collection",
+    "tags": [
+      "乔木",
+      "树木",
+      "林带",
+      "树",
+      "阔叶"
+    ],
+    "file": "island_tree_01/island_tree_01_1k.gltf",
+    "source": "https://polyhaven.com/a/island_tree_01",
+    "companions": [
+      "file.island_tree_01@1",
+      "file.island_tree_01_arm_1k@1",
+      "file.island_tree_01_branches_arm_1k@1",
+      "file.island_tree_01_branches_diff_1k@1",
+      "file.island_tree_01_branches_nor_gl_1k@1",
+      "file.island_tree_01_diff_1k@1",
+      "file.island_tree_01_leaves_arm_1k@1",
+      "file.island_tree_01_leaves_diff_1k@1",
+      "file.island_tree_01_leaves_nor_gl_1k@1",
+      "file.island_tree_01_nor_gl_1k@1"
+    ],
+    "unit": "m",
+    "use": "lookdev",
+    "license": "CC0-1.0",
+    "sha256": "78e905a40670bfabb2760601d4d9a6c17193a50d68e6271c66893eb7bd75906d"
+  },
+  "file.island_tree_02@1": {
+    "kind": "data",
+    "tags": [
+      "dependency"
+    ],
+    "file": "island_tree_02/island_tree_02.bin",
+    "source": "https://polyhaven.com/a/island_tree_02",
+    "unit": "m",
+    "use": "lookdev",
+    "license": "CC0-1.0",
+    "sha256": "427d69ccc1ea12d1fb9c6af89691563b4a097f39a6f34c15be6e45ef5e5fd4ce"
+  },
+  "file.island_tree_02_arm_1k@1": {
+    "kind": "texture",
+    "tags": [
+      "dependency"
+    ],
+    "file": "island_tree_02/textures/island_tree_02_arm_1k.jpg",
+    "source": "https://polyhaven.com/a/island_tree_02",
+    "unit": "m",
+    "use": "lookdev",
+    "license": "CC0-1.0",
+    "sha256": "ada61dd4fad023e699b6314b8b76590017b301719bf74ffc9e20b95893ed62b6"
+  },
+  "file.island_tree_02_branches_arm_1k@1": {
+    "kind": "texture",
+    "tags": [
+      "dependency"
+    ],
+    "file": "island_tree_02/textures/island_tree_02_branches_arm_1k.jpg",
+    "source": "https://polyhaven.com/a/island_tree_02",
+    "unit": "m",
+    "use": "lookdev",
+    "license": "CC0-1.0",
+    "sha256": "9e3f82263247ce4f619692cea4c4f6fe9936ff465a86623481849062642c7d05"
+  },
+  "file.island_tree_02_branches_diff_1k@1": {
+    "kind": "texture",
+    "tags": [
+      "dependency"
+    ],
+    "file": "island_tree_02/textures/island_tree_02_branches_diff_1k.jpg",
+    "source": "https://polyhaven.com/a/island_tree_02",
+    "unit": "m",
+    "use": "lookdev",
+    "license": "CC0-1.0",
+    "sha256": "bee5ec22196e9e31ad0c95a5a9b4636571cc0124d5bb27a92f1e307d289cc60d"
+  },
+  "file.island_tree_02_branches_nor_gl_1k@1": {
+    "kind": "texture",
+    "tags": [
+      "dependency"
+    ],
+    "file": "island_tree_02/textures/island_tree_02_branches_nor_gl_1k.jpg",
+    "source": "https://polyhaven.com/a/island_tree_02",
+    "unit": "m",
+    "use": "lookdev",
+    "license": "CC0-1.0",
+    "sha256": "2d67393ba76a0f49cf965fa0c99d8c16268e71e87b1203d35539bfdb971a514e"
+  },
+  "file.island_tree_02_diff_1k@1": {
+    "kind": "texture",
+    "tags": [
+      "dependency"
+    ],
+    "file": "island_tree_02/textures/island_tree_02_diff_1k.jpg",
+    "source": "https://polyhaven.com/a/island_tree_02",
+    "unit": "m",
+    "use": "lookdev",
+    "license": "CC0-1.0",
+    "sha256": "8fc20397ab5d514c119d7a025868414d78e436138d3867a4b7ba12334a72ec3a"
+  },
+  "file.island_tree_02_leaves_arm_1k@1": {
+    "kind": "texture",
+    "tags": [
+      "dependency"
+    ],
+    "file": "island_tree_02/textures/island_tree_02_leaves_arm_1k.jpg",
+    "source": "https://polyhaven.com/a/island_tree_02",
+    "unit": "m",
+    "use": "lookdev",
+    "license": "CC0-1.0",
+    "sha256": "90da3a072dbcb052715b1313b9dbc69a4aa8a09a31a4b3868411a2bb51d72037"
+  },
+  "file.island_tree_02_leaves_diff_1k@1": {
+    "kind": "texture",
+    "tags": [
+      "dependency"
+    ],
+    "file": "island_tree_02/textures/island_tree_02_leaves_diff_1k.jpg",
+    "source": "https://polyhaven.com/a/island_tree_02",
+    "unit": "m",
+    "use": "lookdev",
+    "license": "CC0-1.0",
+    "sha256": "f56d762a1507754752abf164cc12acbc1e87ce87fa609ac44b98a1b0037c89d8"
+  },
+  "file.island_tree_02_leaves_nor_gl_1k@1": {
+    "kind": "texture",
+    "tags": [
+      "dependency"
+    ],
+    "file": "island_tree_02/textures/island_tree_02_leaves_nor_gl_1k.jpg",
+    "source": "https://polyhaven.com/a/island_tree_02",
+    "unit": "m",
+    "use": "lookdev",
+    "license": "CC0-1.0",
+    "sha256": "07ba461c0c95da4e49a42981766bdb6191d4c3c4d815796c082266dcc3cecdb8"
+  },
+  "file.island_tree_02_nor_gl_1k@1": {
+    "kind": "texture",
+    "tags": [
+      "dependency"
+    ],
+    "file": "island_tree_02/textures/island_tree_02_nor_gl_1k.jpg",
+    "source": "https://polyhaven.com/a/island_tree_02",
+    "unit": "m",
+    "use": "lookdev",
+    "license": "CC0-1.0",
+    "sha256": "1580d5a42d02f4ede51bfb03972ab0aef3d8acafbd3692276879171007bb70ec"
+  },
+  "veg.island_tree_02@1": {
+    "kind": "collection",
+    "tags": [
+      "乔木",
+      "树木",
+      "林带",
+      "树",
+      "阔叶"
+    ],
+    "file": "island_tree_02/island_tree_02_1k.gltf",
+    "source": "https://polyhaven.com/a/island_tree_02",
+    "companions": [
+      "file.island_tree_02@1",
+      "file.island_tree_02_arm_1k@1",
+      "file.island_tree_02_branches_arm_1k@1",
+      "file.island_tree_02_branches_diff_1k@1",
+      "file.island_tree_02_branches_nor_gl_1k@1",
+      "file.island_tree_02_diff_1k@1",
+      "file.island_tree_02_leaves_arm_1k@1",
+      "file.island_tree_02_leaves_diff_1k@1",
+      "file.island_tree_02_leaves_nor_gl_1k@1",
+      "file.island_tree_02_nor_gl_1k@1"
+    ],
+    "unit": "m",
+    "use": "lookdev",
+    "license": "CC0-1.0",
+    "sha256": "d8c5d9ead41cdbef91a648f40ff60470faa19eb3a7010e59e44cb1a01250f75d"
+  }
+}

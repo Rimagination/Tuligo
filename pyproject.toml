@@ -1,0 +1,34 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "tuligo"
+version = "0.1.0"
+description = "Build procedural GLB models, check dimensions and render product shots locally with Python, Rust and Vulkan"
+license = "Apache-2.0"
+license-files = ["LICENSE", "NOTICE", "THIRD_PARTY.md"]
+keywords = ["3d-modeling", "gltf", "glb", "procedural-modeling", "vulkan", "ray-tracing"]
+requires-python = ">=3.11"
+dependencies = ["numpy>=1.24", "Pillow>=9"]
+
+[project.urls]
+Changelog = "https://github.com/Rimagination/Tuligo/blob/main/CHANGELOG.md"
+Repository = "https://github.com/Rimagination/Tuligo"
+Documentation = "https://github.com/Rimagination/Tuligo/blob/main/README.en.md#quick-start"
+
+[project.optional-dependencies]
+intake = ["ezdxf", "PyMuPDF", "beautifulsoup4"]
+
+[project.scripts]
+tuligo = "tuligo.cli:main"
+
+[tool.setuptools]
+include-package-data = false
+packages = ["tuligo", "tuligo.engine"]
+package-dir = {"" = "src"}
+
+[tool.setuptools.package-data]
+tuligo = ["standard.json", "assets/**/*", "references/*.md", "references/samples/*.jpg"]
+"tuligo.engine" = ["arch_view.html", "runtime/**/*", "validator/*"]
+

@@ -1,0 +1,134 @@
+{
+  "revision": "4.3",
+  "catalogs": [],
+  "targets": {
+    "model": {
+      "inputs": [
+        "layout.json",
+        "model.sculta",
+        "checks.json",
+        "contract.lock.json"
+      ],
+      "depends": [],
+      "policy": {
+        "unit": "m",
+        "axis": "Z_UP",
+        "assumed_geometry": "tag",
+        "city": "off",
+        "checks": [
+          "source",
+          "dimension",
+          "level",
+          "connections",
+          "section",
+          "visibility"
+        ],
+        "engine": "sculta",
+        "exchange": "glb",
+        "exchange_axis": "Y_UP"
+      }
+    },
+    "bim": {
+      "inputs": [
+        "exchange.json",
+        "export.py"
+      ],
+      "depends": [
+        "model"
+      ],
+      "policy": {
+        "schema": "contract",
+        "check": [
+          "reimport",
+          "GUID",
+          "properties",
+          "units",
+          "relationships"
+        ]
+      }
+    },
+    "look": {
+      "inputs": [
+        "art.json",
+        "assets.lock.json"
+      ],
+      "depends": [
+        "model"
+      ],
+      "policy": {
+        "context": "camera_visible",
+        "concepts": 3,
+        "proof_long_edge": 960,
+        "style": "克制、真实、可读的工业建筑摄影。主次清楚，保留材料尺度与场地接缝。",
+        "reject": [
+          "主体遮挡",
+          "植被等距复制",
+          "悬浮穿插",
+          "误导性增删设备",
+          "无依据的流程箭头"
+        ]
+      }
+    },
+    "still": {
+      "inputs": [
+        "shot.json",
+        "review.json"
+      ],
+      "depends": [
+        "look"
+      ],
+      "policy": {
+        "long_edge": 3840,
+        "proof_crop": "100%",
+        "master": "RGB16 PNG",
+        "delivery": "sRGB",
+        "renderer": "TruvisRenderer offline_rt / Rust",
+        "samples": 96,
+        "iterations": 3,
+        "lock": [
+          "scene",
+          "camera",
+          "regions"
+        ],
+        "inspection": [
+          "full",
+          "crop_1to1",
+          "reference_if_available"
+        ]
+      }
+    },
+    "film": {
+      "inputs": [
+        "timeline.json",
+        "animate.py"
+      ],
+      "depends": [
+        "look"
+      ],
+      "policy": {
+        "fps": 25,
+        "proof_width": 960,
+        "master": [
+          3840,
+          2160
+        ],
+        "sequence": "EXR",
+        "delivery": "MP4"
+      }
+    },
+    "viewer": {
+      "inputs": [
+        "device.json",
+        "publish.py"
+      ],
+      "depends": [
+        "look"
+      ],
+      "policy": {
+        "format": "GLB",
+        "target_fps": 30,
+        "network": "offline"
+      }
+    }
+  }
+}

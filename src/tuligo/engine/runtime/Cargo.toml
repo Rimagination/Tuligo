@@ -1,0 +1,18 @@
+[package]
+name="waterframe"
+default-run="waterframe"
+version="0.1.0"
+edition="2021"
+[dependencies]
+ash="0.38"
+glam="0.30"
+serde_json={version="1.0",features=["float_roundtrip"]}
+rand="0.8"
+image={version="0.24.9",default-features=false,features=["png","jpeg","hdr"]}
+rayon="1.10"
+bytemuck={version="1.16", features=["derive"]}
+half="2.4"
+libloading="0.8"
+[profile.release]
+opt-level=3
+debug=false

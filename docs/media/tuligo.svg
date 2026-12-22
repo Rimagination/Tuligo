@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" role="img" aria-labelledby="name desc">
+  <title id="name">Tuligo</title>
+  <desc id="desc">An axonometric T in glazed green and burnt orange with construction marks.</desc>
+  <defs>
+    <linearGradient id="ground" x2="0.86" y2="1">
+      <stop stop-color="#163a39"/><stop offset="1" stop-color="#092726"/>
+    </linearGradient>
+    <linearGradient id="face" x1="0" x2=".1" y2="1">
+      <stop stop-color="#74e0c4"/><stop offset="1" stop-color="#27ae92"/>
+    </linearGradient>
+  </defs>
+  <rect x="2" y="2" width="124" height="124" rx="30" fill="url(#ground)" stroke="#477f77" stroke-width="1.5"/>
+  <g fill="none" stroke="#91bcb2" stroke-width="1.15" opacity=".69">
+    <path d="M17 29h12m-6-6v12m76 62h12m-6-6v12"/>
+    <path d="M14 61l76 41m-52 0 76-41M64 11v108" stroke-dasharray="3 4"/>
+  </g>
+  <g stroke-linejoin="round">
+    <path fill="#fb9b5e" d="M19 45 85 12l24 12-66 33Z"/>
+    <path fill="#cb5c32" d="M19 45 43 57v20L19 65Z"/>
+    <path fill="#167d70" d="M41 66 65 54v59L41 101Z"/>
+    <path fill="url(#face)" d="M43 57 109 24v20L87 55v47L65 113V66L43 77Z"/>
+    <path fill="none" stroke="#a3f4da" stroke-width="1.3" d="M43 57 109 24M65 113V66"/>
+    <path stroke="#fff0d9" stroke-width="1.1" opacity=".84" d="M19 45 43 57"/>
+  </g>
+</svg>

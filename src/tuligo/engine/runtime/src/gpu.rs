@@ -1,0 +1,721 @@
+//! Offscreen Vulkan 1.3 host for the upstream Truvis offline_rt ABI. Synchronous submissions.
+use ash::{
+    khr::{acceleration_structure as accel, ray_tracing_pipeline as rt},
+    vk, Device, Entry, Instance,
+};
+use bytemuck::Pod;
+use std::{ffi::CStr, ptr};
+use vk::{
+    AccessFlags as A, BufferUsageFlags as B, ImageLayout as L, MemoryPropertyFlags as M,
+    PipelineStageFlags as S,
+};
+
+#[derive(Clone, Copy)]
+pub struct Buf {
+    pub h: vk::Buffer,
+    pub addr: u64,
+    mem: vk::DeviceMemory,
+    len: u64,
+}
+#[derive(Clone, Copy)]
+pub struct Pic {
+    pub h: vk::Image,
+    pub view: vk::ImageView,
+    pub w: u32,
+    pub ht: u32,
+}
+// Keep the original compatible type for uploads, device allocations and fallback.
+fn memory_types(
+    types: &[vk::MemoryType],
+    mask: u32,
+    flags: M,
+    readback: bool,
+) -> (u32, Option<u32>) {
+    let find = |required| {
+        types
+            .iter()
+            .enumerate()
+            .find(|(i, ty)| mask & (1u32 << i) != 0 && ty.property_flags.contains(required))
+            .map(|(i, _)| i as u32)
+    };
+    let default = find(flags).expect("No compatible Vulkan memory type");
+    let preferred = if readback {
+        find(flags | M::HOST_CACHED).filter(|&i| i != default)
+    } else {
+        None
+    };
+    (default, preferred)
+}
+
+#[test]
+fn cached_memory_is_optional_and_only_for_readback() {
+    let host = M::HOST_VISIBLE | M::HOST_COHERENT;
+    let types = [
+        host,
+        M::HOST_VISIBLE | M::HOST_CACHED,
+        host | M::HOST_CACHED,
+    ]
+    .map(|property_flags| vk::MemoryType {
+        property_flags,
+        heap_index: 0,
+    });
+    assert_eq!(memory_types(&types, 7, host, true), (0, Some(2)));
+    assert_eq!(memory_types(&types, 7, host, false), (0, None));
+    assert_eq!(memory_types(&types, 3, host, true), (0, None));
+    assert_eq!(memory_types(&types, 4, host, true), (2, None));
+}
+
+pub struct Gpu {
+    pub _entry: Entry,
+    inst: Instance,
+    pub d: Device,
+    pub ac: accel::Device,
+    pub ray: rt::Device,
+    pub q: vk::Queue,
+    pool: vk::CommandPool,
+    cmd: vk::CommandBuffer,
+    pub rt_info: vk::PhysicalDeviceRayTracingPipelinePropertiesKHR<'static>,
+    m: vk::PhysicalDeviceMemoryProperties,
+    bufs: Vec<Buf>,
+    imgs: Vec<(Pic, vk::DeviceMemory)>,
+    acc: Vec<vk::AccelerationStructureKHR>,
+    pub trace: Option<crate::trace::Pipeline>,
+    pub deform: Option<crate::deform::Pipeline>,
+    pub refit: bool,
+    pub edit_fp64: bool,
+    pub bridge: Option<crate::oidn::Shared>,
+    pub family: u32,
+    pub uuid: [u8; 16],
+    physical: vk::PhysicalDevice,
+}
+pub fn bytes<T>(x: &[T]) -> &[u8] {
+    unsafe { std::slice::from_raw_parts(x.as_ptr().cast(), std::mem::size_of_val(x)) }
+}
+impl Gpu {
+    pub unsafe fn with_edits(compute: bool) -> Self {
+        Self::open(compute, false)
+    }
+    pub unsafe fn open(compute: bool, external: bool) -> Self {
+        let e = Entry::load().unwrap();
+        let app = vk::ApplicationInfo::default()
+            .application_name(c"Waterframe")
+            .api_version(vk::API_VERSION_1_3);
+        let ins = e
+            .create_instance(
+                &vk::InstanceCreateInfo::default().application_info(&app),
+                None,
+            )
+            .unwrap();
+        let p = ins
+            .enumerate_physical_devices()
+            .unwrap()
+            .into_iter()
+            .find(|&p| ins.get_physical_device_properties(p).vendor_id == 0x10de)
+            .expect("RTX device");
+        let mut rt_info = vk::PhysicalDeviceRayTracingPipelinePropertiesKHR::default();
+        let mut id = vk::PhysicalDeviceIDProperties::default();
+        let mut prop = vk::PhysicalDeviceProperties2::default()
+            .push_next(&mut rt_info)
+            .push_next(&mut id);
+        ins.get_physical_device_properties2(p, &mut prop);
+        println!(
+            "Device {:?} handle={} stride alignment={}",
+            CStr::from_ptr(prop.properties.device_name.as_ptr()),
+            rt_info.shader_group_handle_size,
+            rt_info.shader_group_handle_alignment
+        );
+        let qi = ins
+            .get_physical_device_queue_family_properties(p)
+            .iter()
+            .position(|x| {
+                x.queue_flags
+                    .contains(vk::QueueFlags::COMPUTE | vk::QueueFlags::GRAPHICS)
+            })
+            .unwrap() as u32;
+        let qs = [vk::DeviceQueueCreateInfo::default()
+            .queue_family_index(qi)
+            .queue_priorities(&[1.])];
+        let ext = [
+            accel::NAME,
+            rt::NAME,
+            ash::khr::deferred_host_operations::NAME,
+            ash::khr::ray_query::NAME,
+        ]
+        .map(|c| c.as_ptr());
+        let mut ext = ext.to_vec();
+        if external {
+            ext.push(ash::khr::external_memory_win32::NAME.as_ptr());
+        }
+        let mut f12 = vk::PhysicalDeviceVulkan12Features::default()
+            .buffer_device_address(true)
+            .scalar_block_layout(true)
+            .runtime_descriptor_array(true)
+            .descriptor_indexing(true)
+            .shader_sampled_image_array_non_uniform_indexing(true)
+            .vulkan_memory_model(true);
+        let mut f13 = vk::PhysicalDeviceVulkan13Features::default()
+            .maintenance4(true)
+            .synchronization2(true);
+        let mut fac = vk::PhysicalDeviceAccelerationStructureFeaturesKHR::default()
+            .acceleration_structure(true);
+        let mut frt =
+            vk::PhysicalDeviceRayTracingPipelineFeaturesKHR::default().ray_tracing_pipeline(true);
+        let mut frq = vk::PhysicalDeviceRayQueryFeaturesKHR::default().ray_query(true);
+        let edit_fp64 = compute && ins.get_physical_device_features(p).shader_float64 != 0;
+        let f = vk::PhysicalDeviceFeatures::default()
+            .shader_float64(edit_fp64)
+            .shader_int64(true)
+            .shader_storage_image_read_without_format(true)
+            .shader_storage_image_write_without_format(true)
+            .shader_sampled_image_array_dynamic_indexing(true);
+        let ci = vk::DeviceCreateInfo::default()
+            .enabled_extension_names(&ext)
+            .enabled_features(&f)
+            .queue_create_infos(&qs)
+            .push_next(&mut f12)
+            .push_next(&mut f13)
+            .push_next(&mut fac)
+            .push_next(&mut frt)
+            .push_next(&mut frq);
+        let d = ins.create_device(p, &ci, None).expect("Vulkan features");
+        let m = ins.get_physical_device_memory_properties(p);
+        let q = d.get_device_queue(qi, 0);
+        let pool = d
+            .create_command_pool(
+                &vk::CommandPoolCreateInfo::default()
+                    .queue_family_index(qi)
+                    .flags(vk::CommandPoolCreateFlags::RESET_COMMAND_BUFFER),
+                None,
+            )
+            .unwrap();
+        let cmd = d
+            .allocate_command_buffers(
+                &vk::CommandBufferAllocateInfo::default()
+                    .command_pool(pool)
+                    .command_buffer_count(1),
+            )
+            .unwrap()[0];
+        let ac = accel::Device::new(&ins, &d);
+        let ray = rt::Device::new(&ins, &d);
+        Self {
+            _entry: e,
+            inst: ins,
+            d,
+            ac,
+            ray,
+            q,
+            pool,
+            cmd,
+            rt_info,
+            m,
+            bufs: vec![],
+            imgs: vec![],
+            acc: vec![],
+            trace: None,
+            deform: None,
+            refit: false,
+            edit_fp64,
+            bridge: None,
+            family: qi,
+            uuid: id.device_uuid,
+            physical: p,
+        }
+    }
+    unsafe fn mem(
+        &self,
+        r: vk::MemoryRequirements,
+        flags: M,
+        addr: bool,
+        readback: bool,
+    ) -> vk::DeviceMemory {
+        let (default, preferred) = memory_types(
+            &self.m.memory_types[..self.m.memory_type_count as usize],
+            r.memory_type_bits,
+            flags,
+            readback,
+        );
+        let mut info = vk::MemoryAllocateInfo::default()
+            .memory_type_index(default)
+            .allocation_size(r.size);
+        let mut f =
+            vk::MemoryAllocateFlagsInfo::default().flags(vk::MemoryAllocateFlags::DEVICE_ADDRESS);
+        if addr {
+            info = info.push_next(&mut f);
+        }
+        if let Some(index) = preferred {
+            match self.d.allocate_memory(&info.memory_type_index(index), None) {
+                Ok(memory) => return memory,
+                Err(
+                    vk::Result::ERROR_OUT_OF_HOST_MEMORY | vk::Result::ERROR_OUT_OF_DEVICE_MEMORY,
+                ) => (),
+                Err(error) => panic!("Vulkan readback allocation failed: {error:?}"),
+            }
+        }
+        self.d.allocate_memory(&info, None).unwrap()
+    }
+    pub unsafe fn submit(&self, body: impl FnOnce(vk::CommandBuffer)) {
+        let c = self.cmd;
+        self.d
+            .reset_command_buffer(c, vk::CommandBufferResetFlags::empty())
+            .unwrap();
+        self.d
+            .begin_command_buffer(
+                c,
+                &vk::CommandBufferBeginInfo::default()
+                    .flags(vk::CommandBufferUsageFlags::ONE_TIME_SUBMIT),
+            )
+            .unwrap();
+        self.bar(c);
+        body(c);
+        self.bar(c);
+        self.d.end_command_buffer(c).unwrap();
+        self.d
+            .queue_submit(
+                self.q,
+                &[vk::SubmitInfo::default().command_buffers(&[c])],
+                vk::Fence::null(),
+            )
+            .unwrap();
+        self.d.queue_wait_idle(self.q).unwrap()
+    }
+    pub unsafe fn bar(&self, c: vk::CommandBuffer) {
+        self.d.cmd_pipeline_barrier(
+            c,
+            S::ALL_COMMANDS,
+            S::ALL_COMMANDS,
+            vk::DependencyFlags::empty(),
+            &[vk::MemoryBarrier::default()
+                .src_access_mask(A::MEMORY_WRITE)
+                .dst_access_mask(A::MEMORY_READ | A::MEMORY_WRITE)],
+            &[],
+            &[],
+        );
+    }
+    unsafe fn alloc(&self, n: u64, usage: B, host: bool) -> Buf {
+        let h = self
+            .d
+            .create_buffer(
+                &vk::BufferCreateInfo::default()
+                    .size(n)
+                    .usage(usage | B::SHADER_DEVICE_ADDRESS),
+                None,
+            )
+            .unwrap();
+        let mem = self.mem(
+            self.d.get_buffer_memory_requirements(h),
+            if host {
+                M::HOST_VISIBLE | M::HOST_COHERENT
+            } else {
+                M::DEVICE_LOCAL
+            },
+            true,
+            host && usage == B::TRANSFER_DST,
+        );
+        self.d.bind_buffer_memory(h, mem, 0).unwrap();
+        let addr = self
+            .d
+            .get_buffer_device_address(&vk::BufferDeviceAddressInfo::default().buffer(h));
+        Buf {
+            h,
+            addr,
+            mem,
+            len: n,
+        }
+    }
+    unsafe fn destroy(&self, b: Buf) {
+        self.d.destroy_buffer(b.h, None);
+        self.d.free_memory(b.mem, None);
+    }
+    unsafe fn stage(&self, data: &[u8]) -> Buf {
+        let b = self.alloc(data.len() as _, B::TRANSFER_SRC, true);
+        let p = self
+            .d
+            .map_memory(b.mem, 0, b.len, vk::MemoryMapFlags::empty())
+            .unwrap();
+        ptr::copy_nonoverlapping(data.as_ptr(), p.cast(), data.len());
+        self.d.unmap_memory(b.mem);
+        b
+    }
+    // Updates happen after the previous frame's synchronous submit has finished.
+    pub unsafe fn update(&self, target: Buf, data: &[u8]) {
+        assert_eq!(target.len, data.len() as u64);
+        self.update_at(target, 0, data);
+    }
+    pub unsafe fn storage(&mut self, size: u64) -> Buf {
+        let b = self.alloc(size, B::STORAGE_BUFFER | B::TRANSFER_SRC, false);
+        self.bufs.push(b);
+        b
+    }
+    // Adapted from Vork's denoise/gpu.rs (MIT, integrations/vork.LICENSE).
+    // OIDN 2.3 on Windows exposes non-dedicated OPAQUE_WIN32 imports.
+    #[cfg(windows)]
+    pub unsafe fn export_denoise(&mut self, size: u64) -> (Buf, isize, usize) {
+        let ty = vk::ExternalMemoryHandleTypeFlags::OPAQUE_WIN32;
+        let usage = B::STORAGE_BUFFER | B::TRANSFER_DST | B::SHADER_DEVICE_ADDRESS;
+        let desc = vk::PhysicalDeviceExternalBufferInfo::default()
+            .usage(usage)
+            .handle_type(ty);
+        let mut props = vk::ExternalBufferProperties::default();
+        self.inst
+            .get_physical_device_external_buffer_properties(self.physical, &desc, &mut props);
+        let flags = props.external_memory_properties.external_memory_features;
+        assert!(
+            flags.contains(vk::ExternalMemoryFeatureFlags::EXPORTABLE)
+                && !flags.contains(vk::ExternalMemoryFeatureFlags::DEDICATED_ONLY),
+            "Vulkan device cannot share OIDN input planes on this driver"
+        );
+        let mut external = vk::ExternalMemoryBufferCreateInfo::default().handle_types(ty);
+        let spec = vk::BufferCreateInfo::default()
+            .size(size)
+            .usage(usage)
+            .sharing_mode(vk::SharingMode::EXCLUSIVE)
+            .push_next(&mut external);
+        let h = self.d.create_buffer(&spec, None).unwrap();
+        let req = self.d.get_buffer_memory_requirements(h);
+        let (mt, _) = memory_types(
+            &self.m.memory_types[..self.m.memory_type_count as usize],
+            req.memory_type_bits,
+            M::DEVICE_LOCAL,
+            false,
+        );
+        let mut export = vk::ExportMemoryAllocateInfo::default().handle_types(ty);
+        let mut addr =
+            vk::MemoryAllocateFlagsInfo::default().flags(vk::MemoryAllocateFlags::DEVICE_ADDRESS);
+        let info = vk::MemoryAllocateInfo::default()
+            .allocation_size(req.size)
+            .memory_type_index(mt)
+            .push_next(&mut export)
+            .push_next(&mut addr);
+        let mem = self.d.allocate_memory(&info, None).unwrap();
+        self.d.bind_buffer_memory(h, mem, 0).unwrap();
+        let addr = self
+            .d
+            .get_buffer_device_address(&vk::BufferDeviceAddressInfo::default().buffer(h));
+        let buf = Buf {
+            h,
+            addr,
+            mem,
+            len: size,
+        };
+        self.bufs.push(buf);
+        let extension = ash::khr::external_memory_win32::Device::new(&self.inst, &self.d);
+        let handle = extension
+            .get_memory_win32_handle(
+                &vk::MemoryGetWin32HandleInfoKHR::default()
+                    .memory(mem)
+                    .handle_type(ty),
+            )
+            .unwrap();
+        (buf, handle, req.size as usize)
+    }
+    pub unsafe fn download<T>(&self, src: Buf, read: impl FnOnce(&[u8]) -> T) -> T {
+        self.download_prefix(src, src.len, read)
+    }
+    pub unsafe fn download_prefix<T>(
+        &self,
+        src: Buf,
+        len: u64,
+        read: impl FnOnce(&[u8]) -> T,
+    ) -> T {
+        assert!(len > 0 && len <= src.len);
+        let b = self.alloc(len, B::TRANSFER_DST, true);
+        self.submit(|c| {
+            self.d
+                .cmd_copy_buffer(c, src.h, b.h, &[vk::BufferCopy::default().size(b.len)])
+        });
+        let ptr = self
+            .d
+            .map_memory(b.mem, 0, b.len, vk::MemoryMapFlags::empty())
+            .unwrap();
+        let result = read(std::slice::from_raw_parts(ptr.cast(), b.len as usize));
+        self.d.unmap_memory(b.mem);
+        self.destroy(b);
+        result
+    }
+    pub unsafe fn update_at(&self, target: Buf, offset: u64, data: &[u8]) {
+        assert!(
+            !data.is_empty() && offset <= target.len && data.len() as u64 <= target.len - offset
+        );
+        let b = self.stage(data);
+        self.submit(|c| {
+            self.d.cmd_copy_buffer(
+                c,
+                b.h,
+                target.h,
+                &[vk::BufferCopy::default().dst_offset(offset).size(b.len)],
+            )
+        });
+        self.destroy(b);
+    }
+    pub unsafe fn update_sky(&self, pic: Pic, data: &[[f32; 4]]) {
+        assert_eq!(data.len(), (pic.w * pic.ht) as usize);
+        let b = self.stage(bytes(data));
+        self.submit(|c| {
+            self.d.cmd_copy_buffer_to_image(
+                c,
+                b.h,
+                pic.h,
+                L::GENERAL,
+                &[Self::region(pic.w, pic.ht)],
+            )
+        });
+        self.destroy(b);
+    }
+    // A trace owns only its two render targets and shader binding table.
+    pub fn frame_mark(&self) -> (usize, usize) {
+        (self.imgs.len(), self.bufs.len())
+    }
+    unsafe fn remove_image(&mut self, index: usize) {
+        let (im, mem) = self.imgs.swap_remove(index);
+        self.d.destroy_image_view(im.view, None);
+        self.d.destroy_image(im.h, None);
+        self.d.free_memory(mem, None);
+    }
+    pub unsafe fn end_frame(&mut self, (images, buffers): (usize, usize)) {
+        while self.imgs.len() > images {
+            self.remove_image(self.imgs.len() - 1);
+        }
+        while self.bufs.len() > buffers {
+            let b = self.bufs.pop().unwrap();
+            self.destroy(b);
+        }
+    }
+    pub unsafe fn upload<T: Pod>(&mut self, data: &[T], usage: B) -> Buf {
+        let b = self.stage(bytemuck::cast_slice(data));
+        let out = self.alloc(b.len, usage | B::TRANSFER_DST, false);
+        self.submit(|c| {
+            self.d
+                .cmd_copy_buffer(c, b.h, out.h, &[vk::BufferCopy::default().size(b.len)])
+        });
+        self.destroy(b);
+        self.bufs.push(out);
+        out
+    }
+    pub unsafe fn image(&mut self, w: u32, ht: u32, pixels: Option<&[u8]>, fmt: vk::Format) -> Pic {
+        use vk::ImageUsageFlags as U;
+        let usage = if pixels.is_some() {
+            U::SAMPLED | U::TRANSFER_DST
+        } else {
+            U::STORAGE | U::TRANSFER_SRC
+        };
+        let size = vk::Extent3D {
+            width: w,
+            height: ht,
+            depth: 1,
+        };
+        let h = self
+            .d
+            .create_image(
+                &vk::ImageCreateInfo::default()
+                    .image_type(vk::ImageType::TYPE_2D)
+                    .format(fmt)
+                    .extent(size)
+                    .mip_levels(1)
+                    .array_layers(1)
+                    .samples(vk::SampleCountFlags::TYPE_1)
+                    .usage(usage),
+                None,
+            )
+            .unwrap();
+        let mem = self.mem(
+            self.d.get_image_memory_requirements(h),
+            M::DEVICE_LOCAL,
+            false,
+            false,
+        );
+        self.d.bind_image_memory(h, mem, 0).unwrap();
+        let range = vk::ImageSubresourceRange::default()
+            .aspect_mask(vk::ImageAspectFlags::COLOR)
+            .layer_count(1)
+            .level_count(1);
+        let view = self
+            .d
+            .create_image_view(
+                &vk::ImageViewCreateInfo::default()
+                    .image(h)
+                    .format(fmt)
+                    .view_type(vk::ImageViewType::TYPE_2D)
+                    .subresource_range(range),
+                None,
+            )
+            .unwrap();
+        let b = pixels.map(|v| self.stage(v));
+        self.submit(|c| {
+            let barrier = vk::ImageMemoryBarrier::default()
+                .image(h)
+                .subresource_range(range)
+                .old_layout(L::UNDEFINED)
+                .new_layout(L::GENERAL)
+                .src_queue_family_index(vk::QUEUE_FAMILY_IGNORED)
+                .dst_queue_family_index(vk::QUEUE_FAMILY_IGNORED)
+                .dst_access_mask(A::MEMORY_WRITE | A::MEMORY_READ);
+            self.d.cmd_pipeline_barrier(
+                c,
+                S::TOP_OF_PIPE,
+                S::ALL_COMMANDS,
+                vk::DependencyFlags::empty(),
+                &[],
+                &[],
+                &[barrier],
+            );
+            if let Some(b) = b {
+                self.d
+                    .cmd_copy_buffer_to_image(c, b.h, h, L::GENERAL, &[Self::region(w, ht)])
+            }
+        });
+        if let Some(b) = b {
+            self.destroy(b);
+        }
+        let pic = Pic { h, view, w, ht };
+        self.imgs.push((pic, mem));
+        pic
+    }
+    pub(crate) fn region(w: u32, h: u32) -> vk::BufferImageCopy {
+        vk::BufferImageCopy::default()
+            .image_subresource(
+                vk::ImageSubresourceLayers::default()
+                    .aspect_mask(vk::ImageAspectFlags::COLOR)
+                    .layer_count(1),
+            )
+            .image_extent(vk::Extent3D {
+                width: w,
+                height: h,
+                depth: 1,
+            })
+    }
+    // Bound host staging to 16 MiB (or one very wide row). Copy exact f32 lanes,
+    // omitting alpha and unused depth channels before allocating the next band.
+    pub unsafe fn read<T>(&self, p: Pic, select: fn([f32; 4]) -> T) -> Vec<T> {
+        let rows = ((1 << 20) / p.w).max(1).min(p.ht);
+        let mut result = Vec::with_capacity(p.w as usize * p.ht as usize);
+        let b = self.alloc(rows as u64 * p.w as u64 * 16, B::TRANSFER_DST, true);
+        let ptr = self
+            .d
+            .map_memory(b.mem, 0, b.len, vk::MemoryMapFlags::empty())
+            .unwrap();
+        for y in (0..p.ht).step_by(rows as usize) {
+            let height = rows.min(p.ht - y);
+            let area = Self::region(p.w, height).image_offset(vk::Offset3D {
+                x: 0,
+                y: y as i32,
+                z: 0,
+            });
+            self.submit(|c| {
+                self.d
+                    .cmd_copy_image_to_buffer(c, p.h, L::GENERAL, b.h, &[area])
+            });
+            // submit() waits for the queue and the host memory is coherent.
+            let raw = std::slice::from_raw_parts(ptr.cast::<[f32; 4]>(), (p.w * height) as usize);
+            result.extend(raw.iter().copied().map(select));
+        }
+        self.d.unmap_memory(b.mem);
+        self.destroy(b);
+        result
+    }
+    pub unsafe fn build(
+        &mut self,
+        geom: vk::AccelerationStructureGeometryKHR,
+        count: u32,
+        top: bool,
+        existing: Option<vk::AccelerationStructureKHR>,
+    ) -> (vk::AccelerationStructureKHR, u64) {
+        use vk::AccelerationStructureTypeKHR as Ty;
+        let ty = if top { Ty::TOP_LEVEL } else { Ty::BOTTOM_LEVEL };
+        let gg = [geom];
+        let mut flags = vk::BuildAccelerationStructureFlagsKHR::PREFER_FAST_TRACE;
+        if self.refit {
+            flags |= vk::BuildAccelerationStructureFlagsKHR::ALLOW_UPDATE;
+        }
+        let mut info = vk::AccelerationStructureBuildGeometryInfoKHR::default()
+            .ty(ty)
+            .flags(flags)
+            .mode(vk::BuildAccelerationStructureModeKHR::BUILD)
+            .geometries(&gg);
+        let mut sz = vk::AccelerationStructureBuildSizesInfoKHR::default();
+        self.ac.get_acceleration_structure_build_sizes(
+            vk::AccelerationStructureBuildTypeKHR::DEVICE,
+            &info,
+            &[count],
+            &mut sz,
+        );
+        // Rebuild only with the exact same format, counts and allocation as the initial BUILD.
+        let ac = existing.unwrap_or_else(|| {
+            let backing = self.alloc(
+                sz.acceleration_structure_size,
+                B::ACCELERATION_STRUCTURE_STORAGE_KHR,
+                false,
+            );
+            self.bufs.push(backing);
+            let ac = self
+                .ac
+                .create_acceleration_structure(
+                    &vk::AccelerationStructureCreateInfoKHR::default()
+                        .buffer(backing.h)
+                        .size(backing.len)
+                        .ty(ty),
+                    None,
+                )
+                .unwrap();
+            self.acc.push(ac);
+            ac
+        });
+        // Only edit sessions with fixed counts, index buffers and geometry types can opt in.
+        let scratch_size = if let Some(src) = existing.filter(|_| self.refit) {
+            info = info
+                .mode(vk::BuildAccelerationStructureModeKHR::UPDATE)
+                .src_acceleration_structure(src);
+            sz.update_scratch_size
+        } else {
+            sz.build_scratch_size
+        };
+        let scratch = self.alloc(scratch_size + 1024, B::STORAGE_BUFFER, false);
+        info = info
+            .dst_acceleration_structure(ac)
+            .scratch_data(vk::DeviceOrHostAddressKHR {
+                device_address: (scratch.addr + 1023) & !1023,
+            });
+        self.submit(|c| {
+            self.ac.cmd_build_acceleration_structures(
+                c,
+                &[info],
+                &[
+                    &[
+                        vk::AccelerationStructureBuildRangeInfoKHR::default()
+                            .primitive_count(count),
+                    ],
+                ],
+            )
+        });
+        self.destroy(scratch);
+        (
+            ac,
+            self.ac.get_acceleration_structure_device_address(
+                &vk::AccelerationStructureDeviceAddressInfoKHR::default()
+                    .acceleration_structure(ac),
+            ),
+        )
+    }
+}
+impl Drop for Gpu {
+    fn drop(&mut self) {
+        unsafe {
+            let _ = self.d.device_wait_idle();
+            if let Some(bridge) = self.bridge.take() {
+                bridge.destroy(&self.d);
+            }
+            if let Some(cache) = self.deform.take() {
+                cache.destroy(&self.d);
+            }
+            if let Some(cache) = self.trace.take() {
+                cache.destroy(&self.d);
+            }
+            for &x in self.acc.iter().rev() {
+                self.ac.destroy_acceleration_structure(x, None)
+            }
+            self.end_frame((0, 0));
+            self.d.destroy_command_pool(self.pool, None);
+            self.d.destroy_device(None);
+            self.inst.destroy_instance(None);
+        }
+    }
+}

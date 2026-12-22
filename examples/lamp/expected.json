@@ -1,0 +1,151 @@
+{
+  "summary": {
+    "counts": {
+      "match": 4,
+      "mismatch": 0,
+      "review": 0,
+      "unmeasured": 0
+    },
+    "missing_image_files": 0,
+    "scene_objects": 3,
+    "frame": null,
+    "coverage": {
+      "geometry": 3,
+      "identity_only": 0,
+      "group_only": 0,
+      "untested": 0,
+      "node_states": {
+        "assumed": 3
+      },
+      "required_gaps": 0,
+      "scope": "Rule kinds per node, not completeness, provenance verification or visual acceptance"
+    }
+  },
+  "coverage": {
+    "nodes": {
+      "Base": {
+        "state": "assumed",
+        "rules": {
+          "base-on-table": "match"
+        },
+        "kinds": [
+          "level"
+        ],
+        "scope": "geometry"
+      },
+      "Collar": {
+        "state": "assumed",
+        "rules": {
+          "collar-size": "match"
+        },
+        "kinds": [
+          "size"
+        ],
+        "scope": "geometry"
+      },
+      "Shade": {
+        "state": "assumed",
+        "rules": {
+          "shade-size": "match",
+          "overall-height": "match"
+        },
+        "kinds": [
+          "size",
+          "level"
+        ],
+        "scope": "geometry"
+      }
+    },
+    "gaps": []
+  },
+  "reader": "static GLB 2.0",
+  "metres_per_unit": 1.0,
+  "missing": [],
+  "rules": [
+    {
+      "id": "base-on-table",
+      "state": "match",
+      "actual_m": 0.0,
+      "expected_m": 0,
+      "rule": {
+        "id": "base-on-table",
+        "kind": "level",
+        "source": "A",
+        "mesh": "Base",
+        "face": "bottom",
+        "z_m": 0,
+        "tol_m": 0.0001
+      }
+    },
+    {
+      "id": "collar-size",
+      "state": "match",
+      "actual_m": [
+        0.046,
+        0.046,
+        0.016
+      ],
+      "expected_m": [
+        0.046,
+        0.046,
+        0.016
+      ],
+      "rule": {
+        "id": "collar-size",
+        "kind": "size",
+        "source": "B",
+        "mesh": "Collar",
+        "xyz_m": [
+          0.046,
+          0.046,
+          0.016
+        ],
+        "tol_m": 0.0001
+      }
+    },
+    {
+      "id": "shade-size",
+      "state": "match",
+      "actual_m": [
+        0.28,
+        0.28,
+        0.1
+      ],
+      "expected_m": [
+        0.28,
+        0.28,
+        0.1
+      ],
+      "rule": {
+        "id": "shade-size",
+        "kind": "size",
+        "source": "C",
+        "mesh": "Shade",
+        "xyz_m": [
+          0.28,
+          0.28,
+          0.1
+        ],
+        "tol_m": 0.0001
+      }
+    },
+    {
+      "id": "overall-height",
+      "state": "match",
+      "actual_m": 0.32,
+      "expected_m": 0.32,
+      "rule": {
+        "id": "overall-height",
+        "kind": "level",
+        "source": "D",
+        "mesh": "Shade",
+        "face": "top",
+        "z_m": 0.32,
+        "tol_m": 0.0001
+      }
+    }
+  ],
+  "scene": "lamp.glb",
+  "scene_sha256": "5676dbd8cfd5b1e4dd0686f09ce4bb2c23974a25563f305ca2c55eabb1b0c341",
+  "contract_sha256": "72a1ed61c34c6898d3cf2f214e71f61f98a4c3eddd2b44fd8b9c79d821a69a99"
+}

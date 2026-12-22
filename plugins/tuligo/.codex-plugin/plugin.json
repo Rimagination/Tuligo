@@ -1,0 +1,21 @@
+{
+  "name": "tuligo",
+  "version": "0.1.0",
+  "description": "Precision and creative 3D production from dimensions, photos, text or sketches, with model, still and video review.",
+  "author": { "name": "Tuligo contributors" },
+  "keywords": ["engineering", "3d", "glb", "rendering", "validation"],
+  "skills": "./skills/",
+  "interface": {
+    "displayName": "Tuligo",
+    "shortDescription": "精确建模与创意三维制作",
+    "longDescription": "按工程图、实测与史料核对三维模型，或从文字、草图和多视角设定原创设计。独立选择模型标准、艺术风格及画面质量，分别验收模型、静帧与视频。",
+    "developerName": "Tuligo contributors",
+    "category": "Creativity",
+    "capabilities": ["Read", "Write"],
+    "defaultPrompt": [
+      "按照片复原这个模型，拉近要能看清细节，给我一张写实效果图。",
+      "按图纸核对模型尺寸，保存可复查的测量报告。",
+      "从这张沙发草图做一款原创三维家具，给我一段环绕视频。"
+    ]
+  }
+}
