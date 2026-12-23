@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "tuligo"
-version = "0.1.0"
+version = "0.1.0.1"
 description = "Build procedural GLB models, check dimensions and render product shots locally with Python, Rust and Vulkan"
 license = "Apache-2.0"
 license-files = ["LICENSE", "NOTICE", "THIRD_PARTY.md"]
@@ -19,6 +19,7 @@ Documentation = "https://github.com/Rimagination/Tuligo/blob/main/README.en.md#q
 
 [project.optional-dependencies]
 intake = ["ezdxf", "PyMuPDF", "beautifulsoup4"]
+landscape = ["opencv-python-headless>=4.8", "shapely>=2.1"]
 
 [project.scripts]
 tuligo = "tuligo.cli:main"

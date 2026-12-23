@@ -1,0 +1,64 @@
+// Opt-in random walk for a closed, outward-oriented skin. Tuligo submits one
+// geometry per instance. Only the reserved material words carry volume data.
+#include "lib/engine/scene/scene_access.slangi"
+
+static bool tuligo_walk(inout RtSurfaceHit hit, inout RtTracePayload payload,
+                        inout float3 direction, inout RtPathState path)
+{
+    if (hit.material_type != MaterialType::ROUGH_SURFACE ||
+        dot(direction, hit.origin_normal) >= 0.0f) return true;
+    engine::material::PbrMaterial* m = SceneAccess::get_material(hit.instance_id, 0u);
+    const float weight = m._padding_0;
+    if (weight <= 0.0f || Random::rnd(payload.random_seed) >= weight) return true;
+    const float mfp = asfloat(m.textures[0]._padding_0);
+    const float3 survival = float3(asfloat(m.textures[0]._padding_1),
+                                   asfloat(m.textures[1]._padding_0),
+                                   asfloat(m.textures[1]._padding_1));
+    float3 t, b;
+    const float3 inward = -hit.origin_normal;
+    Sample::create_local_coord(inward, t, b);
+    const float3 wi = Sample::get_cos_hemisphere_sample(payload.random_seed);
+    RayDesc flight;
+    flight.Direction = normalize(wi.x*t + wi.y*b + wi.z*inward);
+    flight.Origin = offset_ray_origin(hit.position, hit.origin_normal, flight.Direction);
+    flight.TMin = 0.0f;
+    float3 energy = float3(1.0f);
+    // Isotropic scattering in a homogeneous, index-matched medium. Long
+    // paths are terminated by absorption, roulette and the finite bounce cap.
+    [loop] for (uint i=0; i<32; ++i)
+    {
+        flight.TMax = -mfp * log(max(1.0e-7f, 1.0f-Random::rnd(payload.random_seed)));
+        RtTracePayload boundary = RtTracePayload::make(payload.random_seed);
+        TraceRay(renderer::render_passes::offline_rt::rt_tlas,
+                 RAY_FLAG_NONE, 0xFF, 0, 0, 0, flight, boundary);
+        if (boundary.hit)
+        {
+            RtSurfaceHit exitHit = boundary.surface;
+            if (exitHit.instance_id != hit.instance_id ||
+                dot(exitHit.origin_normal,flight.Direction) <= 0.0f) return false;
+            if (dot(exitHit.forward_normal,exitHit.origin_normal)<0.0f)
+                exitHit.forward_normal = -exitHit.forward_normal;
+            exitHit.base_color = sqrt(max(float3(0.0f), hit.base_color*exitHit.base_color));
+            exitHit.roughness = 1.0f;
+            exitHit.metallic = 0.0f;
+            hit = exitHit;
+            direction = -hit.forward_normal;
+            path.throughput *= energy;
+            path.roulette_throughput *= energy;
+            return true;
+        }
+        energy *= survival;
+        if (i>=4)
+        {
+            const float p = clamp(max(energy.x,max(energy.y,energy.z)), 0.05f, 0.90f);
+            if (Random::rnd(payload.random_seed)>=p) return false;
+            energy /= p;
+        }
+        flight.Origin += flight.TMax*flight.Direction;
+        const float z = 2.0f*Random::rnd(payload.random_seed)-1.0f;
+        const float phi = 6.283185307f*Random::rnd(payload.random_seed);
+        const float r = sqrt(max(0.0f,1.0f-z*z));
+        flight.Direction = float3(r*cos(phi),r*sin(phi),z);
+    }
+    return false;
+}

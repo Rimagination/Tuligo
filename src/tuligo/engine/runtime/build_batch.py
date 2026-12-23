@@ -8,7 +8,7 @@ import tempfile
 HERE = Path(__file__).resolve().parent
 
 
-def build(repo: Path, compiler: str, *, adaptive=False, tracked=False):
+def build(repo: Path, compiler: str, *, adaptive=False, tracked=False, skin=False, reference=False):
     shader = repo / 'renderer/shader'
 
     def pinned(name, expected):
@@ -23,6 +23,23 @@ def build(repo: Path, compiler: str, *, adaptive=False, tracked=False):
            '5581da52b9af7daea1feb1690c6b0dcd644b0c86d966923356607a498d22236e')
     header = 'abi/renderer/render_passes/offline_rt/mod.slangi'
     abi = pinned(header, '3245bdb245a50595d743d346d4c615feb3c989800e76a532ce28c972167259bd')
+    if skin:
+        assert not tracked
+        hook = 'const RtDirectLightingSample direct_lighting ='
+        assert ray.count(hook) == 1
+        ray = ray.replace('static RayDesc offline_camera_ray', (HERE/'subsurface.slangi').read_text('utf8')
+                          + '\nstatic RayDesc offline_camera_ray')
+        ray = ray.replace(hook, 'if (!tuligo_walk(surface, payload, ray.Direction, path)) break;\n        '+hook)
+    if reference:
+        assert skin and not adaptive
+        with tempfile.TemporaryDirectory(dir=HERE) as tmp:
+            unit=Path(tmp)/'skin.slang'
+            unit.write_text(ray,encoding='utf8')
+            subprocess.run([compiler,'-I','engine/shader','-I','renderer/shader','-matrix-layout-column-major',
+                            '-fvk-use-entrypoint-name','-target','spirv','-o',str(unit.with_suffix('.spv')),
+                            str(unit)],cwd=repo,check=True)
+            unit.with_suffix('.spv').replace(HERE/'shaders/raygen_skin.spv')
+        return
 
     # Keep the first 32 bytes compatible with hit, miss and depth shaders.
     abi = abi.replace('float2 sample_jitter_px;', 'float2 sample_jitter_px; float2 extra[3];')
@@ -62,6 +79,8 @@ def build(repo: Path, compiler: str, *, adaptive=False, tracked=False):
         spv = overlay/('raygen_adaptive.spv' if adaptive else 'raygen_batch.spv')
         if tracked:
             spv = spv.with_stem(spv.stem + '_tracked')
+        if skin:
+            spv = spv.with_stem(spv.stem + '_skin')
         subprocess.run([compiler, '-I', str(overlay), '-I', 'engine/shader', '-I', 'renderer/shader',
                         '-matrix-layout-column-major', '-fvk-use-entrypoint-name', '-target', 'spirv',
                         '-o', str(spv), str(overlay/'raygen.slang')], cwd=repo, check=True)
@@ -69,6 +88,10 @@ def build(repo: Path, compiler: str, *, adaptive=False, tracked=False):
 
 
 if __name__ == '__main__':
-    for adaptive in ([True] if '--adaptive-only' in sys.argv else [False, True]):
+    if '--tracked-only' not in sys.argv:
+        for mode in (['adaptive'] if '--adaptive-only' in sys.argv else ['batch','adaptive','reference']):
+            build(Path(sys.argv[1]).resolve(),sys.argv[2],skin=True,adaptive=mode=='adaptive',
+                  reference=mode=='reference')
+    for adaptive in ([] if '--skin-only' in sys.argv else [True] if '--adaptive-only' in sys.argv else [False, True]):
         for tracked in ([True] if '--tracked-only' in sys.argv else [False, True]):
             build(Path(sys.argv[1]).resolve(), sys.argv[2], adaptive=adaptive, tracked=tracked)

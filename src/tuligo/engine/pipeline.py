@@ -36,7 +36,13 @@ def pipeline(plan=None, folder=None, *, intent=None, previous=None, master=None,
         tools['sculta']['available']=bool(shutil.which('sculta'))
         tools['materialcraft']['assets']=sorted(k for k,(v,_) in Shelf().items.items()
                 if k.startswith('mat.mc.') and v['kind']=='material')
+        from .organic import KINDS
         return dict(schema=1,version=__version__,builders=sorted(BUILDERS),providers=tools,
+                    organic=dict(builder='assembly',kinds=list(KINDS),guide='tuligo guide organic',
+                                 fusion='fusion.parts, cell_m, radius_m, joints, tint',
+                                 softbody='tuligo softbody PLAN NEW --json',
+                                 subsurface='trace --art ART (subsurface by material, guide render)',
+                                 fit='tuligo organic PLAN NEW --render --json'),
                     stages=['intent','model','inspect','surfaces','motion','still','video','review'],
                     delivery_allowed=False)
     if plan:
@@ -129,6 +135,14 @@ def compile_graph(record, media, modifiers):
     if record['mode'] in NATIVE:
         named['parts']=sorted(record['recipe']['parts'])
         named['materials']=sorted(record['recipe']['materials'])
+    if builder=='assembly':
+        from .organic import KINDS, required_links
+        recipe=record['recipe']
+        if any(p['kind'] in KINDS for p in recipe['parts']):
+            named['parts']=[p['name'] for p in recipe['parts']]
+            if 'fusion' in recipe:
+                named['fusion']=recipe['fusion']
+            named['contacts']=[list(pair) for pair in required_links(recipe)]
     if builder=='sculta':
         named['executable']=record['recipe']['tool']
     add('model',['intent'],builder=builder,modifiers=ops,providers=sorted(used),**named)

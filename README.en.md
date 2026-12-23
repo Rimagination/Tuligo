@@ -11,7 +11,7 @@ Check dimensions and render product close-ups or orbit videos locally.
 
 [Quick start](#quick-start) · [Gallery](#gallery) · [Benchmarks](./docs/benchmarks/README.md) · [Requirements](#requirements)
 
-[**0.1.0** · Changelog](./CHANGELOG.md) · Python 3.11+ · Rust · Vulkan · [Apache-2.0](./LICENSE)
+[**0.1.0.1** · Changelog](./CHANGELOG.md) · Python 3.11+ · Rust · Vulkan · [Apache-2.0](./LICENSE)
 
 <p align="center">
   <a href="./docs/media/lamp.jpg"><img src="./docs/media/lamp.jpg" width="28%" alt="Table lamp with an orange shade, brass collar and teal base"></a>
@@ -24,6 +24,10 @@ Build these models · [Table lamp](./examples/README.md#table-lamp) · [Glazed p
 </div>
 
 ## Quick start
+
+For editable characters, [organic modeling](src/tuligo/references/organic.md) adds curved profiles, surface attachments, conforming patches and mirrors. Use `fusion` to join selected parts into one closed skin. Run `tuligo organic` to fit locked views and test landmarks, visibility and contact.
+
+Run `tuligo softbody` to press a welded skin, guide a crease and measure recovery. Use `subsurface` in [render settings](src/tuligo/references/render.md) to trace light through individual skin materials.
 
 ### Creative modeling · Design a planter with an AI Agent
 

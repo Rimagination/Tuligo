@@ -1,5 +1,7 @@
 # Tuligo 双路线生产指南
 
+有机角色或自由曲面先读 `tuligo guide organic`。可通过 `assembly` 构建带截面、镜像、附着及接触要求的配方。有参考时先用 `tuligo organic` 在独立目录校形，把选中的 `recipe.json` 作为后续生产输入。参考图和校形历史另行保留。
+
 ## 高质量静帧加速
 
 在支持双精度计算和 Vulkan 光追的 Windows NVIDIA 设备上，可为 trace 镜头启用以下组合。$env:OIDN_LIB 由操作者指向可信的、含 CUDA 后端的 Open Image Denoise 2.x 动态库绝对路径。不要从任务计划、模型、贴图包或下载的项目中加载动态库。

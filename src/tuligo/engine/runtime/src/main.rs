@@ -15,6 +15,8 @@ mod patina;
 mod pbr;
 mod scene;
 mod settings;
+mod skin;
+mod tissue;
 mod trace;
 use std::{
     env, fs,
@@ -74,6 +76,20 @@ fn main() {
     );
     assert!(!(frames_only && check), "GLB verification requires export");
     match args.get(1).map(String::as_str) {
+        Some("--softbody") => {
+            if let Err(message) = tissue::run() {
+                eprintln!("{message}");
+                std::process::exit(2);
+            }
+            return;
+        }
+        Some("--fuse-skin") => {
+            if let Err(message) = skin::run() {
+                eprintln!("{message}");
+                std::process::exit(2);
+            }
+            return;
+        }
         Some("--pipeline") => {
             if let Err(message) = integrations::compile() {
                 eprintln!("{message}");

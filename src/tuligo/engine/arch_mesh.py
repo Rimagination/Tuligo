@@ -94,7 +94,7 @@ def arc(m,x,y,z,r0,r1,d,n=36,a0=0,a1=pi):
     for a in np.linspace(a0,a1,n,endpoint=False):
         b=a+(a1-a0)/n
         prism(m,[p(a,r0),p(a,r1),p(b,r1),p(b,r0)],y-d*.5,y+d*.5)
-def export(path,selection=None):
+def export(path,selection=None,*,smooth=(),finish=None,indexed=None,compact=()):
     j={'asset':{'version':'2.0','generator':'Tuligo | Building components'},'scene':0,
        'scenes':[{'nodes':[]}],'nodes':[],'meshes':[],'materials':[],'accessors':[],'bufferViews':[]}
     buf=bytearray()
@@ -102,7 +102,7 @@ def export(path,selection=None):
         j['bufferViews'].append(dict(buffer=0,byteOffset=len(buf),byteLength=a.nbytes,target=34962 if vec else 34963))
         buf.extend(a.tobytes())
         acc=dict(bufferView=len(j['bufferViews'])-1,componentType=5126 if vec else 5125,
-                 count=len(a),type='VEC3' if vec else 'SCALAR')
+                 count=len(a),type='VEC'+str(a.shape[1]) if vec and a.shape[1]>1 else 'SCALAR')
         if vec:acc.update(min=a.min(axis=0).tolist(),max=a.max(axis=0).tolist())
         j['accessors'].append(acc)
         return len(j['accessors'])-1
@@ -117,7 +117,8 @@ def export(path,selection=None):
                 mats[mat]=len(j['materials'])
                 j['materials'].append(dict(name=mat,pbrMetallicRoughness=dict(
                     baseColorFactor=rgb+[1.],roughnessFactor=rough,metallicFactor=metal)))
-            t=np.concatenate(items).astype('<f4')
+            net = (indexed or {}).get(name)
+            t=net.xyz[net.faces] if net else np.concatenate(items).astype('<f4')
             t=t[:,:,[0,2,1]].copy()
             t[:,:,2]*=-1
             normals=np.cross(t[:,1]-t[:,0],t[:,2]-t[:,0])
@@ -126,10 +127,41 @@ def export(path,selection=None):
             if not len(pos):continue
             assert np.isfinite(pos).all()
             tris+=len(pos)//3
-            prim.append(dict(attributes={'POSITION':store(pos,True)},indices=store(np.arange(len(pos),dtype='<u4'),False),material=mats[mat]))
+            if name in smooth:
+                if not ok.all():
+                    raise ValueError("Degenerate organic face in "+name)
+                if net:
+                    pos=net.xyz[:,[0,2,1]].copy()
+                    pos[:,2]*=-1
+                    idx=net.faces
+                else:
+                    pos,idx=np.unique(pos,axis=0,return_inverse=True)
+                idx=idx.reshape(-1).astype('<u4')
+                normal=np.zeros_like(pos,dtype=float)
+                np.add.at(normal,idx,np.repeat(normals,3,axis=0))
+                lengths=np.linalg.norm(normal,axis=1,keepdims=True)
+                if (lengths==0).any():
+                    raise ValueError("Undefined smooth normal in "+name)
+                attrs={'POSITION':store(pos,True),'NORMAL':store((normal/lengths).astype('<f4'),True)}
+                if net:
+                    attrs['_TULIGO_PART']=store(net.labels[:,None].astype('<f4'),True)
+            elif name in compact:
+                # Share repeated positions without smoothing the folded faces.
+                pos,idx=np.unique(pos,axis=0,return_inverse=True)
+                attrs={'POSITION':store(pos,True)}
+                idx=idx.reshape(-1).astype('<u4')
+            else:
+                attrs={'POSITION':store(pos,True)}
+                idx=np.arange(len(pos),dtype='<u4')
+            primitive=dict(attributes=attrs,indices=store(idx,False),material=mats[mat])
+            if name in smooth:
+                primitive['extras']={'tuligo_smooth':True}
+            prim.append(primitive)
         j['scenes'][0]['nodes'].append(len(j['nodes']))
         j['nodes'].append(dict(name=name,mesh=len(j['meshes']),extras=info[name]))
         j['meshes'].append(dict(name=name,primitives=prim))
+    if finish is not None:
+        finish(j,buf,store)
     j['buffers']=[dict(byteLength=len(buf))]
     meta=json.dumps(j,separators=(',',':'),ensure_ascii=False).encode()
     meta+=b' '*(-len(meta)%4)

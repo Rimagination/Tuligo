@@ -184,7 +184,11 @@ def _model(record,root,verify,gpu_mesh=False):
             from .atelier import lighting
             art=lighting(record['plan']['template'],recipe['materials'])
     elif mode=='assembly':
-        api.model(recipe,path)
+        report=api.model(recipe,path)
+        if 'fusion' in report:
+            build['fusion']=report['fusion']
+        if 'contacts' in report:
+            build['contacts']=report['contacts']
     elif mode=='sculta':
         build=solids.build(recipe,root,verify)
     elif mode=='master':

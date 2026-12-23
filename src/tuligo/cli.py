@@ -20,10 +20,10 @@ TOOLS = {
 }
 JOBS = {"intent": api.intent, "produce": api.produce, "pipeline": api.pipeline,
         "brief": brief.read,
-        "batch": api.batch, "compose": api.compose, "design": api.design,
+        "batch": api.batch, "compose": api.compose, "design": api.design, "landscape": api.landscape,
         "diagnose": api.diagnose, "improve": api.improve,
         "iterate": api.iterate, "forge": api.forge,
-        "model": api.model, "scan": api.scan, "trace": api.trace, "reference": api.reference,
+        "organic": api.organic, "softbody": api.softbody, "model": api.model, "scan": api.scan, "trace": api.trace, "reference": api.reference,
         "compare": api.compare, "critique": api.critique,
         "reconstruct": api.reconstruct, "accept": api.accept, "deliver": api.deliver,
         "preview": api.preview, "validate": api.validate, "report": api.report, "evidence": api.evidence, "check": api.check, "inspect": api.inspect, "assets": api.assets, "doctor": api.doctor, "guide": api.guide, "start": api.start,
@@ -53,6 +53,17 @@ def reconstruction_commands(sub, *, reference_choices=True):
     design.add_argument("--render", action="store_true", help="render every variant with the same cameras")
     design.add_argument("--width", type=int, help="override camera widths")
     design.add_argument("--spp", type=int, help="override samples per pixel")
+    land = sub.add_parser("landscape", help="redlined satellite image to a 2D park concept (guide landscape)")
+    land.add_argument("image", help="local image with one continuous red site boundary")
+    land.add_argument("folder", help="new output directory")
+    land.add_argument("--plan", help="optional editable layout JSON in original image pixels")
+    land.add_argument("--crop", nargs=4, type=int, metavar=("X", "Y", "W", "H"), help="select a source panel")
+    land.add_argument("--seed", type=int, help="override planting and drawing seed")
+    land.add_argument("--concept-scale", type=float, metavar="M_PER_PX",
+                      help="also build a 3D study at an explicitly assumed metres per source pixel")
+    land.add_argument("--width", type=int, default=1792)
+    land.add_argument("--height", type=int, default=1200)
+    land.add_argument("--font", help="path to a local font for labels")
     compose = sub.add_parser("compose", help="static architectural GLB to materials, site, cameras and batch plan")
     compose.add_argument("scene")
     compose.add_argument("folder", help="new study directory")
@@ -76,6 +87,17 @@ def reconstruction_commands(sub, *, reference_choices=True):
     model.add_argument('recipe', nargs='?')
     model.add_argument('output', nargs='?')
     model.add_argument('--example', action='store_true', help='print a complete JSON assembly')
+    organic = sub.add_parser('organic', help='fit attached skins to locked images and landmarks (guide organic)')
+    organic.add_argument('plan')
+    organic.add_argument('folder', help='new revision directory')
+    organic.add_argument('--rounds', type=int, default=3)
+    organic.add_argument('--character', action='store_true',
+                         help='single-view character study: stop on met checks, stall, 2 sweeps or 12 trials (guide character)')
+    organic.add_argument('--render', action='store_true', help='trace final locked views and requested orbit angles')
+    organic.add_argument('--spp', type=int, default=64)
+    softbody = sub.add_parser('softbody', help='simulate pressure, creasing and recovery on a welded skin')
+    softbody.add_argument('plan')
+    softbody.add_argument('folder', help='new directory for selected GLB frames and measurements')
     scan = sub.add_parser('scan', help='find suspect edges, overlap, duplicates, floating parts and uneven XY rings')
     scan.add_argument('scene')
     scan.add_argument('--max-edge', type=float, help='edge threshold in metres, default relative to each mesh')
@@ -253,8 +275,15 @@ def parser(*, command=None):
     quick.add_argument("--width",type=int,default=720,help="pixels, 64..4096")
     quick.add_argument("--height",type=int,help="pixels, default 3/4 width")
     quick.add_argument("--samples",choices=[1,2],type=int,default=1,help="linear supersampling factor")
-    quick.add_argument("--azimuth",type=float,default=-58,help="eye degrees from +X toward -glTF Z")
-    quick.add_argument("--elevation",type=float,default=26,help="eye degrees above horizontal (-90..90)")
+    quick.add_argument("--style",choices=["studio","watercolor"],default="studio",
+                       help="orthographic studio lighting or watercolor washes from the mesh")
+    quick.add_argument("--site-outline",action="store_true",help="outline landscape surfaces in a top-down watercolor")
+    quick.add_argument("--frame-fill",type=float,default=.87,help="fit the scene to this fraction of the frame (0..1)")
+    quick.add_argument("--detail",type=float,nargs=3,metavar=("X","Y","ZOOM"),
+                       help="reframe around fractional image coordinates (0..1 from top left), at 1..100x")
+    quick.add_argument("--turntable",action="store_true",help="front, three-quarter, side and back on one PNG, width/height per view")
+    quick.add_argument("--azimuth",type=float,help="eye degrees from +X toward -glTF Z (default -58, turntable front -90)")
+    quick.add_argument("--elevation",type=float,help="eye degrees above horizontal (default 26, turntable 8)")
     quick.add_argument("--light",type=float,default=-136,help="key azimuth in degrees")
     quick.add_argument("--exposure",type=float,default=1,help="linear multiplier")
     quick.add_argument("--no-floor",action="store_true",help="disable the studio ground and its shadow")
@@ -424,7 +453,7 @@ def main(argv=None):
         code = 1
         response["error"] = f"{type(exc).__name__}: {exc}"
     messages = [x for x in err.getvalue().splitlines() if x != "AEC release verified"]
-    if response["command"] in ("intent","pipeline","produce","scan","critique","compare","reconstruct","accept","deliver","diagnose","improve","trace","batch","compose","design") and result and (
+    if response["command"] in ("intent","pipeline","produce","scan","critique","compare","reconstruct","accept","deliver","diagnose","improve","trace","batch","compose","design","organic") and result and (
             result.get("review_required") or result.get("threshold_failed")):
         response.update(result=result, error="Review required. See findings or use --json.")
         code=2
@@ -465,7 +494,7 @@ def main(argv=None):
                 print(result['next_question']['prompt'],file=sys.stderr)
             elif response["command"]=='intent' and result and result.get('next_question'):
                 print(result['text'],file=sys.stderr)
-            elif response["command"] in ("intent","pipeline","produce","scan","compare","critique","reconstruct","accept","deliver","diagnose","improve","trace","batch","compose","design") and result:
+            elif response["command"] in ("intent","pipeline","produce","scan","compare","critique","reconstruct","accept","deliver","diagnose","improve","trace","batch","compose","design","organic") and result:
                 print(json.dumps(result,ensure_ascii=False,indent=2),file=sys.stderr)
             elif response.get("result",{}).get("quality") or response["command"]=="validate" and result:
                 print(json.dumps(result.get("quality",result),ensure_ascii=False),file=sys.stderr)

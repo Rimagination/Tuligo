@@ -9,6 +9,9 @@ use rayon::prelude::*;
 use serde_json::Value;
 use std::fs;
 
+#[path = "glance/watercolor.rs"]
+mod watercolor;
+
 #[derive(Clone, Copy)]
 struct Ortho {
     right: Vec3,
@@ -20,7 +23,14 @@ struct Ortho {
     h: usize,
 }
 impl Ortho {
-    fn fit(points: &[Vec3], az: f32, el: f32, w: usize, h: usize, margin: f32) -> Self {
+    fn fit(
+        points: impl Iterator<Item = Vec3>,
+        az: f32,
+        el: f32,
+        w: usize,
+        h: usize,
+        margin: f32,
+    ) -> Self {
         let (s, c) = az.to_radians().sin_cos();
         let (z, r) = el.to_radians().sin_cos();
         let eye = Vec3::new(c * r, s * r, z);
@@ -73,8 +83,14 @@ const EMPTY: Hit = Hit {
     v: 0.,
 };
 fn raster(cam: Ortho, points: &[Vec3]) -> Vec<Hit> {
+    raster_where(cam, points, |_| true)
+}
+fn raster_where(cam: Ortho, points: &[Vec3], keep: impl Fn(usize) -> bool) -> Vec<Hit> {
     let mut buffer = vec![EMPTY; cam.w * cam.h];
     for (idx, t) in points.chunks_exact(3).enumerate() {
+        if !keep(idx) {
+            continue;
+        }
         let a = cam.project(t[0]);
         let b = cam.project(t[1]);
         let c = cam.project(t[2]);
@@ -252,16 +268,22 @@ fn main() {
     let samples = field("samples") as usize;
     let width = field("width") as usize * samples;
     let height = field("height") as usize * samples;
-    let cam = Ortho::fit(
-        &points,
+    let mut cam = Ortho::fit(
+        points.iter().copied(),
         field("azimuth"),
         field("elevation"),
         width,
         height,
-        0.87,
+        arg["frame_fill"].as_f64().unwrap_or(0.87) as f32,
     );
+    // Zoom before rasterization, while retaining off-frame shadow casters.
+    if let Some(detail) = arg["detail"].as_array() {
+        let x = detail[0].as_f64().unwrap() as f32 - 0.5;
+        let y = detail[1].as_f64().unwrap() as f32 - 0.5;
+        cam.center += (cam.right * (x * width as f32) - cam.up * (y * height as f32)) / cam.scale;
+        cam.scale *= detail[2].as_f64().unwrap() as f32;
+    }
     let res = width.clamp(768, 2048);
-    let sun = Ortho::fit(&points, field("light"), 52., res, res, 0.93);
     let show_floor = arg["floor"].as_bool().unwrap() && cam.eye.z > 0.02;
     let exposure = field("exposure");
     let sky = Vec3::new(0.858, 0.883, 0.91);
@@ -287,11 +309,30 @@ fn main() {
             }
         })
         .collect();
-    let map = raster(sun, &points);
     let hits = raster(cam, &points);
+    // Fit the shadow map to the visible receivers for a detail view. Project
+    // all triangles into it, including objects outside the camera's frame.
+    let sun = if arg["detail"].is_array() && hits.iter().any(|h| h.face != u32::MAX) {
+        let visible = hits
+            .iter()
+            .enumerate()
+            .filter(|(_, h)| h.face != u32::MAX)
+            .map(|(i, h)| cam.plane(i % width, i / width) + cam.eye * h.z);
+        Ortho::fit(visible, field("light"), 52., res, res, 0.93)
+    } else {
+        Ortho::fit(points.iter().copied(), field("light"), 52., res, res, 0.93)
+    };
+    let map = raster(sun, &points);
     let kernel: Vec<_> = (0..32)
         .map(|i| Vec2::from_angle(i as f32 * 2.399963) * ((i as f32 + 0.5) / 32.).sqrt())
         .collect();
+    if arg["style"] == "watercolor" {
+        let pixels = watercolor::paint(
+            &arg, data, &points, cam, sun, &hits, &map, &mats, &textures, &kernel, ground,
+            show_floor,
+        );
+        return save(pixels, width, height, samples);
+    }
     let mut pixels = vec![0u8; width * height * 3];
     pixels
         .par_chunks_exact_mut(3)
@@ -332,6 +373,10 @@ fn main() {
             let v = (color.clamp(Vec3::ZERO, Vec3::ONE).powf(1. / 2.2) * 255. + 0.5).to_array();
             out.copy_from_slice(&[v[0] as u8, v[1] as u8, v[2] as u8]);
         });
+    save(pixels, width, height, samples);
+}
+
+fn save(pixels: Vec<u8>, width: usize, height: usize, samples: usize) {
     let img = RgbImage::from_raw(width as u32, height as u32, pixels).unwrap();
     let final_img = if samples == 1 {
         img

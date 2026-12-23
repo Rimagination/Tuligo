@@ -11,7 +11,7 @@
 
 [快速开始](#快速开始) · [案例图库](#案例图库) · [性能实测](./docs/benchmarks/README.md) · [运行条件](#运行条件)
 
-[**0.1.0** · 更新日志](./CHANGELOG.md) · Python 3.11+ · Rust · Vulkan · [Apache-2.0](./LICENSE)
+[**0.1.0.1** · 更新日志](./CHANGELOG.md) · Python 3.11+ · Rust · Vulkan · [Apache-2.0](./LICENSE)
 
 <p align="center">
   <a href="./docs/media/lamp.jpg"><img src="./docs/media/lamp.jpg" width="28%" alt="橙色灯罩、黄铜连接环与青绿底座组成的台灯"></a>
@@ -24,6 +24,10 @@
 </div>
 
 ## 快速开始
+
+有机角色可用截面曲线、随形色块、镜像和曲面附着来建模。`fusion` 可将躯干和四肢融合成一张闭合外皮。使用 [有机建模指南](src/tuligo/references/organic.md) 中的 `tuligo organic`，按固定机位和关键点校形，检查接触与遮挡。
+
+用 `tuligo softbody` 对闭合外皮施加局部按压和褶皱约束，导出加载、保持和回弹各帧。`trace` 支持按材质启用[次表面散射](src/tuligo/references/render.md)，可在相同机位和逆光下对比透光效果。
 
 ### 创意建模 · 用 AI Agent 设计花盆
 

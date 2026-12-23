@@ -1,6 +1,6 @@
 {
   "name": "tuligo",
-  "version": "0.1.0",
+  "version": "0.1.0.1",
   "description": "Precision and creative 3D production from dimensions, photos, text or sketches, with model, still and video review.",
   "author": { "name": "Tuligo contributors" },
   "keywords": ["engineering", "3d", "glb", "rendering", "validation"],

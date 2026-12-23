@@ -181,7 +181,19 @@ def scene_metrics(scene, profile, art, views=()):
                 if length>s['max_edge_m']:
                     finding('LONG_FACET',name,edge_m=length,limit=s['max_edge_m'])
             if s.get('curved') and name in info:
-                flat = [n for n in keys(name) if not art.get('materials',{}).get(lookup[n],{}).get('smooth_deg')]
+                flat = []
+                for primitive in doc['meshes'][info[name]]['primitives']:
+                    if 'material' not in primitive:
+                        continue
+                    n = doc['materials'][primitive['material']].get('name')
+                    key = lookup[n]
+                    embedded = art.get('pbr',{}).get(key,{}).get('asset') == 'glb:uv0'
+                    extra = primitive.get('extras')
+                    skin = isinstance(extra,dict) and extra.get('tuligo_smooth') is True
+                    if (embedded or skin) and 'NORMAL' in primitive['attributes']:
+                        continue
+                    if not art.get('materials',{}).get(key,{}).get('smooth_deg'):
+                        flat.append(n)
                 if flat:
                     finding('FLAT_SHADING_RISK',name,materials=flat)
     for row in support_gaps(nodes,profile.get('supports',[])):

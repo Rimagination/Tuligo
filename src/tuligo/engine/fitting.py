@@ -62,8 +62,8 @@ def _slot(recipe, spec):
     parts=[p for p in recipe['parts'] if p['name']==spec['part']]
     path=spec['path']
     if (len(parts)!=1 or not isinstance(path,list) or not path
-            or path[0] not in ('params','origin','rotation_deg','array')
-            or any(key in ('count','segments','subdivisions') for key in path)):
+            or path[0] not in ('params','origin','rotation_deg','array','attach')
+            or any(key in ('count','segments','subdivisions','steps') for key in path)):
         raise ValueError('Adjust a unique part and continuous geometry field only')
     obj=parts[0]
     for key in path[:-1]:

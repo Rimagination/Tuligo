@@ -95,6 +95,24 @@ PRESETS = {
 }
 
 
+def _subsurface(look):
+    slots = look.get('subsurface', {})
+    if not isinstance(slots, dict):
+        raise ValueError('subsurface maps material names to scattering properties')
+    for name, spec in slots.items():
+        if (not isinstance(name, str) or not name or not isinstance(spec, dict)
+                or set(spec) != {'weight', 'mean_free_path_m', 'albedo'}):
+            raise ValueError('subsurface requires weight, mean_free_path_m and albedo per material')
+        rgb, mfp = spec['albedo'], spec['mean_free_path_m']
+        if (type(mfp) not in (int, float) or not math.isfinite(mfp) or mfp <= 0
+                or not isinstance(rgb, list) or len(rgb) != 3
+                or not all(type(v) in (int, float) and 0 <= v <= 1 for v in [*rgb, spec['weight']])):
+            raise ValueError('Use positive mean_free_path_m, RGB albedo and weight in 0..1')
+        if look.get('materials', {}).get(name, {}).get('transmission', 0):
+            raise ValueError('Cannot combine subsurface and transmission on '+name)
+    return set(slots)
+
+
 def trace(scene, folder, *, width=1920, spp=64, preset='studio', azimuth=-58., elevation=21.,
           lens=52., ratio=.625, shot=None, art=None, no_floor=False, prepare=False, adaptive=False,
           supersample=1):
@@ -105,6 +123,7 @@ def trace(scene, folder, *, width=1920, spp=64, preset='studio', azimuth=-58., e
     if type(supersample) is not int or supersample not in (1,2) or width*supersample>8192:
         raise ValueError('Use 1x or 2x sampling up to 8192 internal pixels')
     look={**PRESETS[preset],**(read(art) if art else {})}
+    unbound = _subsurface(look)
     if adaptive:
         look.setdefault('adaptive',dict(min_spp=min(spp,max(16,spp//4)),relative_error=.035))
     if 'adaptive' in look:
@@ -121,6 +140,7 @@ def trace(scene, folder, *, width=1920, spp=64, preset='studio', azimuth=-58., e
         np.maximum(high,tri.max((0,1)),out=high)
         if 'material' in part:
             material=buf.doc['materials'][part['material']]
+            unbound.discard(material.get('name'))
             mapped=look.get('pbr',{}).get(material.get('name'),{}).get('asset')=='glb:uv0'
             if (material.get('alphaMode','OPAQUE')!='OPAQUE' or not mapped and (
                     'baseColorTexture' in material.get('pbrMetallicRoughness',{}) or
@@ -129,6 +149,8 @@ def trace(scene, folder, *, width=1920, spp=64, preset='studio', azimuth=-58., e
         if 'COLOR_0' in part['attributes']:
             warnings.add('Per-vertex colors are not imported by the path tracer.')
     read_glb(path,indexed=True,primitive=probe,retain=False)
+    if unbound:
+        raise ValueError('Unbound subsurface material: '+', '.join(sorted(unbound)))
     box=(low,high)
     view=camera(box,ratio,azimuth,elevation,lens,shot)
     if preset=='dusk' and not shot:

@@ -230,6 +230,7 @@ def _scene():
 
 def model(recipe, output):
     """Build a data-only assembly. No expressions, imports or code from the recipe."""
+    from .engine import organic
     doc = recipe if isinstance(recipe,dict) else json.loads(Path(recipe).read_bytes())
     out = Path(output)
     if doc.get('metres_per_unit')!=1 or not doc.get('parts') or out.suffix.lower()!='.glb':
@@ -242,8 +243,9 @@ def model(recipe, output):
             if len(c)!=3 or not all(0<=k<=1 for k in [*c,r,m]):
                 raise ValueError('Expected linear RGB, roughness and metallic in [0,1]')
             mesh.paint(name,list(c),r,m)
+        skins = {}
         for part in doc['parts']:
-            unknown = set(part)-{'name','kind','material','source','state','array','origin','rotation_deg','params'}
+            unknown = set(part)-{'name','kind','material','source','state','array','origin','rotation_deg','params','attach'}
             if unknown:
                 raise ValueError('Unknown component fields: '+', '.join(sorted(unknown)))
             name,kind,mat = part['name'],part['kind'],part['material']
@@ -256,6 +258,16 @@ def model(recipe, output):
                 raise ValueError(f'Invalid placement, identity, material or evidence state for {name}')
             if state!='assumed' and not part.get('source','').strip():
                 raise ValueError('Supply the basis for '+name)
+            if kind in organic.KINDS:
+                if name in mesh.info:
+                    raise ValueError('Duplicate component '+name)
+                skins[name] = organic.build(part, skins)
+                mesh.local()
+                mesh.group(name, kind, part.get('source','recipe / estimated'), state)
+                mesh.add(mat, skins[name].triangles())
+                continue
+            if 'attach' in part:
+                raise ValueError("Use attach on an organic, oval or patch component")
             mesh.local(angle)
             rotation = mesh.R
             for i,(offset,yaw) in enumerate(placements(**part.get('array',{}))):
@@ -268,7 +280,24 @@ def model(recipe, output):
         out.parent.mkdir(parents=True,exist_ok=True)
         with TemporaryDirectory(dir=out.parent) as d:
             tmp = Path(d)/'assembly.glb'
-            stats = mesh.export(tmp)
+            indexed = {}
+            if 'fusion' in doc:
+                from .engine import fusion
+                indexed = fusion.prepare(doc,skins,mesh)
+            finish = None
+            if indexed or doc.get('soft_joins') or any('gradient' in m for m in doc.get('materials',{}).values()):
+                from .engine.organic_finish import finish_skins
+                from functools import partial
+                finish = partial(finish_skins, doc, indexed=indexed)
+            stats = mesh.export(tmp, smooth=skins, finish=finish, indexed=indexed)
+            links = organic.required_links(doc)
+            if indexed:
+                nodes,stats['fusion'] = fusion.regions(tmp,doc['fusion'],audit=True)
+                stats['contacts'] = fusion.contacts(nodes,links,stats['fusion'])
+            elif links:
+                from .engine.glb import read_glb
+                nodes = read_glb(tmp)[0]
+                stats['contacts'] = organic.verify(nodes, links)
             with tmp.open('rb') as src, out.open('xb') as dst:
                 shutil.copyfileobj(src,dst)
         return dict(output=str(out.resolve()), **stats)

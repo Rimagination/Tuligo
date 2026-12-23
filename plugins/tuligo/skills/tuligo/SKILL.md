@@ -5,6 +5,20 @@ description: 用 Tuligo 从文字、草图、设定图创作三维模型与视�
 
 # Tuligo
 
+## 单图角色先看四面
+
+拿一张图做卡通角色、动物形象、吉祥物或玩偶（例如“参考图片建模奶蛙”），确认需求后，L1–L3 默认先读 `tuligo guide character`。专业摄影和写实画风也适用。明确的精密复原、多视图约束、测绘和用户指定的像素公差沿用原精度流程。
+
+1. 先看参考图，按头身、表情、肢体姿势和接触点搭可编辑粗模，优先用自带 organic、oval、attach 和 mirror。首版立即运行 `tuligo preview draft.glb four.png --turntable --width 320 --height 384 --json`，打开四视图再动手修。先解决体积、朝向、粘连、穿插和接地问题。保留造型自然的版本。
+2. 只在有可见偏差且适合参数调整时，用固定机位执行 `tuligo organic plan.json study --character --json`。同一问题最多两轮、共 12 次试算。达标、无进展或到上限就停止搜参。禁止靠换目录重跑、自写逐像素拟合、反复搜相机或追求更高 IoU 续算。打开 turntable.png 和对照图，按具体问题直接改结构。不得为贴合一张图牺牲侧背面。
+3. 造型稳定就转入原等级的正式复核，给独立验收计划使用 `tuligo reconstruct review-plan.json rev1 --scene candidate.glb --json`，按原要求补齐目标等级等参数。不要在验收时再开一轮配方搜索。保留原要求、失败项和交付门槛，注明不可见部分的推定。预览与停止搜参均不等于验收。
+
+## 创意模型主动展示
+
+原创或按草图、设定图建模时，模型有可看的初版后，除中性检查图外，主动制作并在对话中展示一张摄影光影预览，即使最终只要求模型。用同一版模型和已有材质，按 `tuligo guide render` 的摄影预览流程设置透视机位、方向光、接地和曝光；先看实际图片，主体太小、过曝或阴影遮住细节时调整后再展示。未通过验收时标注“过程预览，未验收”，不把它称为成品或证据。
+
+保留用户指定的画风、镜头、材质和禁改项；白模、工程图、纯平面风格、明确不要图片或不希望看过程时，不擅自加摄影图。精确测绘、历史和实物复原不默认套用创意展示。不可用光追时说明限制，必要时用已有快速预览，不能称其为光追。展示预览不新增最终交付项、不替用户选风格或 Q 档，也不代替中性图和正式验收。
+
 ## 统一生产入口
 
 对话由助手负责，不展示表单或要求用户选底层引擎。新建模任务先沿用本次对话已确认的选择，按下文用 `intent --production` 记录。执行 `tuligo pipeline --intent intent.json --json` 读取当前状态。若有 next_question，只结合项目问这一题，写回答案后再继续。建模等级、风格、画面质量不得由引擎代选。
@@ -43,10 +57,14 @@ FILM 与 photo、realistic 或 cinema 组合的花盆和沙发，读 `tuligo gui
 用户选定的建模等级是交付下限。建模、复原、修改后交成品时一律先读 `tuligo guide deliver`。同一任务保存最初确认的需求和等级，后续复核必须引用它。用户未表态时继续在对话里逐项提问，不能用默认值。任何等级都不得因赶时间、模型能力、参考资料缺失或用户选择快速预览而自动降低。只有用户明确改选后才能建立新任务记录，原任务及未通过记录继续保留。
 
 1. 对同一份完整 GLB 做 `reconstruct`，按原等级核对每个重点、视角、造型、风格和交付项。L4、L5、FILM 的正式交付使用 `--target final`，L4/L5 只采用可追溯的独立史料、照片或测绘。看过原图、模型和各张局部对照后逐项填写 observations 副本，禁止批量填通过。运行 `accept` 存档。
-2. 新任务先运行 `tuligo deliver REV NOTES --intent ORIGINAL --model MODEL --production NEW --review REVIEWED --check --json`。旧版 schema 1 记录省略 production 和 review。失败、检查中断、未安装该命令或等级不明时只报告进度、差距与缺少的具体资料，继续查证、修正、复测。不要交付模型、成片、交互页、压缩包或把测试图片当成成果。明确请求的内部过程预览须标明未验收，不能算交付。
+2. 新任务先运行 `tuligo deliver REV NOTES --intent ORIGINAL --model MODEL --production NEW --review REVIEWED --check --json`。旧版 schema 1 记录省略 production 和 review。失败、检查中断、未安装该命令或等级不明时只报告进度、差距与缺少的具体资料，继续查证、修正、复测。不要交付模型、成片、交互页、压缩包或把测试图片当成成果。创意任务可按上方规则主动展示过程预览，其他任务须经用户明确请求；均须标明未验收，不能算交付。
 3. 只有同样参数改为 `--output NEW.zip` 后返回 `delivered=true`、`delivery_allowed=true` 且 `approved_level` 与用户原选一致，才能交付该包及其中核验过的内容。不得绕过命令直接发工作目录、另写打包脚本、交付另一版或沿用旧决定。模型、证据、渲染或需求变动后重新验收。独立的性能报告和检查结果可单独汇报，不附未通过的模型。
 
 ## 原生程序化建模与连续修改
+
+单图角色按上面的四视图流程校形。其他生物和自由曲面先读 `tuligo guide organic`。在 assembly 配方中用 organic 和 oval 造型，patch 包覆，mirror 保持对称。用 attach 绑定父曲面，contacts 指定关节、手掌等接触关系。需要一体成型时，用 fusion 指定融合成员及局部圆角，复查单一外壳、共享边、指缝和支撑面。校核蒙版内部空隙、地标和遮挡后，用固定机位执行 `tuligo organic PLAN NEW --render --json`。查看历史、原图对照和侧背面，保留可编辑配方。单视图不证明背面，验证图不代表正式交付。
+
+局部软体用 `tuligo softbody PLAN NEW` 计算按压、引导褶皱与回弹，复核输出帧的法向、体积变化和卸载残余位移。皮肤透光用 `tuligo guide render` 中的 subsurface，按实际厚度指定平均自由程，在同一机位和灯光下开关对照。说明约束位置和材料参数的依据，不把模拟参数当作实测性质。
 
 在已确认需求中，环体、附着包覆层、圆头杆件及其组合可以使用 `tuligo guide forge` 和 `tuligo forge`。由助手准备配方。修改同一静态 GLB 的节点、已绑定 PBR 因子和曝光时，按 `tuligo guide iterate` 组织一批绝对修改，在一个 Rust 与 Vulkan 会话中计算。做质量对照时用 `--verify` 核对独立重建与完整重渲。新配方或不同 GLB 分开建场。报告首帧、复用帧和批次耗时。模型或 PNG 的一致性检查不能替代原等级的正式验收。
 
@@ -98,7 +116,7 @@ Run the installed `tuligo` command directly, or use `python -m tuligo` when the 
 Record the original wording with `tuligo intent "request" --production --branch BRANCH --use USE --view VIEW --level LEVEL --style STYLE --priority PRIORITY --product PRODUCT --output intent.json --json`. Repeat --product for multiple outputs and add --quality for stills or video. Save --lock, --freedom, --focus and --direction when relevant. Update missing choices using --from-file and a new output. Validate them against the conversation. Never make the user manage the record.
 
 - When matching a real subject, link the file with `"intent":"intent.json"` in plan.json. Add `features` for every requested and visually distinctive attribute, tied to actual tests. Compare silhouettes, relationships, openings and details before polishing light. Check each feature, the requested viewing distance, materials and deliverables. If evidence is missing, try other permitted sources, report gaps and label any partial result. Never deliver a quick sample as the completed task.
-- For original designs and simple concepts, use the confirmed intent and dimensioned design drawings as the evidence for the selected level. Draft previews are internal. Apply the same delivery check to every graded modeling request. For a pure inspection or render of an existing asset, go directly to that tool.
+- For original designs and simple concepts, use the confirmed intent and dimensioned design drawings as the evidence for the selected level. Draft previews are not final deliverables; creative process previews may be shown under the rules above. Apply the same delivery check to every graded modeling request. For a pure inspection or render of an existing asset, go directly to that tool.
 
 ## Recreating a real object or matching a design
 

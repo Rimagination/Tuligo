@@ -151,6 +151,9 @@ unsafe fn prepare(
 ) -> Pipeline {
     let mark = g.frame_mark();
     let (grouped, adaptive, tracked) = mode;
+    let skin = crate::settings::look()["subsurface"]
+        .as_object()
+        .is_some_and(|m| !m.is_empty());
     let out = g.image(w, h, None, FMT);
     let accum = if grouped && !tracked {
         out
@@ -307,7 +310,13 @@ unsafe fn prepare(
     };
     let stages = [
         stage(
-            if tracked && adaptive {
+            if skin && adaptive {
+                "raygen_adaptive_skin"
+            } else if skin && grouped {
+                "raygen_batch_skin"
+            } else if skin {
+                "raygen_skin"
+            } else if tracked && adaptive {
                 "raygen_adaptive_tracked"
             } else if tracked {
                 "raygen_batch_tracked"
@@ -432,7 +441,14 @@ pub unsafe fn render(
     Option<Vec<glam::Vec3>>,
 ) {
     let grouped = std::env::var_os("AEC_TRACE_REFERENCE").is_none();
-    let tracked = grouped && changed.is_some();
+    let skin = crate::settings::look()["subsurface"]
+        .as_object()
+        .is_some_and(|m| !m.is_empty());
+    // A walk can intersect an instance absent from the opaque hit history.
+    let tracked = grouped && changed.is_some() && !skin;
+    if skin {
+        metrics["subsurface_walk"] = true.into();
+    }
     let adaptive = !policy.is_null();
     let (minimum, error) = if adaptive {
         assert!(grouped, "Adaptive sampling requires grouped tracing");

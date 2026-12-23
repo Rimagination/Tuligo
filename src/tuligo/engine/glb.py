@@ -109,7 +109,7 @@ def hit(tris,a,b):
     s=a-p;f=np.cross(s,u);x=(s*h).sum(1)/det;y=f@d/det;t=(f*v).sum(1)/det
     valid=t[(x>=-1e-8)&(y>=-1e-8)&(x+y<=1+1e-8)&(t>=0)&(t<=1)]
     return (a+valid.min()*d,float(valid.min()*length)) if len(valid) else (None,None)
-def contacts(A,B):
+def contacts(A,B,*,first=False):
     # Triangle separating axes including in-plane edge normals for coplanar faces.
     low=B.min(1);high=B.max(1);tol=1.e-8;count=0
     for a in A[((A.max(1)>=low.min(0)-tol)&(A.min(1)<=high.max(0)+tol)).all(1)]:
@@ -125,4 +125,6 @@ def contacts(A,B):
             ok &= (h.min(1)<=k.max(1)+margin)&(k.min(1)<=h.max(1)+margin)
             if not np.any(ok):break
         count+=int(ok.sum())
+        if first and count:
+            return count
     return count

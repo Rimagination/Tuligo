@@ -588,7 +588,11 @@ fn append_selected(
                 }
                 model.flat(x, y, z, uv);
             }
-            if embedded && p["attributes"]["NORMAL"].is_u64() {
+            // Procedural skins also supply shared normals without a texture set.
+            // Preserve explicit smoothing overrides on ordinary materials.
+            let degrees = crate::settings::look()["materials"][key]["smooth_deg"].as_f64();
+            let skin = p["extras"]["tuligo_smooth"] == true && degrees.is_none();
+            if (embedded || skin) && p["attributes"]["NORMAL"].is_u64() {
                 let normals = xyz(j, binary, &p["attributes"]["NORMAL"]);
                 let inv = world.inverse().transpose();
                 for (out, index) in model.n[start..].iter_mut().zip(&faces) {
@@ -596,9 +600,7 @@ fn append_selected(
                     assert!(n.is_finite());
                     *out = Vec3::new(n.x, -n.z, n.y);
                 }
-            } else if let Some(degrees) =
-                crate::settings::look()["materials"][key]["smooth_deg"].as_f64()
-            {
+            } else if let Some(degrees) = degrees {
                 smooth(&mut model.n[start..], &faces, v.len(), degrees as f32);
             }
             record(node_id, key, start, model.v.len());

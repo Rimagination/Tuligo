@@ -102,6 +102,42 @@ class GenericDeliveryTests(TestCase):
         self.assertTrue(api.inspect(self.part,self.spec,self.folder/'bevel.json')['passed'])
 
     @skipUnless(shutil.which('cargo'),'Rust preview needs cargo')
+    def test_watercolor_outline_uses_ground_under_canopy(self):
+        out=self.folder/'plan.png'
+        opts=dict(style='watercolor',site_outline=True,elevation=90)
+        with self.assertRaisesRegex(ValueError,'landscape surface'):
+            api.preview(self.part,out,**opts)
+        mesh.reset()
+        mesh.group('Ground')
+        mesh.box(mesh.paint('Lawn',[.46,.61,.16]),0,0,-.05,4,3,.1)
+        mesh.group('Canopy')
+        mesh.box(mesh.paint('Foliage_1_0',[.12,.23,.05]),0,0,1,1,1,.4)
+        scene=self.folder/'park.glb'
+        mesh.export(scene)
+        before=scene.read_bytes()
+        args=('preview',scene,out,'--width',320,'--height',240,'--style','watercolor',
+              '--azimuth',-90,'--elevation',90,'--frame-fill',.9)
+        status,record=self.invoke(*args,'--site-outline')
+        self.assertEqual(status,0,record)
+        self.assertEqual(record['result']['renderer'],'Rust watercolor')
+        with Image.open(out) as image:
+            outlined=np.array(image)
+        self.assertEqual(self.invoke(*args,'--replace')[0],0)
+        with Image.open(out) as image:
+            plain=np.array(image)
+        # Ground spans x=16..304. The canopy silhouette must not become an inner red line.
+        self.assertTrue(np.any(outlined[120,14:18,0] > outlined[120,14:18,1] + 80.))
+        np.testing.assert_array_equal(outlined[40:-40,40:-40],plain[40:-40,40:-40])
+        self.assertEqual(self.invoke(*args,'--replace','--detail',.5,.5,3)[0],0)
+        with Image.open(out) as image:
+            zoomed=np.array(image)
+        # The dark canopy should cover more area after refitting the camera.
+        self.assertGreater((zoomed[:,:,0]<150).sum(),3*(plain[:,:,0]<150).sum())
+        self.assertEqual(scene.read_bytes(),before)
+        with self.assertRaisesRegex(ValueError,'elevation 90'):
+            api.preview(scene,out,style='watercolor',site_outline=True,replace=True)
+
+    @skipUnless(shutil.which('cargo'),'Rust preview needs cargo')
     def test_studio_preview_from_arbitrary_scene(self):
         out=self.folder/'test.png'
         before=self.part.read_bytes()

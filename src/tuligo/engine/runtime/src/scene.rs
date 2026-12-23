@@ -290,6 +290,35 @@ fn transmission(slot: &Value, data: &mut [u32; 64]) {
     }
 }
 
+// Reserved ABI lanes, left untouched by texture loading and material factors.
+fn volume(spec: &Value, scale: f32, data: &mut [u32; 64]) {
+    let weight = spec["weight"].as_f64().expect("subsurface weight") as f32;
+    let mfp = spec["mean_free_path_m"].as_f64().expect("mean_free_path_m") as f32;
+    assert!((0.0..=1.0).contains(&weight) && mfp.is_finite() && mfp > 0.);
+    assert!(data[6] == 0 && spec["albedo"].as_array().unwrap().len() == 3);
+    data[15] = weight.to_bits();
+    data[26] = (mfp * scale).to_bits();
+    for (i, idx) in [27, 38, 39].into_iter().enumerate() {
+        let v = spec["albedo"][i].as_f64().expect("subsurface albedo") as f32;
+        assert!((0.0..=1.0).contains(&v));
+        data[idx] = v.to_bits();
+    }
+}
+
+#[test]
+fn scattering_is_scaled_to_world_space() {
+    let mut slot = [0; 64];
+    volume(
+        &serde_json::json!({"weight":0.56,"mean_free_path_m":0.02,"albedo":[0.9,0.7,0.5]}),
+        0.5,
+        &mut slot,
+    );
+    assert_eq!(f32::from_bits(slot[26]), 0.01);
+    assert_eq!(f32::from_bits(slot[15]), 0.56);
+    assert_eq!(f32::from_bits(slot[39]), 0.5);
+    assert_eq!(slot[6], 0);
+}
+
 #[test]
 fn transmission_uses_material_class_not_alpha_mask() {
     let mut m = [0u32; 64];
@@ -776,6 +805,7 @@ pub unsafe fn load(
     }
     batches.sort_by(|x, y| x.0.cmp(&y.0));
     let mut bound = std::collections::BTreeSet::new();
+    let mut scattering = std::collections::BTreeSet::new();
     for (name, mesh, transforms) in batches {
         let mesh = mesh.unwrap_or_else(|| stream.as_ref().unwrap().expand(&name));
         let len = mesh.v.len();
@@ -835,6 +865,10 @@ pub unsafe fn load(
         let mat_start = materials.len() as u32;
         let mut base = mat(&name, &paints);
         crate::pbr::attach(g, &mut maps, &name, &mut base, &mut bound, embedded);
+        if let Some(spec) = look()["subsurface"].get(&name) {
+            volume(spec, 0.1 * knob("ray_scale", 1.), &mut base);
+            scattering.insert(name.clone());
+        }
         if num_tints == 1 && bound.contains(&name) {
             slots.push((name.clone(), mat_start as usize));
         }
@@ -879,6 +913,11 @@ pub unsafe fn load(
     if let Some(specs) = look()["pbr"].as_object() {
         for key in specs.keys() {
             assert!(bound.contains(key), "Unbound PBR slot {key}")
+        }
+    }
+    if let Some(specs) = look()["subsurface"].as_object() {
+        for name in specs.keys() {
+            assert!(scattering.contains(name), "Unbound subsurface slot {name}");
         }
     }
     println!("BLAS {} · TLAS {} instances", geos.len(), inst.len());

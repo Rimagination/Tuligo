@@ -27,6 +27,16 @@ def forge(recipe, folder, *, verify=False, gpu_mesh=False):
     return build(recipe, folder, verify=verify, gpu_mesh=gpu_mesh)
 
 
+def organic(plan, folder, *, rounds=3, render=False, spp=64, character=False):
+    from .engine.organic_fit import run
+    return run(plan, folder, rounds=rounds, render=render, spp=spp, character=character)
+
+
+def softbody(plan, folder):
+    from .engine.softbody import run
+    return run(plan, folder)
+
+
 def model(recipe, output):
     from .modeling import model as build_model
     return build_model(recipe, output)
@@ -50,6 +60,17 @@ def trace(scene, folder, **options):
         return run(scene,folder,policy=read(feedback).get('render',{}),**options)
     from .engine.camera import trace as path_trace
     return path_trace(scene, folder, **options)
+
+
+def landscape(image, folder, **options):
+    """Read a redlined site and draw an editable landscape concept in image coordinates."""
+    try:
+        from .engine.landscape import run
+    except ModuleNotFoundError as exc:
+        if exc.name in ("cv2", "shapely"):
+            raise RuntimeError("Install tuligo[landscape] for this command") from exc
+        raise
+    return run(image, folder, **options)
 
 
 def compose(scene, folder, **options):
