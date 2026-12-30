@@ -1,21 +1,21 @@
 {
   "name": "tuligo",
   "version": "0.1.0.1",
-  "description": "Precision and creative 3D production from dimensions, photos, text or sketches, with model, still and video review.",
+  "description": "Create and revise models, stills and short films. Plan shot timing, preview motion and verify dimensions.",
   "author": { "name": "Tuligo contributors" },
   "keywords": ["engineering", "3d", "glb", "rendering", "validation"],
   "skills": "./skills/",
   "interface": {
     "displayName": "Tuligo",
-    "shortDescription": "精确建模与创意三维制作",
-    "longDescription": "按工程图、实测与史料核对三维模型，或从文字、草图和多视角设定原创设计。独立选择模型标准、艺术风格及画面质量，分别验收模型、静帧与视频。",
+    "shortDescription": "三维创作、镜头预演与精确建模",
+    "longDescription": "从一句想法、草图或工程资料开始。按观看目标制作模型、静帧和宣传片，先试关键动作和声画节奏，再按反馈局部修订。支持 GLB 检查和独立尺寸核验。",
     "developerName": "Tuligo contributors",
     "category": "Creativity",
     "capabilities": ["Read", "Write"],
     "defaultPrompt": [
-      "按照片复原这个模型，拉近要能看清细节，给我一张写实效果图。",
+      "给通勤的人做一段折叠椅宣传片，重点是收起来有多小。先试最难的动作。",
       "按图纸核对模型尺寸，保存可复查的测量报告。",
-      "从这张沙发草图做一款原创三维家具，给我一段环绕视频。"
+      "照这张草图做个卡通小鸟，转身也要认得出来，先看轮廓。"
     ]
   }
 }

@@ -31,7 +31,15 @@ def basis(shot):
         raise ValueError('Camera must have a nonzero horizontal view direction')
     forward /= np.linalg.norm(forward)
     right /= np.linalg.norm(right)
-    return eye,np.stack([right,np.cross(right,forward),forward],axis=1)
+    roll = shot.get('roll_deg', 0.)
+    if type(roll) not in (float, int) or not math.isfinite(roll):
+        raise ValueError('Use a finite camera roll in degrees')
+    up = np.cross(right, forward)
+    if roll:
+        a = math.radians(roll)
+        c, s = math.cos(a), math.sin(a)
+        right, up = right*c + up*s, up*c - right*s
+    return eye,np.stack([right,up,forward],axis=1)
 
 
 def bounds(nodes):
@@ -43,11 +51,24 @@ def camera(box, ratio=.625, azimuth=-58, elevation=21, lens=52., shot=None):
     if shot:
         data=read(shot)
         # Never import project scripts, asset catalogs or build instructions from camera data.
-        allowed=('eye_m','target_m','sensor_mm','lens_mm','azimuth_deg','elevation_deg','sun_from_right','height_ratio')
+        allowed=('eye_m','target_m','sensor_mm','lens_mm','azimuth_deg','elevation_deg','sun_from_right','height_ratio',
+                 'focus_m','f_stop','roll_deg')
         result={k:data[k] for k in allowed if k in data}
         result.setdefault('height_ratio',ratio)
         result.setdefault('sensor_mm',36.)
         result.setdefault('lens_mm',lens)
+        if 'shutter_deg' in data or 'motion_from' in data:
+            angle=data.get('shutter_deg')
+            prev=data.get('motion_from')
+            if (type(angle) not in (int,float) or not 0<angle<=360 or
+                    not isinstance(prev,dict) or not prev or {'motion_from','shutter_deg'} & prev.keys()):
+                raise ValueError('Specify the previous shot and a shutter angle in (0,360]')
+            result.update(shutter_deg=angle,motion_from=camera(None,ratio,shot=prev))
+        if 'focus_m' in data or 'f_stop' in data:
+            if (not all(type(data.get(k)) in (float,int) and math.isfinite(data[k])
+                        for k in ('focus_m','f_stop')) or not .5<=data['f_stop']<=128
+                    or not data['focus_m']>result['lens_mm']*.001):
+                raise ValueError('Use focus_m beyond the focal length with f_stop in 0.5..128')
         basis(result)
     else:
         if not -89.99<elevation<89.99 or not math.isfinite(azimuth) or not 0<lens<=5000 or not .1<=ratio<=10:

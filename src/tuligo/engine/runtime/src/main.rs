@@ -15,9 +15,11 @@ mod patina;
 mod pbr;
 mod scene;
 mod settings;
+mod sheet;
 mod skin;
 mod tissue;
 mod trace;
+mod wake;
 use std::{
     env, fs,
     io::{self, BufRead, Write},
@@ -76,6 +78,13 @@ fn main() {
     );
     assert!(!(frames_only && check), "GLB verification requires export");
     match args.get(1).map(String::as_str) {
+        Some("--sheet") => {
+            if let Err(message) = sheet::run() {
+                eprintln!("{message}");
+                std::process::exit(2);
+            }
+            return;
+        }
         Some("--softbody") => {
             if let Err(message) = tissue::run() {
                 eprintln!("{message}");
@@ -199,7 +208,7 @@ fn main() {
             metrics["resident"] = state.is_some().into();
         }
         let model = stamp();
-        let post;
+        let mut post;
         let mut retone = false;
         if let Some((g, x)) = &mut state {
             let next: serde_json::Value =
@@ -265,7 +274,20 @@ fn main() {
             metrics["mesh_verified"] = true.into();
             metrics["verification_s"] = (stamp() - before).into();
         }
+        let camera = if moving { &previous_camera } else { settings::shot() };
+        post.lens = film::Focus::read(camera);
+        post.motion = film::Shutter::read(camera);
         let (g, x) = state.as_mut().unwrap();
+        post.water_lights(w as _, h as _, camera, &x.current);
+        if !retone {
+            let begin = stamp();
+            let (displaced, foam) = unsafe { x.displace_river(g) };
+            if displaced > 0 {
+                metrics["wave_vertices"] = displaced.into();
+                metrics["foam_vertices"] = foam.into();
+                metrics["water_s"] = (stamp() - begin).into();
+            }
+        }
         if camera_changed {
             // Keep textures, acceleration structures and the scene. Pixel coverage
             // and path histories are invalid for the new projection.

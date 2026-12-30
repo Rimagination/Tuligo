@@ -1,5 +1,7 @@
 # 按用户选择的等级交付
 
+若原始 intent 的 production.goal 是 visual 或 cinematic，使用 `tuligo deliver BUILD REVIEWED --intent ORIGINAL --check --json`，通过后将 `--check` 换成 `--output NEW.zip`。BUILD 是原生产目录，REVIEWED 是逐项审过该版本实际渲染、裁切和几何问题的 review.json 副本。核对原订等级，只有 delivered=true 后才能交付归档。详见[画面目标与镜头计划](direct.md)。下文独立复原版本的流程用于其他项目。
+
 双路线任务用 `tuligo guide production`。schema 2 在下方每条 deliver 指令中都要加入 `--production BUILD --review PRODUCTION_REVIEW.json`，同时核验同一模型、所选成果、测量、源文件、Q 档与视觉复核。新版本的审阅重新开始。schema 1 保留原流程。
 
 保存当前对话中已明确的用途、观看方式、建模等级、画面风格和优先级。只追问缺项，每次一个问题。用 `intent` 原样记录，禁止以默认值、进度、材料短缺或渲染速度替用户更改选择。原需求与版本存档保留。

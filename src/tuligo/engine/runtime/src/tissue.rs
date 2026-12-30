@@ -4,7 +4,7 @@ use glam::DVec3 as V;
 use serde_json::Value;
 use std::io::{self, BufRead, Read, Write};
 
-struct Link {
+pub(super) struct Link {
     a: usize,
     b: usize,
     rest: f64,
@@ -12,7 +12,13 @@ struct Link {
     lambda: f64,
 }
 impl Link {
-    fn project(&mut self, x: &mut [V], w: &[f64]) {
+    pub(super) fn new(a: usize, b: usize, rest: f64, alpha: f64) -> Self {
+        Self { a, b, rest, alpha, lambda: 0. }
+    }
+    pub(super) fn reset(&mut self) {
+        self.lambda = 0.;
+    }
+    pub(super) fn project(&mut self, x: &mut [V], w: &[f64]) {
         let (a, b) = (self.a, self.b);
         let d = x[a] - x[b];
         let len = d.length();

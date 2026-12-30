@@ -1,4 +1,5 @@
 """Timeline compiled to real GLB frames. FFmpeg only encodes the rendered pixels."""
+from bisect import bisect_left
 from pathlib import Path
 from tempfile import TemporaryDirectory
 import json
@@ -28,11 +29,12 @@ def blend(a,b,t):
     if isinstance(a,list) and isinstance(b,list) and len(a)==len(b):
         return [blend(x,y,t) for x,y in zip(a,b)]
     if type(a) in (int,float) and type(b) in (int,float) and math.isfinite(a) and math.isfinite(b):
-        return a*(1-t)+b*t
+        return a if a==b else a*(1-t)+b*t
     raise ValueError('Keyframes must specify matching finite camera and transform channels')
 
 
-def timeline(cfg):
+def timeline(cfg, *, sample_frames=None):
+    """Evaluate all poses or just the ordered frames needed for a shot study."""
     keys=cfg.get('keyframes')
     fps=cfg.get('fps')
     if not isinstance(keys,list) or len(keys)<2 or type(fps)!=int or not 1<=fps<=120:
@@ -41,10 +43,15 @@ def timeline(cfg):
     if (any(type(i)!=int for i in positions) or positions[0]!=0 or positions[-1]>=100000 or
             any(x>=y for x,y in zip(positions,positions[1:]))):
         raise ValueError('Use increasing integer frames starting at zero')
+    if sample_frames is not None:
+        sample_frames=list(sample_frames)
+        if (any(type(j)!=int or not 0<=j<=positions[-1] for j in sample_frames)
+                or sample_frames!=sorted(set(sample_frames))):
+            raise ValueError('Use unique, increasing sample frames inside the video')
     poses=[]
     segments={}
     for i,key in enumerate(keys):
-        if set(key)-{'frame','azimuth','elevation','lens','nodes','look','pbr','curve'}:
+        if set(key)-{'frame','azimuth','elevation','lens','nodes','look','pbr','curve','shot'}:
             raise ValueError('Unsupported keyframe channel')
         curve=key.get('curve','linear')
         if isinstance(curve,dict):
@@ -56,6 +63,14 @@ def timeline(cfg):
             raise ValueError('Use linear, smooth, cut or an ease pair')
         pose=dict(azimuth=key.get('azimuth',-58),elevation=key.get('elevation',21),
                   lens=key.get('lens',52),nodes=key.get('nodes',{}),look=key.get('look',{}),pbr=key.get('pbr',{}))
+        if ('shot' in key)!=('shot' in keys[0]):
+            raise ValueError('Specify a world shot on every keyframe or none')
+        if 'shot' in key:
+            fields={'eye_m','target_m','lens_mm','sensor_mm','focus_m','f_stop','azimuth_deg','elevation_deg','roll_deg'}
+            if (not isinstance(key['shot'],dict) or set(key['shot'])-fields or
+                    not {'eye_m','target_m'}<=key['shot'].keys() or {'azimuth','elevation','lens'}&key.keys()):
+                raise ValueError('World shots require eye_m and target_m without orbit angles')
+            pose['shot']=key['shot']
         blend(pose,pose,0.)
         poses.append(pose)
     weights={}
@@ -66,21 +81,27 @@ def timeline(cfg):
     frames=[]
     for i,(a,b) in enumerate(zip(positions,positions[1:])):
         curve=keys[i].get('curve','linear')
-        for j in range(a,b):
+        indices=range(a,b) if sample_frames is None else sample_frames[
+            bisect_left(sample_frames,a):bisect_left(sample_frames,b)]
+        if not indices and curve!='cut':
+            blend(poses[i],poses[i+1],0.)
+        for j in indices:
             t=(j-a)/(b-a)
             if curve=='smooth':
                 t=t*t*(3-2*t)
             elif i in weights:
                 t=weights[i][j-a]
-            frames.append(poses[i] if curve=='cut' else blend(poses[i],poses[i+1],t))
-    return frames+[poses[-1]]
+            frames.append(poses[i].copy() if curve=='cut' else blend(poses[i],poses[i+1],t))
+    if sample_frames is None or (sample_frames and sample_frames[-1]==positions[-1]):
+        frames.append(poses[-1])
+    return frames
 
 
 def settings(kind,cfg,brief):
     q=brief['production']['quality']
     width,spp=LOOKS[q]
     fields={'width','height','spp','crop','preset','renderer'}
-    fields.update({'fps','keyframes','hold','temporal'} if kind=='video' else {'azimuth','elevation','lens','shot'})
+    fields.update({'fps','keyframes','hold','temporal','shutter_deg'} if kind=='video' else {'azimuth','elevation','lens','shot'})
     if not isinstance(cfg,dict) or set(cfg)-fields:
         raise ValueError('Unknown '+kind+' settings')
     w=cfg.get('width',width)
@@ -115,7 +136,22 @@ def settings(kind,cfg,brief):
             spec=brief['production']
             if spec['route']=='precision' or set(pose['nodes'])-set(spec['freedom']):
                 raise ValueError('Only animate named, authorized creative nodes')
-    advanced=any(f['nodes'] or f['look'] or f['pbr'] or f['lens']!=52 for f in frames)
+    if 'shot' in frames[0]:
+        from .camera import camera
+        for f in frames:
+            f['shot']=camera(None,h/w,shot=f['shot'])
+            if any(f['shot'][k]!=frames[0]['shot'][k] for k in ('azimuth_deg','elevation_deg')):
+                raise ValueError('Use a fixed sun direction for a world sequence')
+    if 'shutter_deg' in cfg:
+        angle=cfg['shutter_deg']
+        if ('shot' not in frames[0] or type(angle) not in (int,float) or not 0<angle<=360):
+            raise ValueError('Camera shutter requires world shots and an angle in (0,360]')
+        keys=cfg['keyframes']
+        cuts={b['frame'] for a,b in zip(keys,keys[1:]) if a.get('curve')=='cut'}
+        for i in range(len(frames)-1,0,-1):
+            if i not in cuts:
+                frames[i]['shot'].update(shutter_deg=angle,motion_from=frames[i-1]['shot'].copy())
+    advanced=any('shot' in f or f['nodes'] or f['look'] or f['pbr'] or f['lens']!=52 for f in frames)
     requires_trace=advanced or q in ('Q3','Q4') or 'preset' in cfg or 'shot' in cfg
     backend=cfg.get('renderer','trace' if requires_trace or q!='Q1' else 'preview')
     if backend not in ('preview','trace') or (backend=='preview' and requires_trace):
@@ -197,6 +233,7 @@ def render(kind,cfg,scene,root,brief,art=None,previous=None,*,resident=True,
     problems=[]
     reused=[]
     root.mkdir()
+    world='shot' in frames[0]
     poses=[(f['azimuth'],f['elevation'],f['lens']) for f in frames]
     warnings=set()
     last_luma=None
@@ -257,7 +294,7 @@ def render(kind,cfg,scene,root,brief,art=None,previous=None,*,resident=True,
         # A moving view above the studio floor has the same context. Split
         # below it so the ordinary per-camera floor policy remains in force.
         movable=resident and movie and opts['backend']=='trace' and e>=0
-        while (end<len(frames) and end-i<48 and not reusable(end) and
+        while (end<len(frames) and end-i<48 and not reusable(end) and (not world or movable) and
                (poses[end]==poses[i] or movable and poses[end][1]>=0)):
             end+=1
         with TemporaryDirectory(prefix='tuligo-shot-') as work:
@@ -272,6 +309,8 @@ def render(kind,cfg,scene,root,brief,art=None,previous=None,*,resident=True,
                             art=art,preset=opts['preset'],shot=opts['shot'])
                 patches=[{k:f[k] for k in ('nodes','look','pbr')} for f in frames[i:end]]
                 path=poses[i:end] if len(set(poses[i:end]))>1 else None
+                if world:
+                    path=[f['shot'] for f in frames[i:end]]
                 if path or compare_raw or sobol or oidn_shared or adaptive_min is not None or any(any(p.values()) for p in patches):
                     # Only rendered frames leave this temporary batch. Keep the original scene
                     # and the explicit revisions without serializing a complete GLB for each frame.

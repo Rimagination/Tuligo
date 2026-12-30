@@ -309,6 +309,8 @@ fn sight(scene: &Scene, s: &Value) -> Result<Value> {
     let camera = shot.is_object().then(|| {
         let forward = (xyz(&shot["target_m"]) - eye).normalize();
         let right = forward.cross(V::Z).normalize();
+        let (sin_roll, cos_roll) = shot["roll_deg"].as_f64().unwrap_or(0.).to_radians().sin_cos();
+        let right = right * cos_roll + right.cross(forward) * sin_roll;
         let half = shot["sensor_mm"].as_f64().unwrap() / (2. * shot["lens_mm"].as_f64().unwrap());
         (
             forward,

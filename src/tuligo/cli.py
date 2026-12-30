@@ -19,6 +19,7 @@ TOOLS = {
     "review": "blind_review", "refine": "visual_loop", "trial": "mixed_trial",
 }
 JOBS = {"intent": api.intent, "produce": api.produce, "pipeline": api.pipeline,
+        "direct": api.direct,
         "brief": brief.read,
         "batch": api.batch, "compose": api.compose, "design": api.design, "landscape": api.landscape,
         "diagnose": api.diagnose, "improve": api.improve,
@@ -180,8 +181,8 @@ def reconstruction_commands(sub, *, reference_choices=True):
     accept.add_argument('--target',choices=['calibrated','detailed','final'],
                         help='final requires rendered views and completed observations')
     release=sub.add_parser('deliver',help='check user-selected grade and publish only a verified model')
-    release.add_argument('folder',help='reconstruction revision')
-    release.add_argument('notes',help='completed observations for this revision')
+    release.add_argument('folder',help='reconstruction revision or cinematic production folder')
+    release.add_argument('notes',help='completed observations or cinematic review for this revision')
     release.add_argument('--intent',required=True,help='original confirmed user intent')
     release.add_argument('--model',help='verify a candidate GLB against the archived model')
     release.add_argument('--production',help='production revision with model, media and source register')
@@ -227,6 +228,15 @@ def parser(*, command=None):
     detail.add_argument("--group", help="page through one group with original record indices")
     reconstruction_commands(sub, reference_choices=command in (None, "reference"))
     from .engine.intent import OPTIONS
+    director=sub.add_parser('direct',help='start here for AI hosts: visual targets and editable shot drafts')
+    director.add_argument('--intent',help='saved production intent; omit to discover the contract')
+    director.add_argument('--span-m',type=float,help='desired wide shot width in metres at subject')
+    for flag in ('--target-m','--detail-m'):
+        director.add_argument(flag,nargs=3,type=float,metavar=('X','Y','Z'),help='aim in metres, Z up')
+    director.add_argument('--timeline',help='editorial beats JSON, see guide storyboard')
+    director.add_argument('--previous',help='previous beats JSON to compare against --timeline')
+    director.add_argument('--video-plan',help='check beats against a production plan with video keyframes')
+    director.add_argument('--output',help='new camera draft or editorial review JSON')
     intent = sub.add_parser("intent", help="turn a request into a modeling brief, see guide intent")
     source = intent.add_mutually_exclusive_group(required=True)
     source.add_argument("request", nargs="?", help="original user request")
@@ -241,6 +251,7 @@ def parser(*, command=None):
     intent.add_argument('--production',action='store_true',help='strict one-question intake for production')
     intent.add_argument('--route',choices=['precision','creative'])
     intent.add_argument('--branch',choices=BRANCHES)
+    intent.add_argument('--goal',choices=['visual','reference','cinematic'],help='visual: 按画面目标验收, reference: 按证据核验, cinematic: 兼容旧项目')
     intent.add_argument('--product',action='append',choices=PRODUCTS)
     intent.add_argument('--quality',choices=QUALITY)
     intent.add_argument('--lock',action='append')
@@ -453,7 +464,7 @@ def main(argv=None):
         code = 1
         response["error"] = f"{type(exc).__name__}: {exc}"
     messages = [x for x in err.getvalue().splitlines() if x != "AEC release verified"]
-    if response["command"] in ("intent","pipeline","produce","scan","critique","compare","reconstruct","accept","deliver","diagnose","improve","trace","batch","compose","design","organic") and result and (
+    if response["command"] in ("direct","intent","pipeline","produce","scan","critique","compare","reconstruct","accept","deliver","diagnose","improve","trace","batch","compose","design","organic") and result and (
             result.get("review_required") or result.get("threshold_failed")):
         response.update(result=result, error="Review required. See findings or use --json.")
         code=2

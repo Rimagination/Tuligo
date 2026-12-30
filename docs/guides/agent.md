@@ -15,6 +15,10 @@ tuligo --version
 
 ## 2. 连接客户端 · Connect your client
 
+只需交代对象和希望观众看懂的事。助手从上下文沿用已知要求，不要求用户写 JSON。视频可先运行 `tuligo guide storyboard`，把动作、摄影和声音放到同一张[节奏表](../../src/tuligo/references/storyboard.md)。看图、改声和核对尺寸分别走对应入口。
+
+新宿主先执行 `tuligo direct --json`。读取 result.example_argv 和 result.next_argv，保持参数分离。按用户要求选择画面、细节和交付范围。使用 `tuligo direct --intent intent.json --json` 获取待补项或机位计划。完整可运行示例见[创作指引](../../src/tuligo/references/direct.md)。如果入口缺失，核对当前运行的是本仓库的 CLI。
+
 **Codex**　已安装客户端的用户可在仓库根目录运行以下 PowerShell 命令，然后在新会话中选择 Tuligo。
 
 With the client installed, run these commands in PowerShell from the repository root. Select Tuligo in a new session.

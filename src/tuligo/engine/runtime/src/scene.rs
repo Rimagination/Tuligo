@@ -25,6 +25,8 @@ fn frame(w: u32, h: u32, camera: &Value) -> [f32; 114] {
     let sensor = camera["sensor_mm"].as_f64().unwrap() as f32;
     let lens = camera["lens_mm"].as_f64().unwrap() as f32;
     let view = Mat4::look_at_rh(origin, aim, Vec3::Y);
+    let roll = camera["roll_deg"].as_f64().unwrap_or(0.).to_radians() as f32;
+    let view = if roll == 0. { view } else { Mat4::from_rotation_z(-roll) * view };
     let a = w as f32 / h as f32;
     let proj = Mat4::perspective_rh(2. * (sensor * 0.5 / lens / a).atan(), a, 0.01, 1000.);
     let mut f = [0.; 114];
@@ -443,6 +445,10 @@ pub struct Scene {
     sky_table: Buf,
     pub current: Value,
     meshes: std::collections::HashMap<String, Resident>,
+    water_uv: Vec<(Buf, Vec<glam::Vec2>)>,
+    river_grid: Option<Vec<Vec3>>,
+    wakes: Vec<crate::wake::Wake>,
+    foam_meshes: Vec<(String, usize, Vec<Vec3>)>,
     instances: (u64, u32),
 }
 
@@ -486,6 +492,8 @@ fn instances(address: u64) -> vk::AccelerationStructureGeometryKHR<'static> {
 // Strip only fields exclusively consumed by the two update functions.
 // All other edits (including UV scale, textures and geometry) require a fresh process.
 fn static_part(mut art: Value, slots: &[(String, usize)]) -> Value {
+    art.as_object_mut().unwrap().remove("wave_phase");
+    art.as_object_mut().unwrap().remove("wave_time_s");
     for k in LIGHT {
         art.as_object_mut().unwrap().remove(k);
     }
@@ -503,25 +511,127 @@ fn static_part(mut art: Value, slots: &[(String, usize)]) -> Value {
     art
 }
 
+// Travelling waves on a horizontal Z-up grid. Evaluate from the rest vertices
+// at absolute time, so that seeking and cold renders do not accumulate drift.
+pub(crate) fn swell(p: Vec3, seconds: f32, amplitude: f32) -> (Vec3, Vec3) {
+    let mut z = p.z;
+    let mut normal = Vec3::Z;
+    for (kx, ky, gain, offset) in [
+        (0.39_f32, 0.66_f32, 0.46_f32, 0.),
+        (-0.93, 0.29, 0.28, 1.73),
+        (0.71, 1.84, 0.17, 4.15),
+        (-1.59, 2.62, 0.10, 2.23),
+        (3.32, 1.81, 0.045, 5.34),
+    ] {
+        let omega = (9.81 * (kx * kx + ky * ky).sqrt()).sqrt();
+        let (s, c) = (kx * p.x + ky * p.y - omega * seconds + offset).sin_cos();
+        z += amplitude * gain * s;
+        normal -= vec3(kx, ky, 0.) * (amplitude * gain * c);
+    }
+    (vec3(p.x, p.y, z), normal.normalize())
+}
+// A second directional band between the long swell and the normal map.
+// Slopes come from the same height field as the deformed surface.
+pub(crate) fn wind_rows(v: &mut Vec3, normal: &mut Vec3, seconds: f32, height: f32, wind: (f32, f32)) {
+    let (s, c) = wind;
+    let mut slope = *normal / normal.z;
+    for (along, across, gain, phase) in [
+        (3.81_f32, 0.54_f32, 0.40_f32, 1.1),
+        (5.13, -0.94, 0.29, 3.6),
+        (6.67, 1.62, 0.21, 0.5),
+        (8.92, -1.23, 0.14, 5.9),
+        (10.82, 0.44, 0.09, 4.0),
+    ] {
+        let k = vec3(c*along-s*across, s*along+c*across, 0.);
+        let (a, b) = (k.dot(*v) - (9.81*k.length()).sqrt()*seconds + phase).sin_cos();
+        v.z += a*height*gain;
+        slope -= k*(b*height*gain);
+    }
+    *normal = slope.normalize();
+}
+#[test]
+fn wind_slopes_are_seekable_and_match_the_composite_surface() {
+    let point = vec3(2., -4., 0.);
+    let eval = |p| {
+        let (mut v, mut n) = swell(p, 0.3, 0.04);
+        wind_rows(&mut v, &mut n, 0.3, 0.022, 1.3_f32.sin_cos());
+        (v,n)
+    };
+    let (v,n) = eval(point);
+    assert_eq!((v,n),eval(point));
+    for d in [Vec3::X,Vec3::Y] {
+        let tangent = eval(point+d*0.002).0-eval(point-d*0.002).0;
+        assert!(tangent.normalize().dot(n).abs()<1e-4);
+    }
+}
+#[test]
+fn swell_is_seekable_and_normals_match_surface() {
+    let p = vec3(11., -5., -2.);
+    let (a, n) = swell(p, 0.7, 0.15);
+    assert_ne!(a, swell(p, 1.1, 0.15).0);
+    assert_eq!(a, swell(p, 0.7, 0.15).0);
+    assert_eq!(swell(p, 1., 0.), (p, Vec3::Z));
+    for d in [Vec3::X, Vec3::Y] {
+        let tangent = swell(p + d * 0.005, 0.7, 0.15).0 - swell(p - d * 0.005, 0.7, 0.15).0;
+        assert!(tangent.dot(n).abs() < 1e-5);
+    }
+}
+
 impl Scene {
+    pub unsafe fn displace_river(&self, g: &mut Gpu) -> (usize, usize) {
+        let Some(rest) = &self.river_grid else {
+            return (0, 0);
+        };
+        let m = &self.meshes["river"];
+        let t = self.current["wave_time_s"].as_f64().unwrap_or(0.) as f32;
+        let a = knob("swell_m", 0.);
+        let chop = knob("wind_rows_m", 0.);
+        let wind = knob("wind_heading_deg", 90.).to_radians().sin_cos();
+        let surface = |p| {
+            let (mut v, mut n) = swell(p, t, a);
+            if chop > 0. {
+                wind_rows(&mut v, &mut n, t, chop, wind);
+            }
+            for wake in &self.wakes {
+                wake.apply(&mut v, &mut n, t);
+            }
+            (v, n)
+        };
+        let (v, n): (Vec<_>, Vec<_>) = rest.par_iter().map(|&p| surface(p)).unzip();
+        let mut uploads = vec![(m.pos, 0, bytes(&v)), (m.norm, 0, bytes(&n))];
+        let foam: Vec<Vec<Vec3>> = self.foam_meshes.iter().map(|(_, i, points)| {
+            points.par_iter().map(|&p| surface(self.wakes[*i].foam(p, t)).0).collect()
+        }).collect();
+        for ((name, _, _), points) in self.foam_meshes.iter().zip(&foam) {
+            uploads.push((self.meshes[name].pos, 0, bytes(points)));
+        }
+        g.update_spans(&uploads);
+        self.refresh(g, std::iter::once("river").chain(self.foam_meshes.iter().map(|m| m.0.as_str())));
+        (v.len(), foam.iter().map(Vec::len).sum())
+    }
+    // Absolute normal-map advection in tiles, independent of camera and frame order.
+    unsafe fn current_uv(&self, g: &Gpu, art: &Value) {
+        let phase = art["wave_phase"].as_f64().unwrap_or(0.) as f32;
+        for (buffer, base) in &self.water_uv {
+            let uv: Vec<_> = base
+                .iter()
+                .map(|p| *p - glam::Vec2::new(phase, phase * 0.27))
+                .collect();
+            g.update(*buffer, bytes(&uv));
+        }
+    }
     pub unsafe fn patch(&self, g: &mut Gpu, patch: &crate::edit::Patch) -> usize {
+        let mut uploads = Vec::with_capacity(3 * patch.spans.len());
         for span in &patch.spans {
             let data = &patch.groups[&span.key];
             let m = &self.meshes[&span.key];
             assert!(span.dst + span.src.len() <= m.vertices as usize);
             // The flat mesh has sequential indices. Neither indices nor tangents depend on TRS.
-            g.update_at(
-                m.pos,
-                span.dst as u64 * 12,
-                bytes(&data.v[span.src.clone()]),
-            );
-            g.update_at(
-                m.norm,
-                span.dst as u64 * 12,
-                bytes(&data.n[span.src.clone()]),
-            );
-            g.update_at(m.uv, span.dst as u64 * 8, bytes(&data.uv[span.src.clone()]));
+            uploads.push((m.pos, span.dst as u64 * 12, bytes(&data.v[span.src.clone()])));
+            uploads.push((m.norm, span.dst as u64 * 12, bytes(&data.n[span.src.clone()])));
+            uploads.push((m.uv, span.dst as u64 * 8, bytes(&data.uv[span.src.clone()])));
         }
+        g.update_spans(&uploads);
         self.refresh(g, patch.groups.keys().map(String::as_str))
     }
 
@@ -619,6 +729,13 @@ impl Scene {
         }
         let mut count = 0;
         self.changed = 0;
+        if self.current["wave_time_s"] != next["wave_time_s"] {
+            self.changed = u32::MAX;
+        }
+        if self.current["wave_phase"] != next["wave_phase"] {
+            self.current_uv(g, &next);
+            self.changed = u32::MAX;
+        }
         for (name, i) in &self.slots {
             let spec = &next["pbr"][name];
             if self.current["pbr"][name] != *spec {
@@ -806,6 +923,10 @@ pub unsafe fn load(
     batches.sort_by(|x, y| x.0.cmp(&y.0));
     let mut bound = std::collections::BTreeSet::new();
     let mut scattering = std::collections::BTreeSet::new();
+    let mut water_uv = Vec::new();
+    let mut river_grid = None;
+    let wakes = crate::wake::Wake::read(look());
+    let mut foam_meshes = Vec::new();
     for (name, mesh, transforms) in batches {
         let mesh = mesh.unwrap_or_else(|| stream.as_ref().unwrap().expand(&name));
         let len = mesh.v.len();
@@ -819,7 +940,17 @@ pub unsafe fn load(
             usage
         };
         let pos = g.upload(bytes(&mesh.v), readable);
-        drop(mesh.v);
+        let foam_id = name.strip_prefix("wake_foam_").and_then(|s| s.parse::<usize>().ok())
+            .filter(|&i| i < wakes.len());
+        let displace = (name == "river" && knob("swell_m", 0.) > 0.) || foam_id.is_some();
+        if let Some(i) = foam_id {
+            foam_meshes.push((name.clone(), i, mesh.v));
+        } else if displace {
+            assert!(river_grid.is_none(), "Use a single river surface");
+            river_grid = Some(mesh.v);
+        } else {
+            drop(mesh.v);
+        }
         let norm = g.upload(bytes(&mesh.n), readable);
         drop(mesh.n);
         // Zero requests Truvis' signed tangent reconstruction from the projected UVs.
@@ -830,13 +961,18 @@ pub unsafe fn load(
         };
         let tan = g.upload(bytes(&vec![tangent; len]), usage).addr;
         let uv = g.upload(bytes(&mesh.uv), readable);
-        drop(mesh.uv);
+        if (name == "river" || name.starts_with("w_")) && !crate::pbr::bindings()[&name].is_object()
+        {
+            water_uv.push((uv, mesh.uv));
+        } else {
+            drop(mesh.uv);
+        }
         let ix = g.upload(&mesh.f, usage).addr;
         let vertices = u32::try_from(len).unwrap();
         let count = u32::try_from(mesh.f.len() / 3).unwrap();
         drop(mesh.f);
         let (blas, address) = g.build(triangles(pos.addr, ix, vertices), count, false, None);
-        if editable {
+        if editable || displace {
             // Stable sort above keeps the GLB group after any same-named context meshes.
             meshes.insert(
                 name.clone(),
@@ -945,8 +1081,12 @@ pub unsafe fn load(
     for (id, instance) in inst.iter().enumerate() {
         instance_masks[instance[2] as usize] |= 1u32 << (id % 31);
     }
-    Scene {
+    let scene = Scene {
         input,
+        water_uv,
+        river_grid,
+        wakes,
+        foam_meshes,
         materials,
         material_buf,
         slots,
@@ -956,5 +1096,9 @@ pub unsafe fn load(
         current: look().clone(),
         meshes,
         instances: (vin, vk_inst.len() as u32),
+    };
+    if look()["wave_phase"].is_number() {
+        scene.current_uv(g, look());
     }
+    scene
 }

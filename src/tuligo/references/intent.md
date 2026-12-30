@@ -1,5 +1,7 @@
 # 说清建模需求
 
+先确定观众应该看到什么，再选择核验方式。按画面目标审片使用 `--production --goal visual`，让宿主结合上下文传入 style、level 和 view。只有成片才记录 Q 档。按图纸与原始证据复核用 `--goal reference`。详见[画面目标与镜头计划](direct.md)。旧项目沿用原有记录与验收约定。
+
 新任务用 `tuligo intent --production`。先读 `tuligo guide production`。在既有五项外，保存分支、成果范围、可创作和禁改的内容。需要静帧或视频时选择画面质量。用 `next_question` 确认当前缺项。普通 `intent` 保留原五项兼容模式，旧项目按原始记录复核。
 
 下面的 target 是制作阶段目标。正式交付另须执行 `tuligo guide deliver` 所述的等级检查。L4、L5 和 FILM 的正式交付须完成终审。缺省选项、未闭合的要求或更换模型都不能获得交付许可。

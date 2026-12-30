@@ -2,7 +2,7 @@
   "name": "tuligo",
   "displayName": "Tuligo",
   "version": "0.1.0.1",
-  "description": "按工程图、实测与史料核对三维模型，或从文字、草图和多视角设定原创设计。独立选择模型标准、艺术风格及画面质量，分别验收模型、静帧与视频。",
+  "description": "从一句想法、草图或工程资料开始。按观看目标制作模型、静帧和宣传片，先试关键动作和声画节奏，再按反馈局部修订。支持 GLB 检查和独立尺寸核验。",
   "author": {
     "name": "Tuligo contributors"
   },

@@ -25,9 +25,17 @@
 
 ## 快速开始
 
+可以直接说「给通勤的人看这把折叠椅收起来有多小，竖屏，保留配色」。也可以只说要改哪一处，例如「画面不动，结尾给动作声留一点空间」。助手先利用已有信息安排小样，遇到会改变结果的分歧再问。参见[短片示例与提示词](src/tuligo/references/storyboard.md)。
+
 有机角色可用截面曲线、随形色块、镜像和曲面附着来建模。`fusion` 可将躯干和四肢融合成一张闭合外皮。使用 [有机建模指南](src/tuligo/references/organic.md) 中的 `tuligo organic`，按固定机位和关键点校形，检查接触与遮挡。
 
 用 `tuligo softbody` 对闭合外皮施加局部按压和褶皱约束，导出加载、保持和回弹各帧。`trace` 支持按材质启用[次表面散射](src/tuligo/references/render.md)，可在相同机位和逆光下对比透光效果。
+
+### 先确定画面目标，再安排镜头
+
+任何模型都可以从 `tuligo direct --json` 读取参数示例、能力边界和下一步。参见[画面目标与镜头计划](src/tuligo/references/direct.md)及[外滩复盘与制作路线](docs/guides/visual-production.md)。
+
+“像当年在街上拍摄，镜头会走到银行门前”对应实拍观感。山水画看留白和层次，卡通角色看剪影、神态和转面。宿主模型结合语境选择风格，记录 `--goal visual --style photo`、`painted` 或 `cartoon` 等组合。模型细节和输出预算分开确定。按图纸、实测或史料逐项核验用 `--goal reference`。旧版 cinematic 项目保留原有约定。
 
 ### 创意建模 · 用 AI Agent 设计花盆
 

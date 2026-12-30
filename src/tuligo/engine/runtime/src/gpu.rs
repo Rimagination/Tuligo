@@ -447,6 +447,43 @@ impl Gpu {
         });
         self.destroy(b);
     }
+    /// Copy disjoint, four-byte aligned spans at a frame boundary. One upload and
+    /// fence per batch instead of staging each attribute of each node separately.
+    pub unsafe fn update_spans(&self, mut spans: &[(Buf, u64, &[u8])]) {
+        while !spans.is_empty() {
+            let mut size = 0usize;
+            let mut count = 0;
+            for &(dst, offset, data) in spans {
+                if count > 0 && size.saturating_add(data.len()) > 16 << 20 {
+                    break;
+                }
+                assert!(!data.is_empty() && data.len() % 4 == 0 && offset % 4 == 0);
+                assert!(offset <= dst.len && data.len() as u64 <= dst.len - offset);
+                size += data.len();
+                count += 1;
+            }
+            let (batch, rest) = spans.split_at(count);
+            let b = self.alloc(size as u64, B::TRANSFER_SRC, true);
+            let ptr = self.d.map_memory(b.mem, 0, b.len, vk::MemoryMapFlags::empty()).unwrap();
+            let mut cursor = ptr.cast::<u8>();
+            for &(_, _, data) in batch {
+                ptr::copy_nonoverlapping(data.as_ptr(), cursor, data.len());
+                cursor = cursor.add(data.len());
+            }
+            self.d.unmap_memory(b.mem);
+            self.submit(|c| {
+                let mut src = 0;
+                for &(dst, offset, data) in batch {
+                    let len = data.len() as u64;
+                    let region = vk::BufferCopy::default().src_offset(src).dst_offset(offset).size(len);
+                    self.d.cmd_copy_buffer(c, b.h, dst.h, &[region]);
+                    src += len;
+                }
+            });
+            self.destroy(b);
+            spans = rest;
+        }
+    }
     pub unsafe fn update_sky(&self, pic: Pic, data: &[[f32; 4]]) {
         assert_eq!(data.len(), (pic.w * pic.ht) as usize);
         let b = self.stage(bytes(data));

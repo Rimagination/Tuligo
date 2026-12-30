@@ -25,6 +25,10 @@ Build these models · [Table lamp](./examples/README.md#table-lamp) · [Glazed p
 
 ## Quick start
 
+For a short film, describe what viewers should understand, for example “Show commuters how small this chair folds. Keep its colors.” Run `tuligo guide storyboard` for the [timing sheet](src/tuligo/references/storyboard.md). Use `tuligo direct --timeline beats.json --json` to plan preview frames, add `--video-plan plan.json` to sample real camera poses, or compare edits with `--previous old-beats.json`. These commands plan the edit without rendering or approving it.
+
+Start with `tuligo direct --json` for a compact host contract, example arguments and next steps. Use `--goal visual` with an explicit art direction for shot reviews or `--goal reference` for evidence checks. The host selects a look from context, independently of geometry detail and output quality. See [shot planning](src/tuligo/references/direct.md).
+
 For editable characters, [organic modeling](src/tuligo/references/organic.md) adds curved profiles, surface attachments, conforming patches and mirrors. Use `fusion` to join selected parts into one closed skin. Run `tuligo organic` to fit locked views and test landmarks, visibility and contact.
 
 Run `tuligo softbody` to press a welded skin, guide a crease and measure recovery. Use `subsurface` in [render settings](src/tuligo/references/render.md) to trace light through individual skin materials.

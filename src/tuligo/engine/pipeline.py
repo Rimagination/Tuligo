@@ -6,6 +6,7 @@ import shutil
 from .camera import read
 from .intent import load
 from .quality import fingerprint
+from .routing import shot_based
 from .. import __version__
 
 INTEGRATIONS=Path(__file__).parent/'runtime/src/integrations'
@@ -47,7 +48,8 @@ def pipeline(plan=None, folder=None, *, intent=None, previous=None, master=None,
                     delivery_allowed=False)
     if plan:
         path=Path(plan).resolve(strict=True)
-        intent=path.parent/read(path)['intent']
+        doc=read(path)
+        intent=path.parent/doc['intent']
     brief=load(intent)
     if brief['schema']!=2:
         raise ValueError('Use intent --production for new projects')
@@ -55,6 +57,10 @@ def pipeline(plan=None, folder=None, *, intent=None, previous=None, master=None,
         return dict(stage='question' if brief['review_required'] else 'plan',next_question=brief['next_question'],
                     production=brief['production'],selected=brief['selected'],delivery_allowed=False,
                     review_required=brief['review_required'])
+    if (shot_based(brief['production']) and not folder and not BUILDERS.keys() & doc.keys()
+            and not any((previous,master,gpu_mesh,sobol,oidn_shared,adaptive_min is not None))):
+        from .film_scene import preview_plan
+        return preview_plan(doc,brief)
     return produce(plan,folder,check=not folder,previous=previous,master=master,verify=verify,
                    gpu_mesh=gpu_mesh,sobol=sobol,oidn_shared=oidn_shared,adaptive_min=adaptive_min)
 
@@ -199,11 +205,13 @@ def receipt(record):
             outcome[name]=dict(state='bound' if media else 'skipped',sha256=files['art.json'])
         if name=='motion':
             outcome[name]=dict(state='sampled' if 'video' in media else 'skipped')
-        if name in ('still','video'):
+        if name in ('still','video') or name.startswith('film-'):
             if name in media:
                 result=media[name]
                 outcome[name]=dict(state='built',sha256=result['sha256'],frames=result['frames'],
                                    reused_frames=result['reused_frames'])
+                if 'reused_from' in result:
+                    outcome[name].update(state='reused',reused_from=result['reused_from'])
                 if 'execution' in result:
                     outcome[name]['execution']=result['execution']
                 if 'resident_frames' in result:

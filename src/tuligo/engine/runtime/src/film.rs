@@ -1,4 +1,5 @@
 //! Guided radiance cleanup, aerial perspective and output colour. All CPU work is parallel Rust.
+mod river_lights;
 use crate::settings::*;
 use glam::{vec3, Vec3};
 use image::{ImageBuffer, Rgb};
@@ -9,6 +10,197 @@ use std::{
     time::{Duration, Instant},
 };
 pub type Layers = (Vec<Vec3>, Vec<f32>, Vec<Vec3>, Vec<Vec3>);
+
+// World-space camera motion only. Reproject the primary hit through the preceding
+// lens and integrate a centred shutter in linear light, inside one shot.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Shutter {
+    from: glam::Mat3,
+    offset: Vec3,
+    pitch: f32,
+    previous_pitch: f32,
+    fraction: f32,
+    scale: f32,
+}
+impl Shutter {
+    pub fn read(camera: &serde_json::Value) -> Option<Self> {
+        let angle = camera["shutter_deg"].as_f64()? as f32;
+        let basis = |c: &serde_json::Value| {
+            let eye = Vec3::from_array(crate::model::array(&c["eye_m"], [0.; 3]).map(|v| v as f32));
+            let aim =
+                Vec3::from_array(crate::model::array(&c["target_m"], [0.; 3]).map(|v| v as f32));
+            let f = (aim - eye).normalize();
+            let x = f.cross(Vec3::Z).normalize();
+            let pitch = c["sensor_mm"].as_f64().unwrap() / c["lens_mm"].as_f64().unwrap();
+            let roll = c["roll_deg"].as_f64().unwrap_or(0.).to_radians() as f32;
+            let basis = glam::Mat3::from_cols(x, x.cross(f), f);
+            (eye, if roll == 0. { basis } else { basis * glam::Mat3::from_rotation_z(roll) }, pitch as f32)
+        };
+        let (o, b, pitch) = basis(camera);
+        let (prev, a, previous_pitch) = basis(&camera["motion_from"]);
+        Some(Self {
+            from: a.transpose() * b,
+            offset: a.transpose() * (o - prev),
+            pitch,
+            previous_pitch,
+            fraction: angle / 360.,
+            scale: knob("ray_scale", 1.),
+        })
+    }
+    fn integrate(self, w: usize, h: usize, src: &[Vec3], range: &[f32]) -> Vec<Vec3> {
+        let width = w as f32;
+        let pitch = self.pitch / width;
+        let f = width / self.previous_pitch;
+        src.par_iter()
+            .enumerate()
+            .map(|(i, c)| {
+                let x = (i % w) as f32;
+                let y = (i / w) as f32;
+                let u = x + 0.5 - width * 0.5;
+                let v = y + 0.5 - h as f32 * 0.5;
+                let hit = self.from
+                    * (vec3(u * pitch, v * pitch, 1.).normalize() * (range[i] / self.scale))
+                    + self.offset;
+                if hit.z <= 0.001 {
+                    return *c;
+                }
+                let delta = (hit.truncate() * (f / hit.z) - glam::vec2(u, v)) * self.fraction;
+                let len = delta.length();
+                if len < 0.7 || len > 100. {
+                    return *c;
+                }
+                let n = (len.ceil() as u32).clamp(3, 21);
+                let mut out = Vec3::ZERO;
+                let mut weight = 0.;
+                for j in 0..n {
+                    let p = delta * ((j as f32 + 0.5) / n as f32 - 0.5);
+                    let a = (x + p.x).clamp(0., (w - 1) as f32);
+                    let b = (y + p.y).clamp(0., (h - 1) as f32);
+                    let k = a as usize + w * b as usize;
+                    if range[k] < range[i] * 0.93 {
+                        continue;
+                    }
+                    let right = k + usize::from(k % w + 1 < w);
+                    let down = if k + w < src.len() { w } else { 0 };
+                    out += src[k]
+                        .lerp(src[right], a.fract())
+                        .lerp(src[k + down].lerp(src[right + down], a.fract()), b.fract());
+                    weight += 1.;
+                }
+                if weight > 0. {
+                    out / weight
+                } else {
+                    *c
+                }
+            })
+            .collect()
+    }
+}
+#[test]
+fn static_projection_is_sharp() {
+    let m = Shutter {
+        from: glam::Mat3::IDENTITY,
+        offset: Vec3::ZERO,
+        pitch: 0.7,
+        previous_pitch: 0.7,
+        fraction: 0.5,
+        scale: 1.,
+    };
+    let mut src = vec![Vec3::ZERO; 48];
+    src[19] = Vec3::ONE;
+    assert_eq!(m.integrate(8, 6, &src, &[1.; 48]), src);
+    let pan = Shutter {
+        offset: Vec3::X * 0.6,
+        ..m
+    };
+    assert!(pan.integrate(8, 6, &src, &[1.; 48])[19].x < 1.);
+}
+
+// Linear-light, single-depth approximation. The guide stores ray length, not
+// axial depth. Keep the disk pattern fixed across frames to avoid shimmer.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Focus {
+    distance: f32,
+    sensor_over_focal: f32,
+    radius_factor: f32,
+    scale: f32,
+}
+impl Focus {
+    pub fn read(camera: &serde_json::Value) -> Option<Self> {
+        let distance = camera["focus_m"].as_f64()? as f32;
+        let n = camera["f_stop"].as_f64()? as f32;
+        let f = camera["lens_mm"].as_f64()? as f32 * 0.001;
+        let sensor = camera["sensor_mm"].as_f64()? as f32 * 0.001;
+        assert!(distance > f && f > 0. && sensor > 0. && (0.5..=128.).contains(&n));
+        Some(Self {
+            distance,
+            sensor_over_focal: sensor / f,
+            radius_factor: 0.5 * f * f / (sensor * n * (distance - f)),
+            scale: knob("ray_scale", 1.),
+        })
+    }
+    fn radius(self, width: f32, z: f32) -> f32 {
+        (width * self.radius_factor * (1. - self.distance / z)).clamp(-22., 22.)
+    }
+    fn develop(self, w: usize, h: usize, src: &[Vec3], range: &[f32]) -> Vec<Vec3> {
+        let pitch = self.sensor_over_focal / w as f32;
+        let circle: Vec<f32> = range
+            .par_iter()
+            .enumerate()
+            .map(|(i, d)| {
+                let x = ((i % w) as f32 + 0.5 - w as f32 * 0.5) * pitch;
+                let y = ((i / w) as f32 + 0.5 - h as f32 * 0.5) * pitch;
+                self.radius(w as f32, d / (self.scale * (1. + x * x + y * y).sqrt()))
+            })
+            .collect();
+        const N: usize = 64;
+        let disk: [(f32, f32, f32); N] = std::array::from_fn(|j| {
+            let t = ((j as f32 + 0.5) / N as f32).sqrt();
+            let (s, c) = (j as f32 * 2.399_963_1).sin_cos();
+            (t * c, t * s, t)
+        });
+        src.par_iter()
+            .enumerate()
+            .map(|(i, c)| {
+                let r = circle[i].abs();
+                if r < 0.45 {
+                    return *c;
+                }
+                let (x, y) = ((i % w) as f32, (i / w) as f32);
+                let mut sum = *c;
+                let mut weight = 1.;
+                for &(dx, dy, t) in &disk {
+                    let u = (x + r * dx).round().clamp(0., (w - 1) as f32) as usize;
+                    let v = (y + r * dy).round().clamp(0., (h - 1) as f32) as usize;
+                    let j = u + v * w;
+                    // Do not pull sharp foreground silhouettes into distant bokeh.
+                    let k = if circle[j] < circle[i] {
+                        (circle[j].abs() - t * r + 0.65).clamp(0., 1.)
+                    } else {
+                        1.
+                    };
+                    sum += src[j] * k;
+                    weight += k;
+                }
+                c.lerp(sum / weight, (r - 0.45).min(1.))
+            })
+            .collect()
+    }
+}
+#[test]
+fn focal_plane_and_aperture() {
+    let lens = Focus {
+        distance: 2.,
+        sensor_over_focal: 0.72,
+        radius_factor: 0.01,
+        scale: 1.,
+    };
+    assert_eq!(lens.radius(1920., 2.), 0.);
+    assert!(lens.radius(1920., 1.) < 0. && lens.radius(1920., 8.) > 0.);
+    let sharp = vec![Vec3::ONE; 64];
+    assert_eq!(lens.develop(8, 8, &sharp, &[5.; 64]), sharp);
+    assert!(Focus::read(&serde_json::json!({})).is_none());
+}
 fn luma(c: Vec3) -> f32 {
     c.dot(vec3(0.25, 0.65, 0.1))
 }
@@ -38,12 +230,13 @@ pub fn from_cuda(pixels: Vec<Vec3>, mut depth: Vec<f32>) -> Linear {
 macro_rules! post_controls {
     ($($key:ident : $default:expr),+ $(,)?) => {
         #[derive(Clone,Debug,PartialEq)]
-        pub struct Post {$( $key: f32, )+}
+        pub struct Post {$( $key: f32, )+ pub lens: Option<Focus>, pub motion: Option<Shutter>,
+            reflections: Option<river_lights::Reflections>}
         pub const KEYS: &[&str] = &[$(stringify!($key)),+];
         pub fn split(mut art: serde_json::Value) -> (serde_json::Value, Post) {
             let obj=art.as_object_mut().expect("art must be a JSON object");
             let post=Post{$($key:obj.remove(stringify!($key)).and_then(|v|v.as_f64())
-                .map(|v|v as f32).unwrap_or($default),)+};
+                .map(|v|v as f32).unwrap_or($default),)+ lens:None, motion:None, reflections:None};
             (art,post)
         }
     };
@@ -257,6 +450,11 @@ impl Write for PngFile {
         self.file.flush()
     }
 }
+impl Post {
+    pub fn water_lights(&mut self, w: usize, h: usize, camera: &serde_json::Value, art: &serde_json::Value) {
+        self.reflections = river_lights::Reflections::read(w, h, camera, art);
+    }
+}
 pub fn finish(w: usize, h: usize, linear: &Linear, name: &str, post: &Post) -> (f64, f64) {
     let start = std::time::Instant::now();
     let n = linear.pixels.len();
@@ -285,7 +483,11 @@ pub fn finish(w: usize, h: usize, linear: &Linear, name: &str, post: &Post) -> (
             -2.
         };
         let v = (i / w) as f32 / h as f32;
-        let mut x = (linear.pixels[i] * vec3(1.008, 1., 1.025) * exposure * 0.957).powf(1.005);
+        let mut radiance = linear.pixels[i];
+        if let Some(lights) = &post.reflections {
+            radiance += lights.sample(i % w, i / w, d);
+        }
+        let mut x = (radiance * vec3(1.008, 1., 1.025) * exposure * 0.957).powf(1.005);
         let fog = 1. - (-haze * (d - 121.).max(0.).powf(0.977)).exp();
         let fog = if far_mist > 0. {
             1. - (1. - fog) * (-far_mist * (d - 1580.).max(0.) * 0.001).exp()
@@ -319,6 +521,12 @@ pub fn finish(w: usize, h: usize, linear: &Linear, name: &str, post: &Post) -> (
             * (if d > 450. { 1. } else { 0.64 });
         *out = x;
     });
+    if let Some(lens) = post.lens {
+        dst = lens.develop(w, h, &dst, &linear.depth);
+    }
+    if let Some(motion) = post.motion {
+        dst = motion.integrate(w, h, &dst, &linear.depth);
+    }
     // Clamp once per pixel, then convolve independent adjacent columns together.
     // Keep both the old left-to-right reduction and its edge normalization.
     let mut src: Vec<_> = dst

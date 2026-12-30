@@ -118,6 +118,28 @@ def deliver(folder, notes, *, intent, output=None, check=False, model=None, prod
     if brief.get('next_question'):
         raise ValueError(brief['text'])
     observations = read(notes)
+    from .routing import shot_based
+    if shot_based(brief.get('production',{})):
+        if production or review:
+            raise ValueError('Use deliver BUILD REVIEWED --intent ORIGINAL for cinematic review')
+        from .production import approval, _link
+        build=_link(root)
+        status=dict(scene_sha256=build['record']['files']['model.glb'])
+        issues,extra,evidence=approval(root,notes,brief,status,{})
+        if model and fingerprint(Path(model))!=status['scene_sha256']:
+            issues.append('The proposed GLB differs from the reviewed model')
+        result=dict(requested_level=brief['selected']['level'],approved_level=None,goal=brief['production']['goal'],
+                    scope=brief['film']['scope'],revision_id=build['id'],**status,
+                    stage='awaiting_review' if issues else 'reviewed',delivery_allowed=not issues,
+                    review_required=bool(issues),blockers=issues,delivered=False)
+        if issues or check:
+            return result
+        evidence.update(visual=build['record']['visual'],period=build['record']['plan'].get('period'))
+        files={k:build['record']['files'][k] for k in ('model.glb','quality.json','inspection.json','scan.json')}
+        def unchanged():
+            return (_link(root)['id']==build['id'] and read(notes)==observations and load(intent)==brief
+                    and (not model or fingerprint(Path(model))==status['scene_sha256']))
+        return _publish(root,output,brief,result,{},files,root,extra,evidence,unchanged)
     decision, reviews, findings, status, analysis, views, contract = decide(root, observations)
     issues = _ready(root, decision, status, analysis, views, contract, observations, brief, model)
     extra={}
@@ -137,9 +159,6 @@ def deliver(folder, notes, *, intent, output=None, check=False, model=None, prod
                   review_required=bool(issues), blockers=issues, delivered=False)
     if issues or check:
         return result
-    path = Path(output).resolve()
-    if path.suffix.lower() != '.zip' or path.exists():
-        raise ValueError('Use a new .zip path')
     files = {name:sha for name,sha in status['files'].items() if name in
              ('model.glb','analysis.json','contract.json','measurements.json','quality.json','scan.json')}
     for i in range(1,len(views)+1):
@@ -156,13 +175,25 @@ def deliver(folder, notes, *, intent, output=None, check=False, model=None, prod
             files[prefix+name]=status['files'][prefix+name]
         if 'design' in spec:
             files[prefix+'design.png']=status['files'][prefix+'design.png']
+    record = dict(decision, views=reviews, findings=findings, requirements=observations['requirements'])
+    def unchanged():
+        return (_revision(root)==status and brief==load(intent) and read(notes)==observations
+                and prepare(status['plan'])[0].get('plan_id')==status['plan_id']
+                and (not model or fingerprint(Path(model))==status['scene_sha256'])
+                and (not evidence or approval(production,review,brief,status,analysis)==([],extra,evidence)))
+    return _publish(root,output,brief,result,record,files,production,extra,evidence,unchanged)
+
+
+def _publish(root,output,brief,result,record,files,production,extra,evidence,unchanged):
+    path = Path(output).resolve()
+    if path.suffix.lower() != '.zip' or path.exists():
+        raise ValueError('Use a new .zip path')
     result.update(approved_level=result['requested_level'], delivered=True, package=str(path))
     if evidence:
         result.update(production_id=evidence['id'],approved_products=brief['production']['products'],
                       approved_quality=brief['production']['quality'])
         if 'model' not in result['approved_products']:
             files={}
-    record = dict(decision, views=reviews, findings=findings, requirements=observations['requirements'])
     record.update(result)
     path.parent.mkdir(parents=True, exist_ok=True)
     with TemporaryDirectory(dir=path.parent) as stage:
@@ -181,11 +212,7 @@ def deliver(folder, notes, *, intent, output=None, check=False, model=None, prod
                 with z.open(name) as f:
                     if hashlib.file_digest(f,'sha256').hexdigest()!=sha:
                         raise ValueError('Archive changed during assembly: '+name)
-        if (_revision(root)!=status or brief!=load(intent) or read(notes)!=observations
-                or prepare(status['plan'])[0].get('plan_id')!=status['plan_id']
-                or (model and fingerprint(Path(model))!=status['scene_sha256'])):
+        if not unchanged():
             raise ValueError('Delivery inputs changed')
-        if evidence and approval(production,review,brief,status,analysis)!=([],extra,evidence):
-            raise ValueError('Production inputs changed before publication')
         install([(archive,path)])
     return result

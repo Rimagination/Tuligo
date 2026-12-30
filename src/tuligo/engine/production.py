@@ -4,10 +4,11 @@ import hashlib
 import json
 import shutil
 
-from . import authoring, cinematography as cinema, pipeline, solids
+from . import authoring, cinematography as cinema, film_scene, pipeline, solids
 from .camera import read,save
 from .quality import fingerprint,validate
 from .intent import load
+from .routing import shot_based
 from .requirements import review_items
 from .production_checks import inputs,measure,text
 from .. import __version__
@@ -53,7 +54,7 @@ def _compile(plan, previous=None, master=None):
     doc=read(path)
     base=path.parent
     if set(doc)-{'intent','scene','template','assembly','forge','parameters','checks','sources','datum',
-                 'modifiers','surfaces','sculta',
+                 'modifiers','surfaces','sculta','visual',
                  'period','state','design_scale_m','still','video','art','changes','parts','master','reconstruction'}:
         raise ValueError('Unexpected production fields')
     brief=load(base/doc['intent'])
@@ -78,6 +79,13 @@ def _compile(plan, previous=None, master=None):
     if set(doc)&{'still','video'} != set(spec['products'])-{'model'}:
         raise ValueError('Specify settings for exactly the requested media')
     media={item:cinema.settings(item,doc[item],brief) for item in ('still','video') if item in doc}
+    visual=shot_based(spec)
+    if visual and 'reconstruction' in doc:
+        raise ValueError('Use visual shots and optional locked checks. Keep reference reconstruction separate.')
+    if 'visual' in doc and not visual:
+        raise ValueError('Visual shot planning requires --goal visual or cinematic')
+    if visual:
+        shots=film_scene.plan(doc,brief,media,blockers)
     if 'art' in doc:
         file('art')
     if 'reconstruction' in doc:
@@ -141,6 +149,8 @@ def _compile(plan, previous=None, master=None):
                 raise ValueError('Unregistered part source: '+k)
     record=dict(plan=doc,intent=brief,mode=mode,recipe=recipe,inputs=registry,parent=parent,
                 changes=delta,version=__version__)
+    if visual:
+        record['visual']=shots
     modifiers=substitute(doc['modifiers'],registry['values_m']) if 'modifiers' in doc else None
     if 'modifiers' in doc and modifiers is None:
         raise ValueError('Use named modifier stacks')
@@ -229,6 +239,8 @@ def criteria(record):
         fields+=['授权的设计范围','剪影、接触和跨视角一致性']
     if spec['branch']=='history':
         fields+=['时期、推定与缺证范围']
+    if 'visual' in record:
+        fields.extend(film_scene.criteria(record))
     if record['parent']:
         fields+=['母版与改动范围']
     for product in spec['products']:
@@ -265,6 +277,85 @@ def _same_scene(record,kind,digest,art):
     poses=a.pop('frames')
     b.pop('frames')
     return (root/kind,poses) if a==b else None
+
+
+def _shot_dependencies(root, art):
+    """Identify the installed renderer without building anything on a cache probe."""
+    import subprocess
+    from . import aec_release, proof, revisions
+    from PIL import __version__ as pillow
+    env=proof.environment(proof.options([str(root)]))
+    folder=Path(env['CARGO_TARGET_DIR']).resolve()/'release'
+    stamp=folder/'.aec-release-v1.json'
+    if not stamp.is_file():
+        return None
+    try:
+        saved=read(stamp)
+        if not isinstance(saved,dict) or saved.get('inputs')!=aec_release.inputs(proof.RT,env):
+            return None
+        device=revisions.device()
+        if not device:
+            return None
+        # Use the same implicit assets, material channels, sky, shaders, Python modules
+        # and executables as proof. A revision-local lock has no portable pathname.
+        _,_,deps=proof.assets(root,{},art or {},folder)
+        for tool in ('waterframe','proofs'):
+            name=tool+aec_release.SUFFIX
+            if deps[str(folder/name)]!=saved['binaries'][name]:
+                return None
+        lock=deps.pop(str(root/'assets.lock.json'),None)
+        flags={k:v for k,v in env.items() if k.startswith(('AEC_', 'TULIGO_', 'VK_', 'CUDA_', 'OIDN_'))}
+        return identity([device,pillow,flags,saved,lock,deps])
+    except (OSError,KeyError,TypeError,ValueError,subprocess.CalledProcessError):
+        return None
+
+
+def _reuse_still(record,old,root,stage,cfg,look,brief,digest):
+    """Reuse only a whole verified shot, never its verdict, execution or timing."""
+    if not old or not record.get('shot_dependencies'):
+        return None
+    prior=old.get('media',{}).get(stage)
+    if (not prior or prior['blockers'] or prior['frames']!=1 or prior['backend']!='trace'
+            or old.get('shot_dependencies')!=record['shot_dependencies']
+            or old['files']['model.glb']!=digest or old['version']!=record['version']
+            or old['intent']!=record['intent'] or old.get('accelerators')!=record.get('accelerators')
+            or old['pipeline']['assets']!=record['pipeline']['assets']):
+        return None
+    parent=record['parent']
+    src=Path(parent['path'])
+    art=read(src/'art.json') if 'art.json' in old['files'] else {}
+    if stage=='still':
+        previous=old['plan']['still']
+    else:
+        view=old['plan']['visual'][stage.removeprefix('film-')]
+        previous=view['render']
+        art.update(view.get('lighting',{}))
+        if film_scene.review_brief(old['intent'],view)!=brief:
+            return None
+    if previous!=cfg or art!=(look or {}):
+        return None
+    names=['000000.png','crop-000000.png']
+    proof=prior['checkpoints']['0']
+    if brief['production']['quality']=='Q4':
+        names.extend(['before-000000.png','after-000000.png'])
+        if not {'before','after','filter_change'}<=proof.keys():
+            return None
+    if any(stage+'/'+n not in old['files'] for n in names):
+        return None
+    from .diagnose import frame_metrics
+    dest=root/stage
+    dest.mkdir()
+    for name in names:
+        shutil.copyfile(src/stage/name,dest/name)
+        if fingerprint(dest/name)!=old['files'][stage+'/'+name]:
+            raise ValueError('Shot changed while copying: '+stage)
+    measured=frame_metrics(dest/names[0])
+    if measured!=proof['display'] or measured['image_sha256']!=prior['sha256']:
+        raise ValueError('Inconsistent shot evidence: '+stage)
+    result=dict(prior,reused_frames=[0],resident_frames=0,reused_from=parent['id'],
+                blockers=cinema.photographic_issues(brief,'still',measured))
+    result.pop('execution',None)
+    return result
 
 def _audit(record,root):
     doc=record['plan']
@@ -327,6 +418,8 @@ def produce(plan=None,folder=None,*,check=False,previous=None,master=None,verify
                 level=record['intent']['selected']['level'],delivery_allowed=False,blockers=issues,
                 review_required=bool(issues),phases=spec['phases'],checks=list(doc.get('checks',{})))
     result['pipeline']=record['pipeline']
+    if 'visual' in record:
+        result['visual']=record['visual']
     if 'accelerators' in record:
         result['accelerators']=record['accelerators']
     if check:
@@ -343,21 +436,49 @@ def produce(plan=None,folder=None,*,check=False,previous=None,master=None,verify
     issues.extend(failures)
     save(root/'inspection.json',audit)
     save(root/'quality.json',qa)
+    if 'visual' in record:
+        findings=film_scene.inspect(scene,root,qa)
+        if not read(root/'scan.json')['complete']:
+            issues.append('Assembly scan incomplete')
     save(root/'intent.json',record['intent'])
     save(root/'plan.json',doc)
     media={}
     # Stop expensive work when the geometry itself is known to fail.
     if not failures and qa['passed']:
+        previous_shots=None
+        if 'visual' in record:
+            record['shot_dependencies']=_shot_dependencies(root,art)
+            if previous and not verify and record['shot_dependencies']:
+                previous_shots=_link(previous)['record']
         for step in record['pipeline']['stages']:
             kind=step['id']
-            if kind in ('still','video'):
+            if 'visual' in record and (kind=='still' or kind.startswith('film-')):
+                view={} if kind=='still' else doc['visual'][kind.removeprefix('film-')]
+                look={**(art or {}),**view['lighting']} if 'lighting' in view else art
+                brief=record['intent'] if not view else film_scene.review_brief(record['intent'],view)
+                cfg=doc[kind] if not view else view['render']
+                info=_reuse_still(record,previous_shots,root,kind,cfg,look,brief,digest)
+                if info is None:
+                    info=cinema.render('still',cfg,scene,root/kind,brief,look,
+                                       gpu_edits=gpu_mesh and kind=='still',sobol=sobol,
+                                       oidn_shared=oidn_shared,adaptive_min=adaptive_min)
+                media[kind]=info
+                issues.extend(info['blockers'])
+            elif kind in ('still','video'):
                 reuse=_same_scene(record,kind,digest,art)
                 info=cinema.render(kind,doc[kind],scene,root/kind,record['intent'],art,previous=reuse,
                                    gpu_edits=gpu_mesh,sobol=sobol,oidn_shared=oidn_shared,adaptive_min=adaptive_min)
                 media[kind]=info
                 issues.extend(info['blockers'])
+        if record.get('shot_dependencies') and _shot_dependencies(root,art)!=record['shot_dependencies']:
+            raise ValueError('Renderer or assets changed while building the shots')
+    dependencies=record.pop('shot_dependencies',None)
     if _configured(*inputs)!=record or fingerprint(scene)!=digest:
         raise ValueError('Production inputs changed during processing')
+    if dependencies:
+        record['shot_dependencies']=dependencies
+    if 'visual' in record:
+        record['findings']=findings
     files={p.relative_to(root).as_posix():fingerprint(p) for p in root.rglob('*')
            if p.is_file() and 'native' not in p.relative_to(root).parts}
     record.update(files=files,build=build,measurements=audit,media=media,blockers=issues)
@@ -365,7 +486,10 @@ def produce(plan=None,folder=None,*,check=False,previous=None,master=None,verify
     files['pipeline.json']=fingerprint(root/'pipeline.json')
     revision=identity(record)
     save(root/'production.json',dict(id=revision,record=record))
-    save(root/'review.json',dict(id=revision,items={k:dict(status='pending',note='') for k in criteria(record)}))
+    review=dict(id=revision,items={k:dict(status='pending',note='') for k in criteria(record)})
+    for key,item in record.get('findings',{}).items():
+        review['items']['几何复查 · '+key]=item
+    save(root/'review.json',review)
     result.update(folder=str(root),id=revision,model=str(scene),scene_sha256=digest,build=build,
                   stage='blocked' if issues else 'awaiting_review',review_required=True,
                   measurements=audit['results'],media={k:v['file'] for k,v in media.items()})
@@ -405,7 +529,13 @@ def approval(folder,notes,brief,status,analysis):
         raise ValueError('Production measurements disagree')
     issues.extend(review_items(criteria(record),review.get('items'),'production'))
     by_source=record['inputs']['files']
-    if spec['reference_policy']=='no_images' and analysis.get('views'):
+    visual=shot_based(spec)
+    if visual:
+        issues.extend(film_scene.verify(root,record))
+        for key,finding in record['findings'].items():
+            if review['items']['几何复查 · '+key].get('finding')!=finding['finding']:
+                raise ValueError('Edited geometry finding: '+key)
+    if not visual and spec['reference_policy']=='no_images' and analysis.get('views'):
         # Independently authored dimensional drawings are allowed for internal QA only.
         if any(v.get('origin')!='concept' for v in analysis['views']):
             issues.append('Only independent design drawings may serve as internal QA for a text-only request')
@@ -414,23 +544,25 @@ def approval(folder,notes,brief,status,analysis):
         if survey['document_sha256'] not in {by_source[k]['sha256'] for k,v in doc['sources'].items()
                                               if v['origin']=='survey'} or survey['datum']!=doc['datum']:
             issues.append('Survey record or datum differs')
-    if spec['branch']=='concept' or brief['selected']['level']=='FILM':
+    if not visual and (spec['branch']=='concept' or brief['selected']['level']=='FILM'):
         refs={by_source[k]['sha256'] for k,v in doc['sources'].items()
               if k in by_source and v['origin'] in ('sketch','generated','concept','drawing','documented')}
         if len(refs & {v['image_sha256'] for v in analysis['views']})<2:
             issues.append('Link the reviewed design images to the production sources')
     files={}
-    for k in ('still','video'):
-        if k not in spec['products']:
-            continue
+    requested=[(k,k,doc[k]) for k in ('still','video') if k in spec['products']]
+    if visual:
+        requested.extend(('film-'+name,'still',view['render'])
+                         for name,view in doc['visual'].items() if view.get('deliver'))
+    for k,kind,cfg in requested:
         item=record['media'].get(k)
         if not item:
             issues.append('Missing requested '+k)
             continue
-        opts=cinema.settings(k,doc[k],brief)
+        opts=cinema.settings(kind,cfg,brief)
         issues.extend(item['blockers'])
         if spec['quality']=='Q4':
-            expected={str(v['frame']) for v in doc[k]['keyframes']} if k=='video' else {'0'}
+            expected={str(v['frame']) for v in cfg['keyframes']} if kind=='video' else {'0'}
             if set(item['checkpoints'])!=expected:
                 issues.append('Q4 requires evidence for each requested shot')
             for index,proof in item['checkpoints'].items():
@@ -443,17 +575,17 @@ def approval(folder,notes,brief,status,analysis):
                         or proof['display']['image_sha256']!=record['files'].get(base)):
                     issues.append('Q4 requires matched denoising evidence')
                     continue
-                if k=='still' and brief['selected']['style'] in ('photo','realistic','cinema'):
+                if kind=='still' and brief['selected']['style'] in ('photo','realistic','cinema'):
                     from .diagnose import frame_metrics
                     measured=frame_metrics(root/base)
                     if measured!=proof['display'] or proof['after']!=measured:
                         issues.append('Photographic proof differs from the finished still')
-                    issues.extend(cinema.photographic_issues(brief,k,measured))
-        name=k+('/clip.mp4' if k=='video' else '/000000.png')
+                    issues.extend(cinema.photographic_issues(brief,kind,measured))
+        name=k+('/clip.mp4' if kind=='video' else '/000000.png')
         if record['files'][name]!=item['sha256'] or item['frames']!=len(opts['frames']):
             raise ValueError('Wrong media version')
-        if k=='video':
-            cinema.probe(root/name,opts['width'],opts['height'],doc[k]['fps'],len(opts['frames']))
+        if kind=='video':
+            cinema.probe(root/name,opts['width'],opts['height'],cfg['fps'],len(opts['frames']))
         files[name]=item['sha256']
     return list(dict.fromkeys(issues)),files,dict(id=data['id'],review=review,measurements=audit,scope=spec,
                             sources=doc.get('sources',{}),media=record['media'])

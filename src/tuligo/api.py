@@ -12,6 +12,11 @@ def intent(request=None, **options):
     return resolve(request, **options)
 
 
+def direct(**options):
+    from .engine.direction import direct as run
+    return run(**options)
+
+
 def pipeline(plan=None, folder=None, **options):
     from .engine.pipeline import pipeline as run
     return run(plan,folder,**options)

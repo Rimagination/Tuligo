@@ -46,9 +46,21 @@ fn transform(node: &mut Value, spec: &Value) {
         !fields.is_empty()
             && fields
                 .keys()
-                .all(|s| matches!(s.as_str(), "scale" | "offset_m")),
-        "Only scale and offset_m are supported"
+                .all(|s| matches!(s.as_str(), "scale" | "offset_m" | "rotation_deg")),
+        "Use scale, offset_m or rotation_deg"
     );
+    if fields.contains_key("rotation_deg") {
+        // Absolute delta from the source, around the node's own origin in parent
+        // coordinates. X then Y then Z in Tuligo's Z-up frame, mapped to glTF.
+        let [x, y, z] = xyz(spec, "rotation_deg", 0.).map(f64::to_radians);
+        let base = glam::DQuat::from_array(model::array(&node["rotation"], [0., 0., 0., 1.]));
+        let delta = glam::DQuat::from_rotation_y(z)
+            * glam::DQuat::from_rotation_z(-y)
+            * glam::DQuat::from_rotation_x(x);
+        let q = (delta * base).normalize();
+        assert!(q.is_finite(), "Invalid orientation");
+        node["rotation"] = json!(q.to_array());
+    }
     if fields.contains_key("scale") {
         let [x, y, z] = xyz(spec, "scale", 1.);
         let base = xyz(node, "scale", 1.);
@@ -252,6 +264,14 @@ impl Source {
     }
 }
 
+#[test]
+fn rotate_about_local_origin_in_z_up() {
+    let mut node = json!({"translation":[1.,2.,3.]});
+    transform(&mut node, &json!({"rotation_deg":[0,0,90]}));
+    let q = glam::DQuat::from_array(model::array(&node["rotation"], [0.; 4]));
+    assert!((q * glam::DVec3::X + glam::DVec3::Z).length() < 1e-10);
+    assert_eq!(node["translation"], json!([1., 2., 3.]));
+}
 #[test]
 fn relative_scale_and_z_up_translation() {
     let mut node = json!({"translation":[1,2,3],"scale":[2,3,4]});

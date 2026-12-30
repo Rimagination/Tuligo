@@ -1,4 +1,5 @@
 //! Measured environment radiance, specimen instancing and mineral weathering.
+mod relight;
 use crate::{
     garden::{Batch, Paint},
     model::{array, idx, range, xyz, Mesh},
@@ -18,6 +19,40 @@ pub const SPECIES: [&str; 7] = [
     "shrub_04",
     "flower_gazania",
 ];
+
+// Optional thin-cloud layer in spherical environment coordinates. Leave the
+// measured solar core intact. Diffuse transport and reflections see the same map.
+fn cloud_layer(c: Vec3, u: f32, v: f32, amount: f32) -> Vec3 {
+    use crate::finish::noise;
+    if amount <= 0. || v >= 0.5 {
+        return c;
+    }
+    let edge = (v * 8.).min(1.) * ((0.5 - v) * 28.).min(1.);
+    let d = noise(u, v, 37, 29);
+    let x = u + 0.009 * noise(u, v, 13, 8) + 0.0014 * d;
+    let y = v + 0.008 * d + 0.0018 * noise(u, v, 74, 51);
+    let mut fractal = 0.;
+    for (m, n, a) in [(43, 52, 0.26), (93, 104, 0.25), (196, 207, 0.21),
+                       (388, 345, 0.17), (753, 604, 0.11)] {
+        fractal += noise(x, y, m, n) * a;
+    }
+    let cloud = vec3(0.45, 0.513, 0.66) * (1. + 0.66 * fractal + 0.089 * d);
+    let diffuse = ((3.2 - c.max_element()) * 0.5).clamp(0., 1.);
+    c.lerp(cloud, edge * diffuse * amount.clamp(0., 1.))
+}
+
+#[test]
+fn high_clouds_are_periodic_and_leave_the_sun_unchanged() {
+    let a = Vec3::splat(0.35);
+    assert_eq!(cloud_layer(a, 0.2, 0.35, 0.), a);
+    assert_eq!(cloud_layer(a, 0.2, 0.55, 1.), a);
+    let sun = Vec3::splat(14.);
+    assert_eq!(cloud_layer(sun, 0.2, 0.35, 1.), sun);
+    let west = cloud_layer(a, 0., 0.39, 0.8);
+    let east = cloud_layer(a, 1., 0.39, 0.8);
+    assert!((east - west).length() < 0.0001);
+    assert_ne!(west, a);
+}
 
 // Keep the measured elevation. Shift the panorama in azimuth without moving the camera.
 // Pixel averaging in linear radiance preserves the solar disk's contribution.
@@ -45,7 +80,9 @@ pub fn sky(art: &Value, w: usize, h: usize, azimuth: f32) -> Vec<[f32; 4]> {
     let target = (((azimuth + 1.5 * PI) / (2. * PI)) * (2 * w) as f32).round() as isize;
     let shift = (sun as isize - target).rem_euclid(2 * w as isize) as usize;
     let sky = art["field_sky"].as_f64().unwrap() as f32;
-    let beam = art["field_sun"].as_f64().unwrap() as f32;
+    let light = relight::Daylight::new(art, azimuth, crate::settings::fixed("elevation_deg").to_radians());
+    let beam = art["field_sun"].as_f64().unwrap_or(1.) as f32;
+    let veil = art["field_cloud_veil"].as_f64().unwrap_or(0.) as f32;
     assert!(sky > 0. && beam >= 0.);
     println!(
         "Measured 4k sky: peak elevation {:.2} deg, shift {} px",
@@ -60,12 +97,17 @@ pub fn sky(art: &Value, w: usize, h: usize, azimuth: f32) -> Vec<[f32; 4]> {
             let mut v = Vec3::ZERO;
             for j in y..y + 2 {
                 for k in [x, (x + 1) % (2 * w)] {
-                    let c = Vec3::from_array(px[j * (2 * w) + k].0);
+                    let c = cloud_layer(Vec3::from_array(px[j * (2 * w) + k].0),
+                        k as f32 / (2 * w) as f32, j as f32 / (2 * h) as f32, veil);
                     let highlight = (c.max_element() - 10.).max(0.) / c.max_element().max(0.001);
-                    v += c * (sky + (beam - sky) * highlight);
+                    v += if light.is_some() { c } else { c * (sky + (beam - sky) * highlight) };
                 }
             }
-            (v * 0.25).extend(1.).to_array()
+            let value = if let Some(lamp) = &light {
+                lamp.sample(((i % w) as f32 + 0.5) / w as f32,
+                            ((i / w) as f32 + 0.5) / h as f32, v * 0.25)
+            } else { v * 0.25 };
+            value.extend(1.).to_array()
         })
         .collect()
 }

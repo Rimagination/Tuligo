@@ -222,7 +222,12 @@ def resolve(request=None, *, from_file=None, output=None, production=False, **ov
     choices.update(changes)
     if (production or choices.keys() - OPTIONS.keys() - {'focus'} or
             (from_file is not None and existing['schema'] == 2)):
-        from .routing import interpret
+        from .routing import interpret, new_goal
+        if from_file is None or ('level' in changes and existing.get('next_question')):
+            choices = new_goal(request, choices)
+        if (choices.get('goal')=='undecided' and from_file is not None and
+                (changes.get('branch') in ('engineering','survey','replica') or changes.get('level') in ('L4','L5'))):
+            choices['goal']='reference'
         result = interpret(request, choices)
     else:
         result = _interpret(request, choices)

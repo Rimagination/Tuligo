@@ -8,6 +8,7 @@ import numpy as np
 from .authoring import positive
 from .glb import read_glb
 from .quality import fingerprint
+from .routing import shot_based
 
 UNITS={'mm':.001,'cm':.01,'m':1.,'in':.0254,'ft':.3048,'relative':None}
 DOCUMENTS={'documented','survey','drawing','sketch','concept','generated','design','inferred'}
@@ -32,6 +33,7 @@ def inputs(doc, base, brief):
     branch=spec['branch']
     level=brief['selected']['level']
     exact=spec['route']=='precision'
+    cinematic=shot_based(spec)
     sources=table(doc.get('sources',{}),'sources')
     origins=set()
     refs={}
@@ -49,7 +51,7 @@ def inputs(doc, base, brief):
             if not p.is_file() or not p.stat().st_size:
                 raise ValueError('Empty source '+key)
             refs[key]=dict(path=str(p),sha256=fingerprint(p))
-        if origin=='inferred' and s.get('critical',True):
+        if origin=='inferred' and s.get('critical',not cinematic):
             blockers.append('Unresolved critical inference: '+key)
         if s.get('conflict'):
             blockers.append('Source conflict: '+key)
@@ -59,15 +61,17 @@ def inputs(doc, base, brief):
         if (spec['reference_policy']=='documented' or level in ('L4','L5')) and origin in ('concept','generated','sketch'):
             raise ValueError('Design images cannot prove documentary requirements')
         origins.add(origin)
-    if branch in BRANCH_PROOF and not origins & BRANCH_PROOF[branch]:
+    if not cinematic and branch in BRANCH_PROOF and not origins & BRANCH_PROOF[branch]:
         blockers.append('Missing source for '+branch)
+    if cinematic and not sources:
+        blockers.append('Describe the reference basis and inferred design in sources')
     if branch=='history' and not text(doc.get('period')):
         blockers.append('Identify target period')
     if branch=='engineering' and not origins & {'design','drawing','documented','survey'}:
         blockers.append('Identify approved drawing or design input')
-    if level=='FILM' and spec['reference_policy']=='no_images':
+    if not cinematic and level=='FILM' and spec['reference_policy']=='no_images':
         blockers.append('FILM needs independent design views. No images authorized.')
-    if branch=='concept' or level=='FILM':
+    if not cinematic and (branch=='concept' or level=='FILM'):
         if len({r['sha256'] for k,r in refs.items() if sources[k]['origin'] in
                 ('concept','generated','sketch','documented','drawing')})<2:
             blockers.append('Provide distinct views of one design')
@@ -86,6 +90,10 @@ def inputs(doc, base, brief):
         if not positive(values[key]):
             raise ValueError('Nonfinite dimension '+key)
     rules=table(doc.get('checks',{}),'checks')
+    if cinematic:
+        linked={r['target'] for r in rules.values() if isinstance(r.get('target'),str)}
+        for key in sorted((set(spec['locked']) & params.keys()) - linked):
+            blockers.append('Connect locked dimension to an independent check: '+key)
     if exact and not rules:
         blockers.append('Declare independently sourced measurements')
     dimensions={}
@@ -93,7 +101,7 @@ def inputs(doc, base, brief):
         origin=sources.get(s.get('source'),{}).get('origin')
         if not origin or not positive(s.get('tolerance')):
             raise ValueError('Provide a tolerance and source for '+key)
-        if exact and origin in ('generated','concept','sketch','inferred'):
+        if (exact or cinematic) and origin in ('generated','concept','sketch','inferred'):
             blockers.append('Unconfirmed measurement source: '+key)
         if level in ('L4','L5') and origin not in ({'survey'} if level=='L5' else {'documented','drawing','survey'}):
             blockers.append('Unsubstantiated measurement: '+key)
@@ -120,7 +128,7 @@ def inputs(doc, base, brief):
         if 'target' in s:
             if dim!=1 or 'expected' in s or s['target'] not in values:
                 raise ValueError('Invalid parameter link for '+key)
-            if level in ('L4','L5') and sources[params[s['target']]['source']]['origin']!=origin:
+            if (level in ('L4','L5') or cinematic) and sources[params[s['target']]['source']]['origin']!=origin:
                 blockers.append('Parameter provenance: '+key)
         elif type(s.get('expected')) not in (float,int) or not math.isfinite(s['expected']):
             raise ValueError('Specify independent expected value for '+key)
