@@ -4,7 +4,11 @@
 
 公开版本从 `0.1.0` 开始。Git 标签使用 `v` 前缀，安装包、命令行和插件使用相同的数字版本号。
 
-## Unreleased
+## 0.2.0
+
+2026-12-30
+
+- 发布[《上海外滩十二号》汇丰银行宣传片](https://github.com/Rimagination/Tuligo/releases/download/v0.2.0/Tuligo-HSBC-Bund-12.mp4)，中英文首页加入实片节选。
 
 - Tuligo 插件按观看目标组织创作和局部改稿。新增 `tuligo direct`，区分逐镜审查与依据核验，并保留既有项目的验收约定。
 - 新增[声画节奏表](src/tuligo/references/storyboard.md)，支持预留阅读时间、抽取相机姿态和比较两版改动范围。预演不执行渲染或自动验收。
