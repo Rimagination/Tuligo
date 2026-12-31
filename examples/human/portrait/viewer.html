@@ -1,0 +1,236 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>沈砚 · Tuligo 人像工作室</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#121719;color:#e4e7e6;font:14px/1.65 "Microsoft YaHei",sans-serif}
+main{display:grid;grid-template-columns:minmax(0,1fr) 316px;min-height:100dvh}
+section{position:relative;height:100dvh;overflow:hidden;background:radial-gradient(ellipse at 50% 36%,#91a2ae,#445361 57%,#25313a)}
+aside{padding:36px 25px;border-left:1px solid #303839;align-self:center}
+canvas,#shot{width:100%;height:100%;object-fit:contain;position:absolute;inset:0}
+canvas{touch-action:none;cursor:grab}canvas:active{cursor:grabbing}
+h1{font:normal 36px/1.4 SimSun,serif;margin:10px 0 14px;letter-spacing:7px}
+small{color:#a1c8bd;letter-spacing:3px;font-size:11px}
+a{color:#a3cdc4;text-underline-offset:4px}
+h2{font-size:12px;letter-spacing:2px;color:#a7b6b6;font-weight:400;margin:23px 0 8px}
+.row{display:flex;gap:6px;margin-bottom:6px}
+button{flex:1;cursor:pointer;color:#dbe3e3;border:1px solid #374442;background:#1d2628;padding:9px 4px;font:inherit;border-radius:6px;white-space:nowrap}
+button:hover{border-color:#a1c8bd}button[aria-pressed=true]{background:#a8d1c3;color:#142622;border-color:#a8d1c3}
+p{font-size:12px;color:#aebbbd;margin:14px 0 0}input{width:100%;accent-color:#abd7c9;margin:10px 0 12px}
+#label{position:absolute;bottom:17px;left:18px;color:white;letter-spacing:1px;background:#111c23ae;padding:6px 12px;border-radius:5px;pointer-events:none;font-size:12px}
+#error{color:#ffa078}#value{float:right;letter-spacing:normal}hr{border:none;border-top:1px solid #33403f;margin:23px 0 14px}
+@media(max-width:760px){main{display:block}section{height:60dvh}aside{padding:16px 20px}h1{display:inline;margin:0 16px;font-size:23px}h2{margin-top:14px}}
+</style>
+<main><section><canvas id="gl" aria-label="可旋转的人物模型"></canvas><img id="shot" alt="Tuligo 离线渲染" src="Yan10.png"><span id="label">新版 · 10°</span></section>
+<aside><small>TULIGO &nbsp; / &nbsp; PORTRAIT</small><h1>沈砚</h1>
+<h2>离线渲染</h2>
+<div id="stills">
+<div class="row"><button data-file="before10">旧版</button><button data-file="Yan10" aria-pressed="true">新版</button><button data-file="eyes0">眼部特写</button></div>
+<div class="row"><button data-file="Yan-32">−32°</button><button data-file="Yan0">正面</button><button data-file="Yan48">48°</button><button data-file="clay65">素模 65°</button></div>
+<div class="row"><button data-file="Yan87">侧面 87°</button><button data-file="Yan148">斜后 148°</button><button data-file="Yan180">背面</button></div>
+<div class="row"><button data-file="left0">左侧主光</button><button data-file="right0">右侧主光</button></div>
+</div>
+<h2>实时模型</h2>
+<div class="row"><button id="surface">材质</button><button id="clay">素模</button><button id="eye">看眼睛</button></div>
+<div class="row"><button id="turn">自动旋转</button><button id="move">移动光源</button><button id="reset">复位</button></div>
+<h2><label for="light">主光方位</label><output id="value">38°</output></h2>
+<input id="light" min="-105" max="105" type="range" value="38">
+<p>拖动模型旋转，滚轮缩放。实时模式用 WebGL 着色，离线图由 Tuligo 光线追踪生成。</p>
+<p id="error" role="alert"></p>
+<hr>
+<div class="row"><a href="Yan.glb" download>完整模型 GLB</a>　<a href="clay.glb" download>素模 GLB</a></div>
+</aside></main>
+<script id="asset" type="application/octet-stream">__GLB__</script>
+<script>
+const $=id=>document.getElementById(id),canvas=$('gl');
+const camera=JSON.parse(canvas.dataset.camera||'{}');
+const clayParts=new RegExp(canvas.dataset.clay||'^(Cranium|Auricle|Neck|Face|[LR]_(Lid|Globe|Pupil|Iris))_');
+const gl=canvas.getContext('webgl2',{antialias:true,alpha:true,premultipliedAlpha:false});
+const vertex=`#version 300 es
+layout(location=0) in vec3 p;
+layout(location=1) in vec3 n;
+layout(location=2) in vec2 uv;
+layout(location=3) in vec4 frame;
+out vec3 N,V,T,B;
+out vec2 t;
+uniform vec2 rot,scale;
+uniform float tilt;
+uniform vec3 target;
+void main(){
+    mat3 M=mat3(-rot.y,0.,rot.x,0.,1.,0.,-rot.x,0.,-rot.y);
+    float c=cos(tilt),s=sin(tilt);
+    M=mat3(1.,0.,0.,0.,c,s,0.,-s,c)*M;
+    vec3 a=M*(p-target);
+    N=M*n; T=M*frame.xyz; B=cross(N,T)*frame.w;
+    V=vec3(0.,0.,1.2)-a; t=uv;
+    gl_Position=vec4(a.xy*scale,-a.z*1.7,V.z);
+}`;
+const fragment=`#version 300 es
+precision highp float;
+in vec3 N,V,T,B;
+in vec2 t;
+out vec4 frag;
+uniform sampler2D albedo,normals,mr;
+uniform bool textured,mapped,skin,cards,cornea,clay;
+uniform float rough,strength,rotation;
+uniform vec3 tint,L;
+float sq(float a){return a*a;}
+void main(){
+    vec4 tex=textured ? texture(albedo,t):vec4(1.);
+    vec3 base=tint*pow(tex.rgb,vec3(2.2));
+    float alpha=1.;
+    if(cards){
+        alpha=smoothstep(.035,.89,tex.a);
+        if(alpha<.025) discard;
+    }
+    vec3 n=normalize(N),v=normalize(V);
+    if(mapped){
+        vec3 normal=texture(normals,t).rgb*2.-1.;
+        n=normalize(T*normal.x+B*normal.y+n*normal.z);
+    }
+    if(dot(n,v)<0.) n=-n;
+    vec3 h=normalize(L+v);
+    float nl=max(dot(n,L),0.), nv=clamp(dot(n,v),.001,1.);
+    float nh=clamp(dot(n,h),0.,1.);
+    if(cornea){
+        // Add only the clear surface reflection over the recessed iris.
+        float spot=pow(nh,540.);
+        float fill=pow(max(0.,dot(n,normalize(v+vec3(-.14,.11,.98)))),1900.);
+        float f=.021+.979*pow(1.-nv,5.);
+        frag=vec4(vec3(.91,.96,1.),clamp(f+.92*spot+.69*fill,0.,1.));return;
+    }
+    float r=skin?texture(mr,t).g:rough;
+    float diff=skin?max(0.,(dot(n,L)+.17)/1.17):nl;
+    vec3 c=base*(vec3(.32,.33,.36)+diff*vec3(.76,.74,.71)+.04*n.y);
+    if(cards){
+        // Tangent-oriented GGX distribution. Rotate the long axis using
+        // KHR_materials_anisotropy in the surface tangent frame.
+        vec3 axis=cos(rotation)*T+sin(rotation)*B;
+        vec3 a=normalize(axis-n*dot(n,axis)), b=cross(n,a);
+        float ax=mix(r*r,1.,strength*strength),ay=r*r;
+        float den=sq(dot(a,h)/ax)+sq(dot(b,h)/ay)+nh*nh;
+        float D=1./max(.001,3.141593*ax*ay*den*den);
+        c+=vec3(.035,.039,.048)*D*nl*.28;
+    }else{
+        float s=pow(nh,6.+1.9/max(.002,sq(sq(r))));
+        c+=s*(.82-r*.7)*vec3(.084,.079,.075);
+    }
+    c+=pow(1.-nv,3.)*vec3(.085,.12,.16)*max(0.,.31+n.y*.38-n.x*.62);
+    frag=vec4(pow(max(vec3(.0),c),vec3(1./2.2)),alpha);
+}`;
+let program,draws=[],loaded=false,playing=false,turn=false,moving=false,clay=false,focus=false;
+let angle=10,zoom=1,az=38,drag=null,last=0,phase=0;
+const locs={},u=name=>locs[name]??=gl.getUniformLocation(program,name);
+const mark=(id,on)=>$(id).setAttribute('aria-pressed',!!on);
+function buttons(){
+    mark('surface',playing&&!clay&&!focus);mark('clay',playing&&clay);mark('eye',playing&&focus);
+    mark('turn',turn);mark('move',moving);
+    document.querySelectorAll('[data-file]').forEach(el=>el.setAttribute('aria-pressed',!playing&&$('shot').getAttribute('src')===el.dataset.file+'.png'));
+}
+function start(){
+    playing=true;$('shot').hidden=true;buttons();
+    if(!loaded)$('label').textContent='正在载入模型';
+    queue()
+}
+function still(el){
+    moving=turn=playing=false;$('shot').src=el.dataset.file+'.png';$('shot').hidden=false;
+    $('label').textContent='Tuligo　/　'+el.textContent;buttons()
+}
+document.querySelectorAll('[data-file]').forEach(el=>el.onclick=()=>still(el));
+$('surface').onclick=()=>{clay=focus=false;zoom=1;start()};
+$('clay').onclick=()=>{clay=true;focus=false;zoom=1;start()};
+$('eye').onclick=()=>{clay=false;focus=true;angle=0;zoom=1;turn=false;start()};
+$('turn').onclick=()=>{turn=!turn;start()};
+$('move').onclick=()=>{moving=!moving;phase=Math.asin(Math.max(-1,Math.min(1,az/84)));start()};
+$('reset').onclick=()=>{moving=turn=clay=focus=false;az=38;angle=10;zoom=1;start()};
+$('light').oninput=e=>{moving=false;az=+e.target.value;start()};
+canvas.onpointerdown=e=>{canvas.setPointerCapture(e.pointerId);drag=[e.clientX,angle];turn=false;buttons()};
+if(camera.dragFromStill){
+    $('shot').style.cssText='touch-action:none;cursor:grab;user-select:none';
+    $('shot').onpointerdown=e=>{if(loaded){e.preventDefault();start();canvas.onpointerdown(e)}};
+}
+canvas.onpointermove=e=>{if(drag){angle=drag[1]-(e.clientX-drag[0])*.34;queue()}};
+canvas.onlostpointercapture=()=>drag=null;
+canvas.onwheel=e=>{e.preventDefault();zoom=Math.min(3,Math.max(.64,zoom*Math.exp(-.001*e.deltaY)));queue()};
+function compile(type,str){
+    const s=gl.createShader(type);gl.shaderSource(s,str);gl.compileShader(s);
+    if(!gl.getShaderParameter(s,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(s));gl.attachShader(program,s)
+}
+async function init(){
+    if(!gl)throw Error('未启用 WebGL 2，可查看离线渲染。');
+    program=gl.createProgram();compile(gl.VERTEX_SHADER,vertex);compile(gl.FRAGMENT_SHADER,fragment);
+    gl.linkProgram(program);
+    if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(program));
+    gl.useProgram(program);gl.enable(gl.DEPTH_TEST);
+    const str=atob($('asset').textContent),raw=new Uint8Array(str.length);
+    $('asset').remove();
+    for(let i=0;i<raw.length;i++)raw[i]=str.charCodeAt(i);
+    const bin=new DataView(raw.buffer).getUint32(12,true)+28;
+    const doc=JSON.parse(new TextDecoder().decode(raw.subarray(20,bin-8)));
+    const bytes=v=>raw.subarray(bin+v.byteOffset,bin+v.byteOffset+v.byteLength);
+    const data=i=>bytes(doc.bufferViews[doc.accessors[i].bufferView]);
+    const textures=await Promise.all(doc.images.map(async im=>{
+        const blob=new Blob([bytes(doc.bufferViews[im.bufferView])],{type:'image/png'});
+        const img=await createImageBitmap(blob,{premultiplyAlpha:'none',colorSpaceConversion:'none'});
+        const t=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,t);
+        gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,img);
+        gl.generateMipmap(gl.TEXTURE_2D);img.close();return t
+    }));
+    for(const mesh of doc.meshes)for(const p of mesh.primitives){
+        const vao=gl.createVertexArray();gl.bindVertexArray(vao);
+        ['POSITION','NORMAL','TEXCOORD_0','TANGENT'].forEach((key,i)=>{
+            const ix=p.attributes[key];if(ix==null)return;
+            gl.bindBuffer(gl.ARRAY_BUFFER,gl.createBuffer());gl.bufferData(gl.ARRAY_BUFFER,data(ix),gl.STATIC_DRAW);
+            gl.enableVertexAttribArray(i);gl.vertexAttribPointer(i,[3,3,2,4][i],gl.FLOAT,false,0,0)
+        });
+        gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,gl.createBuffer());
+        gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,data(p.indices),gl.STATIC_DRAW);
+        const mat=doc.materials[p.material],m=mat.pbrMetallicRoughness;
+        const tex=[m.baseColorTexture,mat.normalTexture,m.metallicRoughnessTexture].map(t=>textures[t?.index]);
+        draws.push({vao,m,tex,indexType:doc.accessors[p.indices].componentType,count:doc.accessors[p.indices].count,name:mesh.name,
+            cornea:mat.name==='Cornea',ani:mat.extensions?.KHR_materials_anisotropy});
+    }
+    draws.sort((a,b)=>a.cornea-b.cornea);
+    ['albedo','normals','mr'].forEach((k,i)=>gl.uniform1i(u(k),i));
+    loaded=true;new ResizeObserver(queue).observe(canvas);queue()
+}
+let pending=false;
+function queue(){if(loaded&&playing&&!pending){pending=true;requestAnimationFrame(draw)}}
+function draw(now){
+    pending=false;if(!playing)return;
+    const dt=Math.min(.1,(now-last)/1000);last=now;
+    if(turn)angle=(angle+dt*24)%360;
+    if(moving){phase+=dt*.85;az=84*Math.sin(phase)}
+    $('value').textContent=Math.round(az)+'°';$('light').value=az;
+    $('label').textContent=(clay?'素模':'实时材质')+'　/　'+Math.round(angle)+'°';
+    const w=canvas.clientWidth,h=canvas.clientHeight,ratio=Math.min(1.6,devicePixelRatio);
+    if(canvas.width!==Math.round(w*ratio)||canvas.height!==Math.round(h*ratio)){
+        canvas.width=Math.round(w*ratio);canvas.height=Math.round(h*ratio)
+    }
+    gl.viewport(0,0,canvas.width,canvas.height);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
+    const k=Math.min((focus?18:(camera.width??8.9))*w,(focus?18:(camera.height??6.44))*h)*zoom,th=(angle+(camera.offset??0))*Math.PI/180,a=az*Math.PI/180;
+    gl.uniform2f(u('rot'),Math.cos(th),Math.sin(th));gl.uniform2f(u('scale'),k/w,k/h);
+    gl.uniform3fv(u('target'),focus?(camera.detail??[.086,.002,0]):(camera.center??[.013,-.029,0]));gl.uniform1f(u('tilt'),clay?.035:.113);
+    gl.uniform3f(u('L'),Math.sin(a)*.9063,.42262,Math.cos(a)*.9063);
+    for(const {vao,m,name,count,tex,cornea,ani,indexType} of draws){
+        if(clay&&!clayParts.test(name))continue;
+        if(ani){
+            gl.enable(gl.SAMPLE_ALPHA_TO_COVERAGE);gl.enable(gl.BLEND);
+            gl.blendFuncSeparate(gl.ONE,gl.ZERO,gl.ONE,gl.ONE);
+        }
+        if(cornea){gl.enable(gl.BLEND);gl.blendFuncSeparate(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA,gl.ONE,gl.ONE_MINUS_SRC_ALPHA);gl.depthMask(false)}
+        gl.bindVertexArray(vao);
+        gl.uniform3fv(u('tint'),clay?[.65,.54,.44]:m.baseColorFactor.slice(0,3));
+        gl.uniform1f(u('rough'),clay?.69:m.roughnessFactor);
+        gl.uniform1f(u('strength'),ani?.anisotropyStrength??0);
+        gl.uniform1f(u('rotation'),ani?.anisotropyRotation??0);
+        for(const [key,b] of Object.entries({textured:tex[0]&&!clay,mapped:tex[1]&&!clay,skin:tex[2]&&!clay,cards:ani,cornea}))
+            gl.uniform1i(u(key),b?1:0);
+        tex.forEach((t,i)=>{if(t){gl.activeTexture(gl.TEXTURE0+i);gl.bindTexture(gl.TEXTURE_2D,t)}});
+        gl.drawElements(gl.TRIANGLES,count,indexType,0);
+        if(ani){gl.disable(gl.SAMPLE_ALPHA_TO_COVERAGE);gl.disable(gl.BLEND)}
+        if(cornea){gl.disable(gl.BLEND);gl.depthMask(true)}
+    }
+    if(turn||moving)queue()
+}
+init().catch(e=>{$('error').textContent=e.message;console.error(e)});
+</script></html>

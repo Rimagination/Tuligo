@@ -6,6 +6,29 @@
 
 ## Unreleased
 
+## 0.3.0
+
+2027-01-01
+
+### AI 调用与核验
+
+- [原生 AI 调用指南](docs/guides/agent.md) 增加按任务查询的 `guide`、只读 MCP 工具 `tuligo_guide` 和可选的 `--brief` JSON 回执。覆盖参数建模、编辑、装配、人物、城市、材质、动画、EXR 后期和渲染诊断。独立人像程序单独标明适用范围。
+- 建模、绑定、城区、渲染和批处理等 8 条命令支持 `--check`。用原参数在 CPU 上预检，无需创建输出。渲染预检给出计划帧数和像素采样量。
+- **升级注意**　显式启用装配核验时，待复查的场景会在渲染前停下，CLI 返回 2。MCP 的核验未通过或需复查时返回 `isError: true`，保留结构化证据。调用方应读取 `structuredContent`。没有尺寸规则时 `geometry_passed` 仍为 null。
+
+### 建模与编辑
+
+- [城市建模](docs/guides/native-geo.md)支持离线 OSM 和高程、道路平滑、分级树木、立面开口和街道材质。默认导出单个 GLB，可改选 Cesium 3D Tiles。直接出图支持复用城市模型。
+- [网格编辑](docs/guides/native-edit.md)支持常驻会话、局部选择、修改器、撤销和重做。[网格处理](docs/guides/native-mesh.md)支持修补与多级简化。[烘焙](docs/guides/native-bake.md)支持正交投影、UV 图集、内嵌 PBR、程序材质和缓存复用。
+- 新增[参数化人体与手指动作](docs/guides/native-human.md)、树木和曲面融合示例，以及[同机位五种视图](examples/six/modes.md)。独立人像工具随源码提供，专用参考基模需另备。
+
+### 渲染与性能
+
+- 新增线性 EXR、离线显影、性能采集和对比诊断。多机位与批处理可复用同一工作进程。
+- 修复生成材质时 Vulkan 启动日志混入标准输出的问题，保证程序能直接解析 `--json` 和 `--brief` 回执。
+
+- Waterframe 连续渲染多个机位或动画时，上一帧的降噪和 PNG 输出可与下一帧的 Vulkan 光追并行。自适应采样在回读时直接统计样本数，省去两份整帧临时数据。
+- 原生命令行和 Python SDK 的 CPU 预览会跳过细长三角形两侧的空白区域。普通视图并行计算画面与阴影，阴影图只保存深度，2048 × 2048 时可少用 48 MiB 内存。
 - Waterframe 支持 HDR 环境光、矩形面光源、相机移轴和 GLB 内嵌贴图。新增[幕墙镀膜、浅水折射与吸收、薄叶透光](docs/guides/native-materials.md)，可通过 `microcontrast` 调节降噪后的局部对比度。
 - 静态场景可在初始化 Vulkan 时并行准备网格，并分批上传和构建加速结构。`studio` 的 `views` 可让多个机位复用场景，`trace` 和 `studio` 可用 `--stream-glb` 省去模型工作副本。
 - 中英文首页的中意清华环境节能楼案例换用 Waterframe 渲染的南立面、中庭水池与北入口视图。

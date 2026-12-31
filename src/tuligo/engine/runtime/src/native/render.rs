@@ -1,6 +1,11 @@
 //! Translate a checked job to the existing Waterframe session protocol. One worker per
 //! sequence isolates Vulkan state and the SDK's relative paths from the caller's cwd.
 use super::*;
+mod batch;
+mod modes;
+mod wire;
+pub(super) const MODES: [&str; 5] = ["wireframe", "clay", "white", "material", "photorealistic"];
+pub(super) use batch::run as batch;
 use glam::DVec3;
 use std::{
     path::PathBuf,
@@ -54,10 +59,18 @@ fn worker(opt: &Options) -> Result<Command> {
         "AEC_TRACE_REFERENCE",
         "PREVIEW",
         "GUIDES",
+        "TULIGO_EXR",
         "TULIGO_LINEAR_MIB",
         "TULIGO_TRACK_MATERIALS",
     ] {
         cmd.env_remove(key);
+    }
+    if opt.has("exr") {
+        cmd.env("TULIGO_EXR", "1");
+    }
+    cmd.env_remove("TULIGO_PROFILE");
+    if let Some(mode) = opt.value("profile") {
+        cmd.env("TULIGO_PROFILE", mode);
     }
     if let Some(s) = opt.value("oidn-shared") {
         let path = Path::new(s);
@@ -73,6 +86,16 @@ fn worker(opt: &Options) -> Result<Command> {
     }
     if let Some(path) = library(opt)? {
         cmd.env("AEC_LIBRARY", path);
+    }
+    // Bound native CPU fan-out on shared hosts. Explicit thread budgets win.
+    if opt.has("threads") {
+        cmd.env(
+            "RAYON_NUM_THREADS",
+            opt.int("threads", &Value::Null, 1, 256)?.to_string(),
+        );
+    } else if env::var_os("RAYON_NUM_THREADS").is_none() {
+        let threads = std::thread::available_parallelism().map_or(1, usize::from);
+        cmd.env("RAYON_NUM_THREADS", threads.min(16).to_string());
     }
     Ok(cmd)
 }
@@ -132,6 +155,16 @@ fn encode(out: &Path, fps: u64, count: usize) -> Result<()> {
 fn frame_name(i: usize) -> String {
     format!("frames/{i:06}")
 }
+pub(super) fn check_city_settings(job: &mut Value, base: &Path, opt: &Options) -> Result<()> {
+    // No generated city mesh yet. Check the camera-independent render settings.
+    worker(opt)?;
+    if let Some(grade) = job.get("grade") {
+        grading::Grade::new(grade)?.validate(1)?;
+    }
+    crate::environment::resolve(&mut job["art"], base)?;
+    prepare(&[], &job["art"], &Value::Null)
+}
+
 fn prepare(poses: &[Value], art: &Value, report: &Value) -> Result<()> {
     if art.get("clay").is_some_and(|v| !v.is_boolean())
         || art
@@ -264,8 +297,60 @@ fn raster(pose: &Value, default: [u32; 3]) -> [u32; 3] {
         .map(|v| serde_json::from_value(v.clone()).expect("validated still view"))
         .unwrap_or(default)
 }
-fn run_frames(
+// An early worker must be reaped even when the bake or material validation fails.
+struct EarlyWorker(Option<std::process::Child>);
+impl Drop for EarlyWorker {
+    fn drop(&mut self) {
+        if let Some(mut child) = self.0.take() {
+            let _ = child.kill();
+            let _ = child.wait();
+        }
+    }
+}
+fn configure(
     cmd: &mut Command,
+    out: &Path,
+    width: u32,
+    spp: u32,
+    editing: bool,
+    sheets: bool,
+    skin: bool,
+    early: bool,
+    frames: usize,
+) -> Result<()> {
+    cmd.current_dir(out).arg("--sobol");
+    if early {
+        cmd.arg("--preopen");
+    }
+    if editing {
+        if !sheets && !skin {
+            cmd.arg("--gpu-edits");
+        }
+        cmd.args(["--refit", "--frames-only"]);
+        if sheets {
+            cmd.arg("--sheet-frames");
+        }
+        if skin {
+            cmd.arg("--skin-frames");
+        }
+    }
+    cmd.arg("--sequence");
+    if editing {
+        cmd.arg("--edit");
+    }
+    cmd.arg(width.to_string())
+        .arg(spp.to_string())
+        .arg(frame_name(0))
+        .arg(if frames > 1 { "--queued" } else { "--session" });
+    let log = out.join("waterframe.log");
+    cmd.stdout(fs::File::create_new(&log).map_err(error)?)
+        .stderr(Stdio::piped());
+    Ok(())
+}
+fn run_frames(
+    stage_only: bool,
+    cmd: &mut Command,
+    mut early: EarlyWorker,
     stream: Option<Vec<u8>>,
     out: &Path,
     sheets: bool,
@@ -309,42 +394,43 @@ fn run_frames(
     }
     queue.flush().map_err(error)?;
     drop(queue);
-    cmd.current_dir(out).arg("--sobol");
-    if editing {
-        if !sheets && !skin {
-            cmd.arg("--gpu-edits");
-        }
-        cmd.args(["--refit", "--frames-only"]);
-        if sheets {
-            cmd.arg("--sheet-frames");
-        }
-        if skin {
-            cmd.arg("--skin-frames");
-        }
+    if stage_only {
+        return Ok(json!({}));
     }
-    cmd.arg("--sequence");
-    if editing {
-        cmd.arg("--edit");
+    if early.0.is_none() {
+        configure(
+            cmd,
+            out,
+            width,
+            spp,
+            editing,
+            sheets,
+            skin,
+            false,
+            poses.len(),
+        )?;
     }
-    cmd.arg(width.to_string())
-        .arg(spp.to_string())
-        .arg(frame_name(0))
-        .arg("--session");
     let log = out.join("waterframe.log");
-    cmd.stdout(fs::File::create_new(&log).map_err(error)?)
-        .stderr(Stdio::piped());
     let mut queue = fs::File::open(out.join("queue.jsonl")).map_err(error)?;
     let result = if let Some(bytes) = stream {
         // Frame the binary prefix by byte length. The worker reads exactly this
         // many bytes before handing the rest of stdin to the usual JSONL loop.
         // Drain stderr while writing, including on early GPU setup failure.
-        let mut child = cmd
-            .env("TULIGO_GLB_BYTES", bytes.len().to_string())
-            .stdin(Stdio::piped())
-            .spawn()
-            .map_err(error)?;
+        let framed = early.0.is_some();
+        let mut child = match early.0.take() {
+            Some(c) => c,
+            None => cmd
+                .env("TULIGO_GLB_BYTES", bytes.len().to_string())
+                .stdin(Stdio::piped())
+                .spawn()
+                .map_err(error)?,
+        };
         let mut stdin = child.stdin.take().unwrap();
         let writer = std::thread::spawn(move || {
+            if framed {
+                stdin.write_all(&[1])?;
+                stdin.write_all(&(bytes.len() as u64).to_le_bytes())?;
+            }
             stdin.write_all(&bytes)?;
             drop(bytes);
             io::copy(&mut queue, &mut stdin)
@@ -368,10 +454,23 @@ fn run_frames(
             msg.chars().take(600).collect::<String>()
         ));
     }
+    collect_frames(out, poses, width, height, &log)
+}
+fn collect_frames(
+    out: &Path,
+    poses: &[Value],
+    width: u32,
+    height: u32,
+    log: &Path,
+) -> Result<Value> {
     let mut resident = 0;
     let mut reused = 0;
     let mut first = Value::Null;
+    let mut warm = Vec::new();
     let mut total = 0.;
+    let mut hits = 0;
+    let mut misses = 0;
+    let mut cpu = Vec::new();
     for (i, pose) in poses.iter().enumerate() {
         let [width, height, _] = raster(pose, [width, height, 0]);
         let name = frame_name(i);
@@ -384,22 +483,69 @@ fn run_frames(
             ));
         }
         let metrics = parse(&fs::read(out.join(format!("{name}.json"))).map_err(error)?)?;
+        match metrics["reuse"]["program_cache_hit"].as_bool() {
+            Some(true) => hits += 1,
+            Some(false) => misses += 1,
+            None => {}
+        }
         if metrics["edit"]["resident"] == true {
             resident += 1;
         }
         if metrics["retone"] == true {
             reused += 1;
         }
-        total += metrics["to_png_s"].as_f64().ok_or("Missing frame time")?;
+        let seconds = metrics["to_png_s"].as_f64().ok_or("Missing frame time")?;
+        total += seconds;
+        if i > 0 && metrics["edit"]["resident"] == true && metrics["retone"] == false {
+            warm.push((i, seconds));
+            cpu.push((
+                i,
+                metrics["film_and_png_s"]
+                    .as_f64()
+                    .ok_or("Missing CPU time")?,
+            ));
+        }
         if i == 0 {
             first = metrics;
         }
     }
     Ok(
         json!({"resident_frames":resident,"post_only_frames":reused,"to_png_s":total,
+        "cpu_async":first["cpu_async"],"resident_cpu_and_png":frame_stats(&mut cpu),"cpu_threads":first["cpu_threads"],
+        "device_reused":first["edit"]["device_reused"],"program_hits":hits,"program_misses":misses,
+        "resident_render":frame_stats(&mut warm),"device_open_s":first["edit"]["device_open_s"],
         "first_frame_s":first["to_png_s"],"build_scene_s":first["build_scene_s"],
         "scene":first["edit"]["scene"],"denoiser":first.get("denoiser").cloned().unwrap_or(json!("waterframe"))}),
     )
+}
+// Report wall time for resident renders only. Cold setup and post-only
+// edits have different cost distributions and are reported separately.
+fn frame_stats(samples: &mut [(usize, f64)]) -> Value {
+    let Some(stats) = stats::distribution(samples) else {
+        return Value::Null;
+    };
+    json!({"frames":samples.len(),"median_s":stats.median,
+        "p95_s":stats.p95,"max_s":stats.max,"slowest_frame":stats.slowest})
+}
+#[test]
+fn frame_statistics_keep_outliers_and_original_indices() {
+    assert!(frame_stats(&mut []).is_null());
+    let mut v: Vec<_> = (1..=20).map(|k| (21 - k, k as f64)).collect();
+    v.reverse();
+    assert_eq!(
+        frame_stats(&mut v),
+        json!({"frames":20,"median_s":10.5,"p95_s":19.,"max_s":20.,"slowest_frame":1})
+    );
+}
+fn load_geometry(job: &Value, base: &Path, opt: &Options) -> Result<Vec<u8>> {
+    match (job.get("model"), job.get("glb")) {
+        (Some(recipe), None) => geometry::model(recipe),
+        (None, Some(Value::String(path))) if path == "-" && opt.paths[0] == "-" => read("-"),
+        (None, Some(Value::String(path))) => {
+            fs::read(base.join(path)).map_err(|e| format!("GLB {path}: {e}"))
+        }
+        _ => Err("Specify one model recipe or a glb file".into()),
+    }
 }
 pub(super) fn run(action: &str, opt: &Options) -> Result<Value> {
     let p = &opt.paths;
@@ -430,6 +576,12 @@ pub(super) fn run(action: &str, opt: &Options) -> Result<Value> {
             json!(Path::new(&p[0]).canonicalize().map_err(error)?)
         };
     }
+    if let Some(mode) = opt.value("mode") {
+        modes::validate(&job, opt, mode)?;
+        if mode == "all" && !opt.has("check") {
+            return modes::all(job, &base, opt);
+        }
+    }
     execute(job, &base, opt, &[])
 }
 pub(super) fn origin(path: &str) -> Result<PathBuf> {
@@ -447,6 +599,51 @@ pub(super) fn execute(
     base: &Path,
     opt: &Options,
     extra_studies: &[usize],
+) -> Result<Value> {
+    execute_inner(job, base, opt, extra_studies, false, None)
+}
+
+// Count requested samples, including per-view overrides. This is not a runtime
+// prediction: wireframe is rasterized and the worker can reuse earlier frames.
+fn workload(poses: &[Value], default: [u32; 3], report: &Value, mode: Option<&str>) -> Value {
+    let passes = match mode {
+        Some("wireframe") => 0,
+        Some("all") => MODES.len() - 1,
+        _ => 1,
+    };
+    let mut samples = 0u64;
+    let mut mixed = false;
+    for pose in poses {
+        let size = raster(pose, default);
+        mixed |= size != default;
+        let [w, h, spp] = size.map(u64::from);
+        samples += w * h * spp;
+    }
+    let mut plan = json!({"scope":"scene","frames":poses.len(),"shaded_passes":passes,
+        "pixel_samples":samples * passes as u64, "triangles":report["triangles"],
+        "geometry_passed":report["geometry_passed"],"review_required":report["review_required"]});
+    if mixed {
+        plan["mixed_rasters"] = json!(true);
+    } else {
+        plan["width"] = default[0].into();
+        plan["height"] = default[1].into();
+        if passes > 0 {
+            plan["spp"] = default[2].into();
+        }
+    }
+    if let Some(mode) = mode {
+        plan["mode"] = json!(mode);
+    }
+    plan
+}
+
+fn execute_inner(
+    job: Value,
+    base: &Path,
+    opt: &Options,
+    extra_studies: &[usize],
+    stage_only: bool,
+    shared: Option<(&[u8], &Value)>,
 ) -> Result<Value> {
     let start = Instant::now();
     let p = &opt.paths;
@@ -474,27 +671,23 @@ pub(super) fn execute(
             return Err(format!("Unknown project field: {key}"));
         }
     }
-    let glb = match (job.get("model"), job.get("glb")) {
-        (Some(recipe), None) => geometry::model(recipe)?,
-        (None, Some(Value::String(path))) if path == "-" && p[0] == "-" => read("-")?,
-        (None, Some(Value::String(path))) => {
-            fs::read(base.join(path)).map_err(|e| format!("GLB {path}: {e}"))?
-        }
-        _ => return Err("Specify one model recipe or a glb file".into()),
+    let glb = match shared {
+        Some((bytes, _)) => bytes.to_vec(),
+        None => load_geometry(&job, base, opt)?,
     };
     let (glb, actor) = rig::prepare(&job, glb, 0)?;
     if let Some(take) = &actor {
-        if take.report["review_required"] == true {
-            return Err(format!(
-                "Foot contact exceeds tolerance. Inspect with rig: {}",
-                take.report["sole_check"]
-            ));
+        if needs_review(&take.report) {
+            return Ok(take.report.clone());
         }
     }
     let preflight = start.elapsed().as_secs_f64();
-    let report = geometry::inspect(&glb, job.get("rules"))?;
+    let report = match shared {
+        Some((_, checked)) => checked.clone(),
+        None => geometry::inspect(&glb, job.get("rules"))?,
+    };
     let inspected = start.elapsed().as_secs_f64();
-    if report["geometry_passed"] == false {
+    if needs_review(&report) {
         return Ok(report);
     }
     let bounds: [[f64; 3]; 2] = serde_json::from_value(json!([
@@ -603,6 +796,13 @@ pub(super) fn execute(
         return Err("Shot aspect conflicts with output size".into());
     }
     let span = (DVec3::from_array(bounds[1]) - DVec3::from_array(bounds[0])).length();
+    if opt.value("mode") == Some("wireframe") {
+        if opt.has("check") {
+            geometry::fit_positions(&glb)?;
+            return Ok(workload(&poses, [w, h, spp], &report, opt.value("mode")));
+        }
+        return wire::render(&glb, &poses, [w, h, spp], &job, &report, opt);
+    }
     let mut art_root = base.to_owned();
     let mut art = if let Some(file) = opt.value("art") {
         art_root = origin(file)?;
@@ -619,6 +819,17 @@ pub(super) fn execute(
             })
         })
     };
+    if let Some(mode) = opt.value("mode") {
+        // The all-mode preflight validates the authored (photorealistic) settings once.
+        modes::apply(
+            &mut art,
+            if mode == "all" {
+                "photorealistic"
+            } else {
+                mode
+            },
+        )?;
+    }
     if art["clay"] == true {
         for key in ["pbr", "pbr_catalogs", "subsurface", "materials"] {
             art.as_object_mut().unwrap().remove(key);
@@ -655,10 +866,14 @@ pub(super) fn execute(
     if art.get("ray_scale").is_none() {
         art["ray_scale"] = json!((16. / span.max(0.001)).clamp(1., 1000.));
     }
-    if opt.has("stream-glb")
+    let baking = opt.has("bake");
+    if baking && (clip.is_some() || art["clay"] == true || job.get("model").is_some()) {
+        return Err("--bake expects a static GLB with materials".into());
+    }
+    if (opt.has("stream-glb") || baking)
         && (actor.is_some() || !sheets.is_empty() || poses.iter().any(|p| nonempty(&p["nodes"])))
     {
-        return Err("--stream-glb requires static geometry".into());
+        return Err("--stream-glb and --bake require static geometry".into());
     }
     let mut cmd = worker(opt)?;
     let grade = job.get("grade").map(grading::Grade::new).transpose()?;
@@ -668,6 +883,14 @@ pub(super) fn execute(
     let show_floor = job
         .get("floor")
         .map_or(Ok(true), |v| v.as_bool().ok_or("Expected boolean floor"))?;
+    if opt.has("check") {
+        let mut plan = workload(&poses, [w, h, spp], &report, opt.value("mode"));
+        plan["timeline_frames"] = json!(timeline_frames);
+        if let Some(frames) = sampled {
+            plan["sampled_frames"] = json!(frames);
+        }
+        return Ok(plan);
+    }
     let out = PathBuf::from(p.last().unwrap());
     fs::create_dir(&out)
         .map_err(|e| format!("Use a new output directory {}: {e}", out.display()))?;
@@ -676,6 +899,38 @@ pub(super) fn execute(
     if let Some(root) = library(opt)? {
         art["pbr_library"] = json!(root);
     }
+    let mut early = EarlyWorker(None);
+    let mut bake_report = None;
+    let (glb, report) = if let Some(plan) = opt.value("bake") {
+        let begin = Instant::now();
+        configure(
+            &mut cmd,
+            &out,
+            w,
+            spp,
+            false,
+            false,
+            false,
+            true,
+            poses.len(),
+        )?;
+        early.0 = Some(
+            cmd.env("AEC_PBR", out.join("bindings.json"))
+                .env("TULIGO_GLB_BYTES", "framed")
+                .stdin(Stdio::piped())
+                .spawn()
+                .map_err(error)?,
+        );
+        let (bytes, baked) = bake::bake(glb, plan, &out.join("baked"), begin)?;
+        let inspection = geometry::inspect(&bytes, job.get("rules"))?;
+        if needs_review(&inspection) {
+            return Ok(inspection);
+        }
+        bake_report = Some(baked);
+        (bytes, inspection)
+    } else {
+        (glb, report)
+    };
     let glb = if art["glb_materials"] == true && actor.is_none() {
         materials::distinct_names(glb)?
     } else {
@@ -686,9 +941,14 @@ pub(super) fn execute(
     let bound = start.elapsed().as_secs_f64();
     if let Some(path) = &bindings {
         cmd.env("AEC_PBR", path);
+    } else if stage_only {
+        save_json(&out.join("bindings.json"), &Value::Null)?;
     }
     let slots = art["pbr"].as_object().map_or(0, |m| m.len());
-    let stream = if opt.has("stream-glb") {
+    if baking && bindings.is_none() {
+        return Err("missing baked PBR binding".into());
+    }
+    let stream = if opt.has("stream-glb") || baking {
         Some(glb)
     } else {
         fs::write(out.join("Plant.glb"), glb).map_err(error)?;
@@ -717,7 +977,9 @@ pub(super) fn execute(
     }
     let prepared = start.elapsed().as_secs_f64();
     let mut metrics = run_frames(
+        stage_only,
         &mut cmd,
+        early,
         stream,
         &out,
         !sheets.is_empty(),
@@ -745,11 +1007,28 @@ pub(super) fn execute(
     let mut result = json!({"engine":"Waterframe","directory":p.last(),"frames":poses.len(),"fps":fps,
         "timeline_frames":timeline_frames,"sampled_frames":sampled,"simulated_sheets":sheets.len(),"rig":actor.map(|v|v.report),"pbr_slots":slots,"graded":grade.is_some(),
         "width":w,"height":h,"spp":spp,"first_png":"frames/000000.png","mp4":opt.has("mp4").then_some("film.mp4"),
-        "streamed_glb":opt.has("stream-glb"),"metrics":metrics,"elapsed_s":start.elapsed().as_secs_f64(),"delivery_allowed":false});
+        "streamed_glb":opt.has("stream-glb")||baking,"metrics":metrics,"elapsed_s":start.elapsed().as_secs_f64(),"delivery_allowed":false});
+    if opt.has("exr") {
+        let path = "frames/000000.exr";
+        result["exr"] =
+            json!({"path":path,"bytes":out.join(path).metadata().map_err(error)?.len(),"schema":1});
+    }
+    if let Some(mode) = opt.value("mode") {
+        result["mode"] = json!(mode);
+    }
+    if let Some(b) = bake_report {
+        result["bake"] = b;
+    }
     if views.is_some() {
         result["views"] = json!(poses);
     }
-    save_json(&out.join("manifest.json"), &result)?;
+    result["geometry_passed"] = report["geometry_passed"].clone();
+    if let Some(review) = report.get("review_required") {
+        result["review_required"] = review.clone();
+    }
+    if !stage_only {
+        save_json(&out.join("manifest.json"), &result)?;
+    }
     Ok(result)
 }
 #[cfg(test)]

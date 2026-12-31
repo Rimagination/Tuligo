@@ -1,6 +1,6 @@
 //! Orthographic pigment and ink shading. The visible surface and the light map
 //! come from the GLB rasterizer. No plan, image overlay or scene-specific coordinates.
-use super::{occlusion, raster_where, shade_vertex, Hit, Material, Ortho, Tex};
+use super::{occlusion, rasterize, shade_vertex, Hit, Material, Ortho, Tex};
 use glam::{vec2, vec3, vec4, Vec2, Vec3, Vec4};
 use rayon::prelude::*;
 use serde_json::Value;
@@ -198,7 +198,7 @@ pub(super) fn paint(
     cam: Ortho,
     sun: Ortho,
     hits: &[Hit],
-    map: &[Hit],
+    map: &[f32],
     mats: &[Material],
     tex: &[Tex],
     kernel: &[Vec2],
@@ -216,13 +216,19 @@ pub(super) fn paint(
         .collect();
     let surface = |face: usize| materials[data[36 * face + 11] as usize];
     let mask = if arg["site_outline"] == true {
-        let plot = raster_where(cam, points, |i| surface(i).site());
+        let mut inside = vec![0.; w * h];
+        rasterize(
+            cam,
+            points,
+            |i| surface(i).site(),
+            |i, hit| {
+                if hit.z > f32::NEG_INFINITY {
+                    inside[i] = 1.;
+                }
+            },
+        );
         // Smooth pixel stair steps in the display contour only. Keep the original
         // boundaries and visible material transitions of the input mesh intact.
-        let inside = plot
-            .into_iter()
-            .map(|t| u8::from(t.face != u32::MAX) as f32)
-            .collect();
         let coverage = blur(inside, w, h, (px * 5.).round() as usize);
         Some(blur(coverage, w, h, (px * 3.).round() as usize))
     } else {

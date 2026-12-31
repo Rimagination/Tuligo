@@ -65,7 +65,39 @@ fn cached_memory_is_optional_and_only_for_readback() {
     assert_eq!(memory_types(&types, 4, host, true), (2, None));
 }
 
+// Run alone with TULIGO_PROFILE=verify on a compatible device.
+#[test]
+#[ignore = "requires Vulkan ray tracing and TULIGO_PROFILE=verify"]
+fn profile_device_allocations_and_query_rollover() {
+    unsafe {
+        let g = Gpu::open(false, false);
+        let a = g.alloc(1025, B::STORAGE_BUFFER, false);
+        let b = g.alloc(65539, B::STORAGE_BUFFER, false);
+        // Compare against independent queries of the bound buffer requirements.
+        let sa = g.d.get_buffer_memory_requirements(a.h).size;
+        let sb = g.d.get_buffer_memory_requirements(b.h).size;
+        g.destroy(a);
+        for _ in 0..140 {
+            g.submit("empty", |_| {});
+        }
+        let frame = g.snapshot().unwrap();
+        assert_eq!(frame["bytes"]["local"]["peak"], sa + sb);
+        assert_eq!(frame["bytes"]["local"]["end"], sb);
+        assert_eq!(frame["gpu"]["lost"], 0);
+        assert_eq!(frame["gpu"]["submissions"], 140);
+        assert_eq!(frame["gpu"]["empty_ticks"].as_array().unwrap().len(), 280);
+        g.destroy(b);
+        let next = g.snapshot().unwrap();
+        assert_eq!(next["bytes"]["local"]["start"], sb);
+        assert_eq!(next["bytes"]["local"]["end"], 0);
+        assert_eq!(next["gpu"]["submissions"], 0);
+        assert!(next["gpu"]["sum_s"].is_null());
+    }
+}
+
 pub struct Gpu {
+    profiler: Option<Box<crate::profiler::Profiler>>,
+    readback: std::cell::Cell<Option<Buf>>,
     pub _entry: Entry,
     inst: Instance,
     pub d: Device,
@@ -79,6 +111,7 @@ pub struct Gpu {
     bufs: Vec<Buf>,
     imgs: Vec<(Pic, vk::DeviceMemory)>,
     acc: Vec<vk::AccelerationStructureKHR>,
+    pub programs: crate::trace::Programs,
     pub trace: Option<crate::trace::Pipeline>,
     pub deform: Option<crate::deform::Pipeline>,
     pub refit: bool,
@@ -181,7 +214,9 @@ impl Gpu {
             .push_next(&mut frq);
         let enumeration = timer.elapsed().as_secs_f64();
         let d = ins.create_device(p, &ci, None).expect("Vulkan features");
-        println!(
+        // Material generation can open a device in the CLI process. Reserve
+        // stdout for its single machine-readable response.
+        eprintln!(
             "Vulkan loader={loader:.4}s enumerate={:.4}s create={:.4}s",
             enumeration - loader,
             timer.elapsed().as_secs_f64() - enumeration
@@ -206,6 +241,12 @@ impl Gpu {
         let ac = accel::Device::new(&ins, &d);
         let ray = rt::Device::new(&ins, &d);
         Self {
+            readback: Default::default(),
+            profiler: if cfg!(feature = "no-profiling") {
+                None
+            } else {
+                crate::profiler::Profiler::new(&ins, p, &d, qi)
+            },
             _entry: e,
             inst: ins,
             d,
@@ -219,6 +260,7 @@ impl Gpu {
             bufs: vec![],
             imgs: vec![],
             acc: vec![],
+            programs: Default::default(),
             trace: None,
             deform: None,
             refit: false,
@@ -235,6 +277,7 @@ impl Gpu {
         flags: M,
         addr: bool,
         readback: bool,
+        kind: &'static str,
     ) -> vk::DeviceMemory {
         let (default, preferred) = memory_types(
             &self.m.memory_types[..self.m.memory_type_count as usize],
@@ -250,18 +293,42 @@ impl Gpu {
         if addr {
             info = info.push_next(&mut f);
         }
+        let track = |h, index| {
+            if let Some(p) = self.profile() {
+                p.allocation(&self.m, h, index, kind, r.size);
+            }
+            h
+        };
         if let Some(index) = preferred {
             match self.d.allocate_memory(&info.memory_type_index(index), None) {
-                Ok(memory) => return memory,
+                Ok(memory) => return track(memory, index),
                 Err(
                     vk::Result::ERROR_OUT_OF_HOST_MEMORY | vk::Result::ERROR_OUT_OF_DEVICE_MEMORY,
                 ) => (),
                 Err(error) => panic!("Vulkan readback allocation failed: {error:?}"),
             }
         }
-        self.d.allocate_memory(&info, None).unwrap()
+        track(self.d.allocate_memory(&info, None).unwrap(), default)
     }
-    pub unsafe fn submit(&self, body: impl FnOnce(vk::CommandBuffer)) {
+    #[inline(always)]
+    pub fn profile(&self) -> Option<&crate::profiler::Profiler> {
+        if cfg!(feature = "no-profiling") {
+            None
+        } else {
+            self.profiler.as_deref()
+        }
+    }
+    #[inline]
+    pub fn snapshot(&self) -> Option<serde_json::Value> {
+        self.profile()
+            .map(|p| unsafe { p.snapshot(&self.d, &self.inst, self.physical) })
+    }
+    pub unsafe fn pass_boundary(&self, c: vk::CommandBuffer, next: &'static str) {
+        if let Some(p) = self.profile() {
+            p.boundary(&self.d, c, Some(next));
+        }
+    }
+    pub unsafe fn submit(&self, stage: &'static str, body: impl FnOnce(vk::CommandBuffer)) {
         let c = self.cmd;
         self.d
             .reset_command_buffer(c, vk::CommandBufferResetFlags::empty())
@@ -274,7 +341,13 @@ impl Gpu {
             )
             .unwrap();
         self.bar(c);
-        body(c);
+        if let Some(p) = self.profile() {
+            p.begin(&self.d, c, stage);
+            body(c);
+            p.boundary(&self.d, c, None);
+        } else {
+            body(c);
+        }
         self.bar(c);
         self.d.end_command_buffer(c).unwrap();
         self.d
@@ -318,6 +391,21 @@ impl Gpu {
             },
             true,
             host && usage == B::TRANSFER_DST,
+            if host {
+                "staging"
+            } else if usage.contains(B::ACCELERATION_STRUCTURE_STORAGE_KHR) {
+                "acceleration"
+            } else if usage == B::STORAGE_BUFFER {
+                "scratch"
+            } else if usage.contains(B::SHADER_BINDING_TABLE_KHR) {
+                "shader_table"
+            } else if usage.contains(B::ACCELERATION_STRUCTURE_BUILD_INPUT_READ_ONLY_KHR) {
+                "geometry"
+            } else if usage.contains(B::TRANSFER_SRC) {
+                "render_target"
+            } else {
+                "scene"
+            },
         );
         self.d.bind_buffer_memory(h, mem, 0).unwrap();
         let addr = self
@@ -333,6 +421,9 @@ impl Gpu {
     unsafe fn destroy(&self, b: Buf) {
         self.d.destroy_buffer(b.h, None);
         self.d.free_memory(b.mem, None);
+        if let Some(p) = self.profile() {
+            p.free(b.mem);
+        }
     }
     unsafe fn stage(&self, data: &[u8]) -> Buf {
         let b = self.alloc(data.len() as _, B::TRANSFER_SRC, true);
@@ -395,6 +486,9 @@ impl Gpu {
             .push_next(&mut export)
             .push_next(&mut addr);
         let mem = self.d.allocate_memory(&info, None).unwrap();
+        if let Some(p) = self.profile() {
+            p.allocation(&self.m, mem, mt, "denoise", req.size);
+        }
         self.d.bind_buffer_memory(h, mem, 0).unwrap();
         let addr = self
             .d
@@ -427,7 +521,7 @@ impl Gpu {
     ) -> T {
         assert!(len > 0 && len <= src.len);
         let b = self.alloc(len, B::TRANSFER_DST, true);
-        self.submit(|c| {
+        self.submit("readback", |c| {
             self.d
                 .cmd_copy_buffer(c, src.h, b.h, &[vk::BufferCopy::default().size(b.len)])
         });
@@ -445,7 +539,7 @@ impl Gpu {
             !data.is_empty() && offset <= target.len && data.len() as u64 <= target.len - offset
         );
         let b = self.stage(data);
-        self.submit(|c| {
+        self.submit("buffer_update", |c| {
             self.d.cmd_copy_buffer(
                 c,
                 b.h,
@@ -482,7 +576,7 @@ impl Gpu {
                 cursor = cursor.add(data.len());
             }
             self.d.unmap_memory(b.mem);
-            self.submit(|c| {
+            self.submit("geometry_upload", |c| {
                 let mut src = 0;
                 for &(dst, offset, data) in batch {
                     let len = data.len() as u64;
@@ -501,7 +595,7 @@ impl Gpu {
     pub unsafe fn update_sky(&self, pic: Pic, data: &[[f32; 4]]) {
         assert_eq!(data.len(), (pic.w * pic.ht) as usize);
         let b = self.stage(bytes(data));
-        self.submit(|c| {
+        self.submit("texture_upload", |c| {
             self.d.cmd_copy_buffer_to_image(
                 c,
                 b.h,
@@ -521,6 +615,9 @@ impl Gpu {
         self.d.destroy_image_view(im.view, None);
         self.d.destroy_image(im.h, None);
         self.d.free_memory(mem, None);
+        if let Some(p) = self.profile() {
+            p.free(mem);
+        }
     }
     pub unsafe fn end_frame(&mut self, (images, buffers): (usize, usize)) {
         while self.imgs.len() > images {
@@ -543,17 +640,31 @@ impl Gpu {
     pub unsafe fn upload<T: Pod>(&mut self, data: &[T], usage: B) -> Buf {
         let b = self.stage(bytemuck::cast_slice(data));
         let out = self.alloc(b.len, usage | B::TRANSFER_DST, false);
-        self.submit(|c| {
-            self.d
-                .cmd_copy_buffer(c, b.h, out.h, &[vk::BufferCopy::default().size(b.len)])
-        });
+        self.submit(
+            if usage.contains(B::ACCELERATION_STRUCTURE_BUILD_INPUT_READ_ONLY_KHR) {
+                "geometry_upload"
+            } else {
+                "scene_upload"
+            },
+            |c| {
+                self.d
+                    .cmd_copy_buffer(c, b.h, out.h, &[vk::BufferCopy::default().size(b.len)])
+            },
+        );
         self.destroy(b);
         self.bufs.push(out);
         out
     }
-    pub unsafe fn image(&mut self, w: u32, ht: u32, pixels: Option<&[u8]>, fmt: vk::Format) -> Pic {
+    unsafe fn allocate_pic(
+        &mut self,
+        w: u32,
+        ht: u32,
+        sampled: bool,
+        fmt: vk::Format,
+        components: vk::ComponentMapping,
+    ) -> (Pic, vk::ImageSubresourceRange) {
         use vk::ImageUsageFlags as U;
-        let usage = if pixels.is_some() {
+        let usage = if sampled {
             U::SAMPLED | U::TRANSFER_DST
         } else {
             U::STORAGE | U::TRANSFER_SRC
@@ -582,6 +693,7 @@ impl Gpu {
             M::DEVICE_LOCAL,
             false,
             false,
+            if sampled { "texture" } else { "render_target" },
         );
         self.d.bind_image_memory(h, mem, 0).unwrap();
         let range = vk::ImageSubresourceRange::default()
@@ -593,42 +705,78 @@ impl Gpu {
             .create_image_view(
                 &vk::ImageViewCreateInfo::default()
                     .image(h)
+                    .components(components)
                     .format(fmt)
                     .view_type(vk::ImageViewType::TYPE_2D)
                     .subresource_range(range),
                 None,
             )
             .unwrap();
-        let b = pixels.map(|v| self.stage(v));
-        self.submit(|c| {
-            let barrier = vk::ImageMemoryBarrier::default()
-                .image(h)
-                .subresource_range(range)
-                .old_layout(L::UNDEFINED)
-                .new_layout(L::GENERAL)
-                .src_queue_family_index(vk::QUEUE_FAMILY_IGNORED)
-                .dst_queue_family_index(vk::QUEUE_FAMILY_IGNORED)
-                .dst_access_mask(A::MEMORY_WRITE | A::MEMORY_READ);
-            self.d.cmd_pipeline_barrier(
-                c,
-                S::TOP_OF_PIPE,
-                S::ALL_COMMANDS,
-                vk::DependencyFlags::empty(),
-                &[],
-                &[],
-                &[barrier],
-            );
-            if let Some(b) = b {
-                self.d
-                    .cmd_copy_buffer_to_image(c, b.h, h, L::GENERAL, &[Self::region(w, ht)])
-            }
-        });
-        if let Some(b) = b {
-            self.destroy(b);
-        }
+
         let pic = Pic { h, view, w, ht };
         self.imgs.push((pic, mem));
-        pic
+        (pic, range)
+    }
+
+    pub unsafe fn image(&mut self, w: u32, ht: u32, pixels: Option<&[u8]>, fmt: vk::Format) -> Pic {
+        self.image_batch(&[(w, ht, pixels, fmt, vk::ComponentMapping::default())])[0]
+    }
+    // One submission and queue wait per bounded group. Staging buffers stay alive until submit completes.
+    pub unsafe fn image_batch(
+        &mut self,
+        specs: &[(u32, u32, Option<&[u8]>, vk::Format, vk::ComponentMapping)],
+    ) -> Vec<Pic> {
+        let mut pics = Vec::with_capacity(specs.len());
+        let mut barriers = Vec::with_capacity(specs.len());
+        let mut staging = Vec::with_capacity(specs.len());
+        for &(w, ht, bytes, fmt, components) in specs {
+            let (pic, range) = self.allocate_pic(w, ht, bytes.is_some(), fmt, components);
+            pics.push(pic);
+            staging.push(bytes.map(|data| self.stage(data)));
+            barriers.push(
+                vk::ImageMemoryBarrier::default()
+                    .image(pic.h)
+                    .subresource_range(range)
+                    .old_layout(L::UNDEFINED)
+                    .new_layout(L::GENERAL)
+                    .src_queue_family_index(vk::QUEUE_FAMILY_IGNORED)
+                    .dst_queue_family_index(vk::QUEUE_FAMILY_IGNORED)
+                    .dst_access_mask(A::MEMORY_WRITE | A::MEMORY_READ),
+            );
+        }
+        self.submit(
+            if staging.iter().any(Option::is_some) {
+                "texture_upload"
+            } else {
+                "target_init"
+            },
+            |c| {
+                self.d.cmd_pipeline_barrier(
+                    c,
+                    S::TOP_OF_PIPE,
+                    S::ALL_COMMANDS,
+                    vk::DependencyFlags::empty(),
+                    &[],
+                    &[],
+                    &barriers,
+                );
+                for (pic, buf) in pics.iter().zip(&staging) {
+                    if let Some(b) = buf {
+                        self.d.cmd_copy_buffer_to_image(
+                            c,
+                            b.h,
+                            pic.h,
+                            L::GENERAL,
+                            &[Self::region(pic.w, pic.ht)],
+                        );
+                    }
+                }
+            },
+        );
+        for b in staging.into_iter().flatten() {
+            self.destroy(b);
+        }
+        pics
     }
     pub(crate) fn region(w: u32, h: u32) -> vk::BufferImageCopy {
         vk::BufferImageCopy::default()
@@ -645,10 +793,29 @@ impl Gpu {
     }
     // Bound host staging to 16 MiB (or one very wide row). Copy exact f32 lanes,
     // omitting alpha and unused depth channels before allocating the next band.
-    pub unsafe fn read<T>(&self, p: Pic, select: fn([f32; 4]) -> T) -> Vec<T> {
+    // Specialize the per-pixel projection so the optimizer can vectorize large reads
+    // independently of whether Vulkan submission and profiling code gets inlined.
+    pub unsafe fn read<T>(
+        &self,
+        p: Pic,
+        mut result: Vec<T>,
+        mut select: impl FnMut([f32; 4]) -> T,
+    ) -> Vec<T> {
         let rows = ((1 << 20) / p.w).max(1).min(p.ht);
-        let mut result = Vec::with_capacity(p.w as usize * p.ht as usize);
-        let b = self.alloc(rows as u64 * p.w as u64 * 16, B::TRANSFER_DST, true);
+        result.clear();
+        result.reserve_exact(p.w as usize * p.ht as usize);
+        // The synchronous queue completes each copy before the next layer.
+        // Reuse one staging allocation, without retaining a mapping across calls.
+        let len = rows as u64 * p.w as u64 * 16;
+        let b = match self.readback.take() {
+            Some(b) if b.len >= len => b,
+            old => {
+                if let Some(b) = old {
+                    self.destroy(b);
+                }
+                self.alloc(len, B::TRANSFER_DST, true)
+            }
+        };
         let ptr = self
             .d
             .map_memory(b.mem, 0, b.len, vk::MemoryMapFlags::empty())
@@ -660,16 +827,16 @@ impl Gpu {
                 y: y as i32,
                 z: 0,
             });
-            self.submit(|c| {
+            self.submit("readback", |c| {
                 self.d
                     .cmd_copy_image_to_buffer(c, p.h, L::GENERAL, b.h, &[area])
             });
             // submit() waits for the queue and the host memory is coherent.
             let raw = std::slice::from_raw_parts(ptr.cast::<[f32; 4]>(), (p.w * height) as usize);
-            result.extend(raw.iter().copied().map(select));
+            result.extend(raw.iter().copied().map(&mut select));
         }
         self.d.unmap_memory(b.mem);
-        self.destroy(b);
+        self.readback.set(Some(b));
         result
     }
     /// One Vulkan build command per group of immutable meshes. All
@@ -739,7 +906,9 @@ impl Gpu {
             );
         }
         let ranges: Vec<_> = ranges.iter().map(std::slice::from_ref).collect();
-        self.submit(|c| self.ac.cmd_build_acceleration_structures(c, &info, &ranges));
+        self.submit("blas_build", |c| {
+            self.ac.cmd_build_acceleration_structures(c, &info, &ranges)
+        });
         self.destroy(temp);
         addresses
     }
@@ -806,18 +975,22 @@ impl Gpu {
             .scratch_data(vk::DeviceOrHostAddressKHR {
                 device_address: (scratch.addr + 1023) & !1023,
             });
-        self.submit(|c| {
-            self.ac.cmd_build_acceleration_structures(
-                c,
-                &[info],
-                &[
-                    &[
-                        vk::AccelerationStructureBuildRangeInfoKHR::default()
-                            .primitive_count(count),
-                    ],
-                ],
-            )
-        });
+        self.submit(
+            match (top, existing.is_some() && self.refit) {
+                (true, true) => "tlas_refit",
+                (true, false) => "tlas_build",
+                (false, true) => "blas_refit",
+                (false, false) => "blas_build",
+            },
+            |c| {
+                self.ac.cmd_build_acceleration_structures(
+                    c,
+                    &[info],
+                    &[&[vk::AccelerationStructureBuildRangeInfoKHR::default()
+                        .primitive_count(count)]],
+                )
+            },
+        );
         self.destroy(scratch);
         (
             ac,
@@ -828,23 +1001,36 @@ impl Gpu {
         )
     }
 }
+impl Gpu {
+    // No scene-owned handle may survive a project switch.
+    pub unsafe fn reset_project(&mut self) {
+        let _ = self.d.device_wait_idle();
+        if let Some(bridge) = self.bridge.take() {
+            bridge.destroy(&self.d);
+        }
+        if let Some(cache) = self.deform.take() {
+            cache.destroy(&self.d);
+        }
+        if let Some(cache) = self.trace.take() {
+            cache.destroy(&self.d);
+        }
+        for x in self.acc.drain(..).rev() {
+            self.ac.destroy_acceleration_structure(x, None)
+        }
+        if let Some(b) = self.readback.take() {
+            self.destroy(b);
+        }
+        self.end_frame((0, 0));
+    }
+}
 impl Drop for Gpu {
     fn drop(&mut self) {
         unsafe {
-            let _ = self.d.device_wait_idle();
-            if let Some(bridge) = self.bridge.take() {
-                bridge.destroy(&self.d);
+            self.reset_project();
+            self.programs.destroy(&self.d);
+            if let Some(p) = self.profile() {
+                p.destroy(&self.d);
             }
-            if let Some(cache) = self.deform.take() {
-                cache.destroy(&self.d);
-            }
-            if let Some(cache) = self.trace.take() {
-                cache.destroy(&self.d);
-            }
-            for &x in self.acc.iter().rev() {
-                self.ac.destroy_acceleration_structure(x, None)
-            }
-            self.end_frame((0, 0));
             self.d.destroy_command_pool(self.pool, None);
             self.d.destroy_device(None);
             self.inst.destroy_instance(None);

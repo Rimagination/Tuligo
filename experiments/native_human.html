@@ -1,0 +1,44 @@
+<!doctype html><html lang="zh-CN"><meta charset=utf-8><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>人物建模对照 · Tuligo Human</title>
+<style>
+*{box-sizing:border-box}body{background:#f4f1e9;color:#202923;font:16px/1.65 system-ui,"Microsoft YaHei",sans-serif;margin:auto;padding:16px 24px 48px;max-width:1040px;font-variant-numeric:tabular-nums}
+header,nav,footer,.label{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}header,footer{padding:14px 0;border-bottom:2px solid #202923}header b{letter-spacing:3px}small,footer{font-size:13px;color:#59615d}footer{border-top:1px solid #9ca196;border-bottom:0;margin-top:30px}
+h1,h2,p,figure{margin:0}h1,h2{font-family:Georgia,SimSun,serif}h1{font-size:clamp(28px,4vw,46px);margin:24px 0 4px}h2{font-size:24px;margin:16px 0 8px}
+nav{justify-content:flex-start;margin:20px 0 12px}button{font:inherit;cursor:pointer;background:transparent;color:#24584d;border:1px solid #97ada2;padding:6px 14px;border-radius:5px}
+button[aria-pressed=true]{color:white;background:#195349;border-color:#195349}a{color:#175d50;text-underline-offset:4px}
+main{display:grid;grid-template-columns:minmax(0,640px) 1fr;gap:28px;align-items:center}aside{padding:0 0 16px}
+#view{aspect-ratio:5/4;position:relative;overflow:hidden;background:#d9d4cb;--cut:49%}
+img{display:block;width:100%}#view img,#view input{position:absolute;inset:0;height:100%;width:100%;margin:0}
+#old{clip-path:inset(0 calc(100% - var(--cut)) 0 0)}#view input{opacity:0;cursor:ew-resize}#view:focus-within{outline:3px solid #195349;outline-offset:4px}
+#divider{position:absolute;left:var(--cut);top:0;height:100%;width:2px;background:white;pointer-events:none}#divider:after{content:"‹  ›";white-space:pre;background:white;line-height:44px;width:44px;border-radius:50%;text-align:center;font-weight:700;font-size:23px;position:absolute;top:50%;transform:translate(-50%,-50%)}
+.label{position:absolute;inset:12px 12px auto;pointer-events:none}.label span{color:white;background:#162623e6;border-radius:4px;padding:4px 12px;font-size:13px}
+.links{display:flex;flex-wrap:wrap;gap:8px 14px;margin:16px 0}section{margin-top:24px;padding-top:8px;border-top:1px solid #b7b7ac}
+table{width:100%;font-size:15px;text-align:right;border-collapse:collapse;margin-bottom:12px}td,th{border-bottom:1px solid #cbcabe;padding:8px 6px}th:first-child{text-align:left}.extra{display:grid;grid-template-columns:1fr 1fr;gap:14px}figcaption{font-size:14px;margin:5px 0}
+@media(max-width:810px){main{grid-template-columns:1fr;gap:8px}.extra{grid-template-columns:1fr}body{padding:12px}}
+</style>
+<header><b>TULIGO / HUMAN</b><small>人物系统　01　·　Waterframe Vulkan</small></header>
+<h1>同一位绅士，换一套人体网格</h1>
+<p>保留原有西装、灯光和镜头。拖动分界线看前后变化，切换到行走镜头检查姿态。</p>
+<nav id="modes" aria-label="切换对照"></nav>
+<main><div><div id="view"><img src="after-face.png" id="current" alt="新版"><img src="before-face.png" id="old" alt="原版">
+<div class="label"><span>原版</span><span>新版</span></div><div id="divider"></div><input type="range" id="slide" value="49" aria-label="原图占比"></div><small>Home 查看完整新版，End 查看完整原版。</small></div>
+<aside aria-live="polite"><small>640 × 512　/　64 spp</small><h2 id="title"></h2><p id="body"></p>
+<div class="links"><a href="gentleman-rig.glb">行走 GLB</a><a href="gentleman.glb">静态 GLB</a><a href="gentleman.json">工程 JSON</a></div>
+<small>保存文件后可在支持 glTF 动画的查看器中播放。静态文件适合导入 Tuligo 编辑器。</small></aside></main>
+<section><h2>独立指节和足底接触</h2>
+<div class="extra"><figure><img src="grip.png" alt="左手屈指"><figcaption>左手四指屈曲，第 12 帧。<a href="grip.glb">下载动作</a></figcaption></figure>
+<figure><img src="sport.png" alt="运动装角色"><figcaption>1.95 米运动装角色，按脚底网格计算接触。<a href="sport.glb">下载动作</a></figcaption></figure></div></section>
+<section><h2>运行代价</h2><table><thead><tr><th>项目</th><th>原版</th><th>新版</th></tr></thead><tbody id="rows"></tbody></table>
+<small>同一引擎，两套人物配方。前三项耗时包括启动与文件读写，采用 3 轮中位数。常驻修改只调整西装宽度，计入通信，未含导出，采用 15 次中位数。<a href="results.json">逐次记录</a></small></section>
+<footer>基础网格与权重来自 MakeHuman II hm08，使用 CC0 数据。实测图由 Tuligo 渲染。<a href="https://github.com/makehumancommunity/makehuman2/tree/4f00e666181d086b9e5717eb222e6388a7631920/data">查看来源</a></footer>
+<script>
+const data=__RESULTS__, $=id=>document.getElementById(id);
+const views={face:['面部结构','同机位隐藏帽子、墨镜和胡须。新版有连续的鼻唇轮廓、耳廓、眼眶、分层眼球和眉毛。头发采用简化的贴头发型。'],hand:['手部结构','手掌与手指使用连续网格。每只手的五根手指各有三个指节，可以在手腕摆动时单独控制。'],suit:['穿戴效果','保持原有西装和礼帽，调整镜框及胡须的前后位置以配合新脸。'],walk:['行走姿态','相同的 96 帧步态，画面取第 10 帧。运动装与西装分别按脚底与鞋底验证。']};
+function choose(key){$('title').textContent=views[key][0];$('body').textContent=views[key][1];$('old').src='before-'+key+'.png';$('current').src='after-'+key+'.png';for(const b of $('modes').children)b.setAttribute('aria-pressed',b.dataset.key===key)}
+for(const [id,v] of Object.entries(views)){const b=document.createElement('button');b.dataset.key=id;b.textContent=v[0];b.onclick=()=>choose(id);$('modes').append(b)}
+$('slide').oninput=e=>$('view').style.setProperty('--cut',e.target.value+'%');choose('face');
+for(const [k,t] of Object.entries({bones:'骨骼数',triangles:'静态场景三角面',model_ms:'生成模型',rig_ms:'生成并绑定 96 帧',trace_ms:'单帧光追',edit_ms:'常驻修改'})){
+ let row=$('rows').insertRow();row.innerHTML='<th>'+t+'</th>';
+ for(const d of [data.before,data.after])row.insertCell().textContent=k.endsWith('_ms')?d.median[k].toFixed(2)+' ms':d[k].toLocaleString('en-US')
+}
+</script></html>

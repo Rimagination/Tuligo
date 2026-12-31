@@ -533,7 +533,7 @@ pub(super) fn prepare(
         }
     }
     for material in doc["materials"].as_array().into_iter().flatten() {
-        if material["extras"]["tuligo_ramp"] == true {
+        if material["extras"]["tuligo_ramp"] == true || material["extras"]["tuligo_baked"] == true {
             let key = material["name"]
                 .as_str()
                 .ok_or("Expected named ramp material")?;

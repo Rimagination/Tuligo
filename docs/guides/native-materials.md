@@ -2,6 +2,10 @@
 
 `trace`、`animate`、`studio` 和 `film` 直接用 Rust 将贴图交给 Waterframe。材质槽按 GLB 完整材质名匹配，区分大小写。先确认材质名，再为每个槽选择 `generate`、`maps` 或 `asset` 中的一种来源。CPU 的 `preview` 展示基础材质系数和内建渐变，检查 PBR 纹理请用低采样的 `trace`。目前 AO 强度调制线性底色，也会影响直接光照。
 
+要将多视角参考图或平铺材质写进模型，参见[六视角投影与 PBR 烘焙](native-bake.md)。
+
+对纯色 GLB，可从 [自动上材质](native-bake.md#普通模型自动上材质) 开始。用 `{"finish":"auto"}` 输出带底色、金属粗糙度和法线的 GLB，或为指定材质提供颜色样本。
+
 ## 用内置示例试一遍
 
 在仓库根目录执行以下 PowerShell 命令。示例取原生台灯模型的 `Enamel` 材质，在 Vulkan 上生成带细微起伏的陶釉。所有输出文件和目录都应为新名字。

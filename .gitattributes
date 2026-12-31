@@ -5,6 +5,7 @@ src/tuligo/assets/** -text
 src/tuligo/engine/validator/** -text
 *.glb binary
 *.bin binary
+*.zlib binary
 *.spv binary
 *.hdr binary
 *.jpg binary

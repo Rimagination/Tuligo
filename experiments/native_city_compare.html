@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>曼哈顿中城 · Tuligo</title>
+<style>
+*{box-sizing:border-box}
+body{background:#161918;color:#f4f2ea;font:15px/1.6 system-ui,"Microsoft YaHei",sans-serif;margin:0}
+main{width:min(960px,94vw);margin:26px auto 40px}
+header,nav,.row{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+h1{font-size:clamp(22px,4vw,30px);margin:4px 0 12px;font-weight:600;letter-spacing:1px}
+small,footer,.sub{font-size:13px;color:#b2b9b5}
+small{letter-spacing:2px;color:#b9dcba}
+nav{justify-content:flex-start;gap:4px}
+button{font:inherit;color:#cad0cc;border:none;border-radius:4px;background:#292e2c;padding:6px 15px;cursor:pointer}
+button[aria-pressed=true]{color:#122419;background:#c8e7c5}
+button:hover{box-shadow:inset 0 0 0 1px #c8e7c5}
+figure{aspect-ratio:8/5;position:relative;overflow:hidden;margin:14px 0;--at:50%;isolation:isolate}
+img,input{position:absolute;inset:0;display:block;width:100%;height:100%;margin:0}
+#before{clip-path:inset(0 calc(100% - var(--at)) 0 0)}
+input{opacity:0;cursor:ew-resize;touch-action:pan-y}
+figure:focus-within{outline:2px solid #c8e7c5}
+.divider{position:absolute;left:var(--at);height:100%;width:2px;background:#fff;box-shadow:0 0 5px #0005}
+.divider:after{content:"‹  ›";white-space:pre;position:absolute;font:600 19px/34px sans-serif;top:50%;left:1px;transform:translate(-50%,-50%);color:#19241e;background:#fff;border-radius:32px;width:34px;text-align:center}
+.tag{position:absolute;background:#0d1412d4;font-size:13px;top:12px;padding:4px 10px;border-radius:3px}
+#left{left:12px}#right{right:12px}
+#numbers{font-variant-numeric:tabular-nums;font-size:17px;font-weight:500}
+p{margin:6px 0 18px;color:#c7ccc8}footer{border-top:1px solid #39423d;padding-top:12px}a{color:inherit}
+@media(max-width:620px){main{margin-top:16px}button{font-size:13px;padding:5px 9px}.sub{display:none}.tag{font-size:11px;top:6px}h1{margin-bottom:3px}.row{gap:6px}#numbers{font-size:15px}}
+</style>
+<main>
+<small>TULIGO &nbsp; / &nbsp; MIDTOWN MANHATTAN</small>
+<header><h1>曼哈顿中城 · 同机位对照</h1><nav id="cameras" aria-label="机位"><button>沿街</button><button>入口</button></nav></header>
+<div class="row"><nav id="modes" aria-label="对照组"><button>立面材质</button><button>渲染器</button><button>换光</button></nav>
+<span class="sub">拖动分隔线，或用左右方向键</span></div>
+<figure>
+<img id="after" alt="右侧"><img id="before" alt="左侧">
+<span class="tag" id="left"></span><span class="tag" id="right"></span>
+<div class="divider"></div>
+<input id="slide" type="range" min="0" max="100" value="50" aria-label="左图显示比例">
+</figure>
+<div id="numbers"></div>
+<p id="note"></p>
+<footer>1.74 km² · 2,472 个建筑体 · 960 × 600 · 32 spp · RTX 4070 Laptop<br>
+计时取沿街机位预热后三次独立进程的中位数。立面与室内陈设来自生成图集，无法据此判断实际楼宇外观。<br>
+<a href="https://www.openstreetmap.org/copyright">© OpenStreetMap contributors</a> · USGS 3DEP · NOAA GEOID18</footer>
+</main>
+<script>
+const images=__IMAGES__, timings=__TIMINGS__;
+const $=id=>document.getElementById(id);
+const seconds=k=>timings[k].wall_s.toFixed(2)+' 秒';
+const frame=document.querySelector('figure');
+let camera=0,mode=0;
+function setSlide(){frame.style.setProperty('--at',$('slide').value+'%')}
+$('slide').oninput=setSlide;
+function update(){
+  const key=camera?'entry':'street',base=camera?'plain-entry':'plain';
+  const [a,b,l,r,note]=[
+    [base,key,'原生程序材质','原生图集材质','对照石材分缝、窗帘、玻璃及入口陈设。保留相同的开洞分级，并去掉与图案重叠的部分窗框。'],
+    [camera?'cycles-entry':'cycles',key,'Blender Cycles','Tuligo Native','两边读入同一份 GLB，镜头、采样数与太阳方向一致。计时包括启动和导入，天空模型、降噪与显影不同。'],
+    ['street','late','日光','低角度暖光','沿用同一份 GLB，复用时间包含输入校验、模型复制、渲染和写盘。']
+  ][mode];
+  $('before').src=images[a]; $('after').src=images[b];
+  $('before').alt=$('left').textContent=l; $('after').alt=$('right').textContent=r;
+  $('note').textContent=note;
+  $('numbers').textContent=camera?'入口近景 · 同一座楼的首层':[
+    '本地数据到出图　'+seconds('plain')+' → '+seconds('street'),
+    'GLB 到出图　Blender '+seconds('cycles')+'　/　Tuligo '+seconds('trace'),
+    '建模并出图 '+seconds('street')+'　/　复用模型换光 '+seconds('late')][mode];
+  for(const [group,index] of [['cameras',camera],['modes',mode]]){
+    [...$(group).children].forEach((b,i)=>b.setAttribute('aria-pressed',i===index));
+  }
+  $('slide').value=50; setSlide()
+}
+;[...$('cameras').children].forEach((b,i)=>b.onclick=()=>{camera=i;if(camera&&mode===2)mode=0;update()});
+[...$('modes').children].forEach((b,i)=>b.onclick=()=>{mode=i;if(mode===2)camera=0;update()});
+update()
+</script>
+</html>

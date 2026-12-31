@@ -1,0 +1,402 @@
+{
+  "lamp": {
+    "median": {
+      "cold_ms": 92.6642,
+      "set_ms": 1.7187,
+      "hot_ms": 16.943
+    },
+    "trials": [
+      {
+        "cold_ms": 96.3711,
+        "set_ms": 2.1467,
+        "hot_ms": 18.931
+      },
+      {
+        "set_ms": 1.5675,
+        "hot_ms": 16.943,
+        "cold_ms": 89.8465
+      },
+      {
+        "cold_ms": 92.6642,
+        "set_ms": 1.3493,
+        "hot_ms": 14.0465
+      },
+      {
+        "set_ms": 1.9092,
+        "hot_ms": 13.882,
+        "cold_ms": 84.1633
+      },
+      {
+        "cold_ms": 93.1187,
+        "set_ms": 1.7187,
+        "hot_ms": 18.7074
+      }
+    ],
+    "changed": "raise",
+    "rebuilt": [
+      "raise",
+      "shoulder"
+    ],
+    "cache_hits": 3,
+    "speedup": 5.47,
+    "before": 93440,
+    "after": 94080,
+    "primitives": 3,
+    "images": 0,
+    "audit": {
+      "Base": {
+        "boundary": 0,
+        "edges": 46656,
+        "inconsistent_or_nonmanifold": 0
+      },
+      "Collar": {
+        "boundary": 0,
+        "edges": 1536,
+        "inconsistent_or_nonmanifold": 0
+      },
+      "Shade": {
+        "boundary": 0,
+        "edges": 92928,
+        "inconsistent_or_nonmanifold": 0
+      }
+    },
+    "source_sha256": "fd3ab4f885c8c5fd0002a7c2dcf2d10a01b53ce9c43809aa85338ea9e35f5dbc"
+  },
+  "planter": {
+    "median": {
+      "cold_ms": 137.8538,
+      "set_ms": 46.3372,
+      "hot_ms": 77.8355
+    },
+    "trials": [
+      {
+        "cold_ms": 146.2953,
+        "set_ms": 45.1738,
+        "hot_ms": 71.332
+      },
+      {
+        "set_ms": 47.6114,
+        "hot_ms": 82.0168,
+        "cold_ms": 285.6333
+      },
+      {
+        "cold_ms": 136.8793,
+        "set_ms": 46.3372,
+        "hot_ms": 75.3383
+      },
+      {
+        "set_ms": 46.2433,
+        "hot_ms": 77.8355,
+        "cold_ms": 134.5824
+      },
+      {
+        "cold_ms": 137.8538,
+        "set_ms": 53.6106,
+        "hot_ms": 79.3684
+      }
+    ],
+    "changed": "wall",
+    "rebuilt": [
+      "wall"
+    ],
+    "cache_hits": 2,
+    "speedup": 1.77,
+    "before": 89344,
+    "after": 89360,
+    "primitives": 2,
+    "images": 6,
+    "audit": {
+      "Porcelain": {
+        "boundary": 0,
+        "edges": 120960,
+        "inconsistent_or_nonmanifold": 0
+      },
+      "Footring": {
+        "boundary": 0,
+        "edges": 13080,
+        "inconsistent_or_nonmanifold": 0
+      }
+    },
+    "source_sha256": "eb056e126111c613b67ff775f96f00a708e632be3909c30aad4b8a3d4d4bd120"
+  },
+  "sofa": {
+    "median": {
+      "cold_ms": 304.2789,
+      "set_ms": 15.7232,
+      "hot_ms": 174.4486
+    },
+    "trials": [
+      {
+        "cold_ms": 314.6322,
+        "set_ms": 15.1204,
+        "hot_ms": 166.0361
+      },
+      {
+        "set_ms": 27.5606,
+        "hot_ms": 187.3431,
+        "cold_ms": 313.6774
+      },
+      {
+        "cold_ms": 288.6076,
+        "set_ms": 15.7232,
+        "hot_ms": 163.7617
+      },
+      {
+        "set_ms": 15.559,
+        "hot_ms": 174.4486,
+        "cold_ms": 288.4332
+      },
+      {
+        "cold_ms": 304.2789,
+        "set_ms": 16.9931,
+        "hot_ms": 185.8835
+      }
+    ],
+    "changed": "lift",
+    "rebuilt": [
+      "lift"
+    ],
+    "cache_hits": 3,
+    "speedup": 1.74,
+    "before": 612624,
+    "after": 612624,
+    "primitives": 29,
+    "images": 24,
+    "audit": {
+      "LeftSeat": {
+        "boundary": 0,
+        "edges": 51480,
+        "inconsistent_or_nonmanifold": 0
+      },
+      "ForestPillow": {
+        "boundary": 0,
+        "edges": 51480,
+        "inconsistent_or_nonmanifold": 0
+      },
+      "LeftSeatWelt": {
+        "boundary": 0,
+        "edges": 12480,
+        "inconsistent_or_nonmanifold": 0
+      },
+      "LeftSeatThread": {
+        "boundary": 0,
+        "edges": 40800,
+        "inconsistent_or_nonmanifold": 0
+      }
+    },
+    "source_sha256": "3c65e4e6ca02ab3b97f3f42e121b54b6f002a41ed314f23e2a9b210451e7565f"
+  },
+  "pastry": {
+    "median": {
+      "cold_ms": 149.1887,
+      "set_ms": 40.8691,
+      "hot_ms": 66.5456
+    },
+    "trials": [
+      {
+        "cold_ms": 150.0256,
+        "set_ms": 43.3754,
+        "hot_ms": 73.6135
+      },
+      {
+        "set_ms": 40.8691,
+        "hot_ms": 66.5456,
+        "cold_ms": 148.2426
+      },
+      {
+        "cold_ms": 149.1887,
+        "set_ms": 40.6805,
+        "hot_ms": 64.7612
+      },
+      {
+        "set_ms": 39.1399,
+        "hot_ms": 65.6517,
+        "cold_ms": 147.011
+      },
+      {
+        "cold_ms": 152.6769,
+        "set_ms": 49.3788,
+        "hot_ms": 71.4859
+      }
+    ],
+    "changed": "blend",
+    "rebuilt": [
+      "blend"
+    ],
+    "cache_hits": 2,
+    "speedup": 2.24,
+    "before": 136832,
+    "after": 166784,
+    "primitives": 3,
+    "images": 9,
+    "audit": {
+      "Stick": {
+        "boundary": 0,
+        "edges": 47424,
+        "inconsistent_or_nonmanifold": 0
+      },
+      "Glaze": {
+        "boundary": 0,
+        "edges": 129024,
+        "inconsistent_or_nonmanifold": 0
+      }
+    },
+    "source_sha256": "bb55c3aef4f778ed56d0570a651d0d95124fb261521b223c2d3e36dd44d60c2a"
+  },
+  "actor": {
+    "median": {
+      "cold_ms": 46.705,
+      "set_ms": 0.7383,
+      "hot_ms": 23.041
+    },
+    "trials": [
+      {
+        "cold_ms": 46.705,
+        "set_ms": 0.4519,
+        "hot_ms": 20.4291
+      },
+      {
+        "set_ms": 0.8233,
+        "hot_ms": 26.4609,
+        "cold_ms": 52.6381
+      },
+      {
+        "cold_ms": 44.5415,
+        "set_ms": 0.7383,
+        "hot_ms": 23.041
+      },
+      {
+        "set_ms": 0.6939,
+        "hot_ms": 26.0382,
+        "cold_ms": 47.6
+      },
+      {
+        "cold_ms": 42.7827,
+        "set_ms": 0.7677,
+        "hot_ms": 22.7839
+      }
+    ],
+    "changed": "fit",
+    "rebuilt": [
+      "fit"
+    ],
+    "cache_hits": 1,
+    "speedup": 2.03,
+    "before": 43500,
+    "after": 43510,
+    "primitives": 112,
+    "images": 0,
+    "audit": {
+      "Jacket": {
+        "boundary": 0,
+        "edges": 4608,
+        "inconsistent_or_nonmanifold": 0
+      },
+      "Button0": {
+        "boundary": 0,
+        "edges": 735,
+        "inconsistent_or_nonmanifold": 0
+      }
+    },
+    "source_sha256": "b71d6b3e33d8bfdf475f24856043a5b319b8c1dc243ccbfc5a5863534b064d9c",
+    "rig_before": {
+      "bones": 17,
+      "frames": 96,
+      "vertices": 23102,
+      "bound": 79,
+      "leg_error_m": 4.996003610813204e-16,
+      "soles": {
+        "L": {
+          "max_contact_slide_per_frame_m": 4.777675712830387e-07,
+          "max_penetration_m": 1.6391277313232422e-07,
+          "max_support_error_m": 1.6391277313232422e-07,
+          "vertex_pairs": 4162
+        },
+        "R": {
+          "max_contact_slide_per_frame_m": 9.5413986400672e-07,
+          "max_penetration_m": 1.0874991573928128e-07,
+          "max_support_error_m": 1.0874991573928128e-07,
+          "vertex_pairs": 3862
+        },
+        "passed": true,
+        "tolerance_m": 0.0010000000474974513
+      }
+    },
+    "rig_after": {
+      "bones": 17,
+      "frames": 96,
+      "vertices": 23107,
+      "bound": 79,
+      "leg_error_m": 4.996003610813204e-16,
+      "soles": {
+        "L": {
+          "max_contact_slide_per_frame_m": 4.777675712830387e-07,
+          "max_penetration_m": 1.6391277313232422e-07,
+          "max_support_error_m": 1.6391277313232422e-07,
+          "vertex_pairs": 4162
+        },
+        "R": {
+          "max_contact_slide_per_frame_m": 9.5413986400672e-07,
+          "max_penetration_m": 1.0874991573928128e-07,
+          "max_support_error_m": 1.0874991573928128e-07,
+          "vertex_pairs": 3862
+        },
+        "passed": true,
+        "tolerance_m": 0.0010000000474974513
+      }
+    }
+  },
+  "BoxTextured": {
+    "median": {
+      "cold_ms": 20.4028,
+      "set_ms": 0.2996,
+      "hot_ms": 1.2849
+    },
+    "trials": [
+      {
+        "cold_ms": 19.3371,
+        "set_ms": 0.2589,
+        "hot_ms": 1.2431
+      },
+      {
+        "set_ms": 0.2996,
+        "hot_ms": 1.2849,
+        "cold_ms": 20.4028
+      },
+      {
+        "cold_ms": 27.4472,
+        "set_ms": 0.2312,
+        "hot_ms": 1.1076
+      },
+      {
+        "set_ms": 0.4169,
+        "hot_ms": 1.4985,
+        "cold_ms": 16.4002
+      },
+      {
+        "cold_ms": 29.1144,
+        "set_ms": 0.3813,
+        "hot_ms": 1.8577
+      }
+    ],
+    "changed": "neck",
+    "rebuilt": [
+      "neck",
+      "lip"
+    ],
+    "cache_hits": 1,
+    "speedup": 15.88,
+    "before": 12,
+    "after": 36,
+    "primitives": 1,
+    "images": 1,
+    "audit": {
+      "0": {
+        "boundary": 0,
+        "edges": 54,
+        "inconsistent_or_nonmanifold": 0
+      }
+    },
+    "source_sha256": "b510eca2e2ef33f62f9ed57d6e7ce2d10ebb2bdebc4a8e59d347719ba81abdf4"
+  }
+}

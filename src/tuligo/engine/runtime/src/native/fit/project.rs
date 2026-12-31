@@ -10,7 +10,8 @@ fn point(value: &Value) -> Result<V> {
         .ok_or("expected XYZ triple")?;
     Ok(V::new(number(&xyz[0])?, number(&xyz[1])?, number(&xyz[2])?))
 }
-pub(super) struct Camera {
+#[derive(Clone)]
+pub(in crate::native) struct Camera {
     eye: V,
     forward: V,
     right: V,
@@ -83,6 +84,17 @@ impl Camera {
                 + P::new(-field(shot, "shift_x", 0.)?, field(shot, "shift_y", 0.)?) * w as f64,
         })
     }
+    // Sample each original pixel at (i * stride + stride/2) + 0.5.
+    // Compensate for the half-pixel offset of even strides.
+    pub fn subsampled(&self, stride: usize) -> Self {
+        let scale = stride as f64;
+        let offset = (stride / 2) as f64 + 0.5 - scale * 0.5;
+        Self {
+            focal: self.focal / scale,
+            center: (self.center - offset) / scale,
+            ..self.clone()
+        }
+    }
     pub fn key(&self) -> [u64; 15] {
         let mut key = [0; 15];
         for (slot, n) in key.iter_mut().zip(
@@ -99,6 +111,12 @@ impl Camera {
         }
         key
     }
+    // Homogeneous screen coordinates allow clipping before perspective division.
+    pub fn screen(&self, p: V) -> V {
+        let v = p - self.eye;
+        let z = v.dot(self.forward);
+        (self.center * z + P::new(v.dot(self.right), -v.dot(self.up)) * self.focal).extend(z)
+    }
     fn project(&self, p: V) -> Result<(P, f64)> {
         let v = p - self.eye;
         let z = v.dot(self.forward);
@@ -114,14 +132,24 @@ impl Camera {
 }
 
 pub(super) struct Mesh {
-    vertices: Vec<f32>,
+    vertices: Vec<[f32; 3]>,
     spans: Vec<(String, usize, usize)>,
     centers: HashMap<String, V>,
     pub audit: Option<Value>,
 }
 impl Mesh {
+    pub fn skin(part: &Value) -> Result<Self> {
+        let vertices = geometry::fit_skin(part)?;
+        Ok(Self {
+            spans: vec![(String::new(), 0, vertices.len())],
+            centers: HashMap::new(),
+            vertices,
+            audit: None,
+        })
+    }
+
     pub fn read(bytes: &[u8], rules: Option<&Value>, named: bool) -> Result<Self> {
-        let (vertices, _) = geometry::proof_mesh(bytes)?;
+        let vertices = geometry::fit_positions(bytes)?;
         let mut spans = Vec::new();
         let mut centers = HashMap::new();
         let mut audit = None;
@@ -131,7 +159,7 @@ impl Mesh {
             for node in items(&report, "nodes")? {
                 let name = text(node, "name")?;
                 let count =
-                    node["triangles"].as_u64().ok_or("missing triangle count")? as usize * 36;
+                    node["triangles"].as_u64().ok_or("missing triangle count")? as usize * 3;
                 centers.insert(name.to_string(), point(&node["bounds"]["center_m"])?);
                 spans.push((name.to_string(), start, start + count));
                 start += count;
@@ -157,9 +185,12 @@ impl Mesh {
     }
 
     pub fn raster(&self, view: &View) -> Result<Projection> {
+        self.raster_over(view, None)
+    }
+    pub fn raster_over(&self, view: &View, base: Option<&Projection>) -> Result<Projection> {
         let mut proj = Projection {
-            mask: vec![0; view.w * view.h],
-            clipped: false,
+            mask: base.map_or_else(|| vec![0; view.w * view.h], |p| p.mask.clone()),
+            clipped: base.is_some_and(|p| p.clipped),
             landmarks: Vec::new(),
             visible: vec![None; view.checks.visible.len()],
         };
@@ -178,12 +209,9 @@ impl Mesh {
         let mut nearest = vec![0.; view.checks.visible.len()];
         let frame = P::new(view.w as f64, view.h as f64);
         for (name, start, end) in &self.spans {
-            for tri in self.vertices[*start..*end].chunks_exact(36) {
-                let vertex = |i: usize| {
-                    view.camera
-                        .project(V::new(tri[i] as f64, tri[i + 1] as f64, tri[i + 2] as f64))
-                };
-                let ((a, za), (b, zb), (c, zc)) = (vertex(0)?, vertex(12)?, vertex(24)?);
+            for tri in self.vertices[*start..*end].chunks_exact(3) {
+                let vertex = |i: usize| view.camera.project(V::from_array(tri[i].map(f64::from)));
+                let ((a, za), (b, zb), (c, zc)) = (vertex(0)?, vertex(1)?, vertex(2)?);
                 let lo = a.min(b).min(c);
                 let hi = a.max(b).max(c);
                 if lo.min_element() < -1e-4 || (hi - frame).max_element() > 1e-4 {
@@ -227,6 +255,7 @@ impl Mesh {
         Ok(proj)
     }
 }
+#[derive(Clone)]
 pub(super) struct Projection {
     pub mask: Vec<u8>,
     pub clipped: bool,

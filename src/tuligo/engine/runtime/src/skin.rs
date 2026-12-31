@@ -4,6 +4,8 @@ use glam::{IVec3, Vec3};
 use serde_json::Value;
 use std::io::{self, BufRead, Read, Write};
 
+mod feature;
+mod sparse;
 const FAR: f32 = 1.0e6;
 const LIMIT: usize = 32_000_000;
 
@@ -76,8 +78,17 @@ fn bounds(tris: &[Tri]) -> (Vec3, Vec3) {
 }
 
 // Count crossings along X. Half-open ownership gives a shared edge one hit.
-fn crossings(a: Vec3, b: Vec3, c: Vec3, g: Grid, sign: &mut [bool]) {
-    let [a, mut b, mut c] = [a, b, c].map(|p| p.as_dvec3());
+fn crossings(a: Vec3, b: Vec3, c: Vec3, g: Grid, sign: &mut [bool], slice: Option<i32>) {
+    hits([a, b, c], slice, |x, y, z| {
+        sign[g.id(IVec3::new(
+            x.ceil() as i32,
+            y,
+            if slice.is_some() { 0 } else { z },
+        ))] ^= true;
+    });
+}
+fn hits(tri: Tri, slice: Option<i32>, mut emit: impl FnMut(f64, i32, i32)) {
+    let [a, mut b, mut c] = tri.map(|p| p.as_dvec3());
     let edge = |p: glam::DVec3, q: glam::DVec3, y: f64, z: f64| {
         (q.y - p.y) * (z - p.z) - (q.z - p.z) * (y - p.y)
     };
@@ -93,14 +104,13 @@ fn crossings(a: Vec3, b: Vec3, c: Vec3, g: Grid, sign: &mut [bool]) {
     };
     let lo = a.min(b).min(c).ceil().as_ivec3();
     let hi = a.max(b).max(c).floor().as_ivec3();
-    for z in lo.z..=hi.z {
+    for z in slice.map_or(lo.z, |z| lo.z.max(z))..=slice.map_or(hi.z, |z| hi.z.min(z)) {
         for y in lo.y..=hi.y {
             let u = edge(b, c, y as f64, z as f64);
             let v = edge(c, a, y as f64, z as f64);
             let w = edge(a, b, y as f64, z as f64);
             if inside(u, b, c) && inside(v, c, a) && inside(w, a, b) {
-                let x = ((a.x * u + b.x * v + c.x * w) / det.abs()).ceil() as i32;
-                sign[g.id(IVec3::new(x, y, z))] ^= true;
+                emit((a.x * u + b.x * v + c.x * w) / det.abs(), y, z);
             }
         }
     }
@@ -115,7 +125,7 @@ fn distances(tris: &[Tri], g: Grid) -> Result<Vec<f32>, String> {
         if (b - a).cross(c - a).length_squared() <= 1e-23 {
             return Err("Degenerate fusion input face".into());
         }
-        crossings(a, b, c, g, &mut sign);
+        crossings(a, b, c, g, &mut sign, None);
         let lo = (a.min(b).min(c) - 2.).ceil().as_ivec3();
         let hi = (a.max(b).max(c) + 2.).floor().as_ivec3();
         for z in lo.z..=hi.z {
@@ -235,159 +245,8 @@ pub(crate) struct Net {
     pub(crate) xyz: Vec<Vec3>,
     pub(crate) labels: Vec<u32>,
     pub(crate) faces: Vec<[u32; 3]>,
+    pub(crate) stats: Value,
 }
-fn extract(g: Grid, mut d: Vec<f32>, owners: &[u32]) -> Result<Net, String> {
-    let [sx, sy, sz] = g.step;
-    let offset = [0, sx, sy, sy + sx, sz, sz + sx, sz + sy, sz + sy + sx];
-    let corners: [Vec3; 8] =
-        std::array::from_fn(|j| Vec3::new((j & 1) as f32, ((j >> 1) & 1) as f32, (j >> 2) as f32));
-    // Resolve alternating signs on a cell face before emitting any edges.
-    // Prefer the interior for a sub-voxel gap, then discard enclosed air.
-    let mut changed = true;
-    while changed {
-        changed = false;
-        for i in 0..g.n - sz - sy - sx {
-            if d[i].abs() > 2. {
-                continue;
-            }
-            for (a, b) in [(sx, sy), (sy, sz), (sz, sx)] {
-                if (d[i] < 0.) == (d[i + a + b] < 0.)
-                    && (d[i] < 0.) != (d[i + a] < 0.)
-                    && (d[i] < 0.) != (d[i + b] < 0.)
-                {
-                    let (j, k) = if d[i] < 0. {
-                        (i + a, i + b)
-                    } else {
-                        (i, i + a + b)
-                    };
-                    let v = if d[j] < d[k] { j } else { k };
-                    d[v] = -0.05;
-                    changed = true;
-                }
-            }
-            // Opposite isolated corners would give the net vertex two fans.
-            // Remove the thinner air channel, or connect the solid corners
-            // through their shortest two intermediate axial neighbours.
-            let mask = offset
-                .iter()
-                .enumerate()
-                .fold(0u8, |mask, (j, &o)| mask | (((d[i + o] < 0.) as u8) << j));
-            if mask.count_ones() == 6 && mask == mask.reverse_bits() {
-                let j = mask.trailing_ones() as usize;
-                let (a, b) = (i + offset[j], i + offset[j ^ 7]);
-                let v = if d[a] < d[b] { a } else { b };
-                d[v] = -0.05;
-                changed = true;
-            } else if mask.count_ones() == 2 && mask == mask.reverse_bits() {
-                let j = mask.trailing_zeros() as usize;
-                let a = [1, 2, 4]
-                    .into_iter()
-                    .min_by(|x, y| d[i + offset[j ^ x]].total_cmp(&d[i + offset[j ^ y]]))
-                    .unwrap();
-                let b = [1, 2, 4]
-                    .into_iter()
-                    .filter(|&b| b != a)
-                    .min_by(|x, y| d[i + offset[j ^ a ^ x]].total_cmp(&d[i + offset[j ^ a ^ y]]))
-                    .unwrap();
-                d[i + offset[j ^ a]] = -0.05;
-                d[i + offset[j ^ a ^ b]] = -0.05;
-                changed = true;
-            }
-        }
-    }
-    let mut air = vec![false; g.n];
-    let mut stack = vec![0usize];
-    air[0] = true;
-    while let Some(i) = stack.pop() {
-        for s in g.step {
-            for j in [i.wrapping_sub(s), i + s] {
-                // The grid border is known to be air.
-                if j < g.n && !air[j] && d[j] >= 0. {
-                    air[j] = true;
-                    stack.push(j);
-                }
-            }
-        }
-    }
-    for (x, a) in d.iter_mut().zip(air) {
-        if !a && *x >= 0. {
-            *x = -1.;
-        }
-    }
-    let mut ids = vec![u32::MAX; g.n];
-    let mut xyz = Vec::new();
-    let mut labels = Vec::new();
-    let mut faces = Vec::new();
-    let mut neighbors = Vec::new();
-    for z in 1..g.size.z - 1 {
-        for y in 1..g.size.y - 1 {
-            for x in 1..g.size.x - 1 {
-                let p = IVec3::new(x, y, z);
-                let i = g.id(p);
-                if d[i].abs() > 2. {
-                    continue;
-                }
-                let v = offset.map(|o| d[i + o]);
-                if v.iter().all(|t| (*t < 0.) == (v[0] < 0.)) {
-                    continue;
-                }
-                let mut point = Vec3::ZERO;
-                let mut count = 0;
-                let mut near = 0;
-                for j in 0..8 {
-                    if v[j].abs() < v[near].abs() {
-                        near = j;
-                    }
-                    for bit in [1, 2, 4] {
-                        let k = j | bit;
-                        if (v[j] < 0.) != (v[k] < 0.) {
-                            point += corners[j].lerp(corners[k], v[j] / (v[j] - v[k]));
-                            count += 1;
-                        }
-                    }
-                }
-                if xyz.len() > 2_000_000 {
-                    return Err("Too many surface cells".into());
-                }
-                let id = xyz.len() as u32;
-                ids[i] = id;
-                xyz.push(p.as_vec3() + point / count as f32);
-                labels.push(owners[i + offset[near]]);
-                for (bit, u, w) in [(1, sy, sz), (2, sz, sx), (4, sx, sy)] {
-                    if (v[0] < 0.) == (v[bit] < 0.) {
-                        continue;
-                    }
-                    let mut ring = [id, ids[i - u], ids[i - u - w], ids[i - w]];
-                    if ring.contains(&u32::MAX) {
-                        return Err("Fusion surface clipped".into());
-                    }
-                    if v[0] >= 0. {
-                        ring.swap(1, 3);
-                    }
-                    let [a, b, c, e] = ring;
-                    faces.extend([[a, b, c], [a, c, e]]);
-                    neighbors.extend([[a, b], [b, c], [c, e], [e, a]]);
-                }
-            }
-        }
-    }
-    if xyz.is_empty() {
-        return Err("No surface, decrease cell_m".into());
-    }
-    // Relax the quad net, ignoring the arbitrary triangulation diagonal.
-    let mut sums = vec![glam::Vec4::ZERO; xyz.len()];
-    for _ in 0..3 {
-        sums.fill(glam::Vec4::ZERO);
-        for &[a, b] in &neighbors {
-            sums[a as usize] += xyz[b as usize].extend(1.);
-        }
-        for (p, s) in xyz.iter_mut().zip(&sums) {
-            *p = p.lerp(s.truncate() / s.w, 0.47);
-        }
-    }
-    Ok(Net { xyz, labels, faces })
-}
-
 pub fn run() -> Result<(), String> {
     let mut input = io::stdin().lock();
     let mut line = String::new();
@@ -481,7 +340,43 @@ pub(crate) fn fuse(header: &Value, mut input: impl Read) -> Result<Net, String> 
         return Err("Select 2..128 skins".into());
     }
     let origin = low - (Vec3::new(5.31, 5.47, 5.63) + longest) * cell;
-    let g = Grid::new(((high - origin) / cell + longest + 6.).ceil().as_ivec3())?;
+    let extent = ((high - origin) / cell + longest + 6.).ceil();
+    if !extent.is_finite() || !origin.is_finite() {
+        return Err("Non-finite fusion bounds".into());
+    }
+    let size = extent.as_ivec3();
+    let [x, y, z] = size.to_array().map(|x| x as usize);
+    let n = x.saturating_mul(y).saturating_mul(z);
+    if size.min_element() < 3
+        || size.max_element() > 16384
+        || n > 512_000_000
+        || x * y > 2_000_000
+        || y * z > 8_000_000
+    {
+        return Err("Fusion grid out of range. Increase cell_m.".into());
+    }
+    let mode = match header.get("surface") {
+        None => feature::Mode::Smooth,
+        Some(v) => feature::Mode::parse(v.as_str().ok_or("expected surface mode")?)?,
+    };
+    // A large support radius on finely tessellated inputs can make
+    // direct point/triangle tests more expensive than fast sweeping.
+    let support = longest + parts.iter().map(|p| p.radius * 0.25).sum::<f32>();
+    let sparse = match header.get("backend").map(Value::as_str) {
+        None | Some(Some("auto")) => n > LIMIT || (n >= 250_000 && support <= 9.),
+        Some(Some("sparse")) => true,
+        Some(Some("dense")) => false,
+        _ => return Err("fusion backend must be auto, dense or sparse".into()),
+    };
+    let g = if sparse {
+        Grid {
+            size,
+            step: [1, x, x * y],
+            n,
+        }
+    } else {
+        Grid::new(size)?
+    };
     for p in &mut parts {
         for v in p.tris.iter_mut().flatten() {
             *v = (*v - origin) / cell;
@@ -490,8 +385,19 @@ pub(crate) fn fuse(header: &Value, mut input: impl Read) -> Result<Net, String> 
             *c = (*c - origin) / cell;
         }
     }
-    let (d, owners) = field(&parts, g)?;
-    let mut net = extract(g, d, &owners)?;
+    let layers = if sparse {
+        sparse::field(&parts, g)?
+    } else {
+        let (d, owners) = field(&parts, g)?;
+        d.chunks(g.step[2])
+            .zip(owners.chunks(g.step[2]))
+            .map(|(d, o)| sparse::Layer::pack(g, d, o))
+            .collect()
+    };
+    let planes = feature::Constraints::build(g, mode, &parts)?;
+    drop(parts);
+    let mut net = sparse::extract(g, layers, mode, planes)?;
+    net.stats["backend"] = Value::from(if sparse { "sparse" } else { "dense" });
     for v in &mut net.xyz {
         *v = *v * cell + origin;
     }

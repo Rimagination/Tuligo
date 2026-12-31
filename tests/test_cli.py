@@ -27,6 +27,10 @@ class CliTests(unittest.TestCase):
         root = Path(__file__).resolve().parents[1]
         version = tomllib.loads((root / "pyproject.toml").read_text("utf8"))["project"]["version"]
         self.assertEqual(__version__, version)
+        runtime = root / "src/tuligo/engine/runtime"
+        self.assertEqual(tomllib.loads((runtime / "Cargo.toml").read_text("utf8"))["package"]["version"], version)
+        packages = tomllib.loads((runtime / "Cargo.lock").read_text("utf8"))["package"]
+        self.assertEqual([p["version"] for p in packages if p["name"] == "waterframe"], [version])
         code, data = self.invoke("--version")
         self.assertEqual((code, data["version"], data["result"]), (0, version, "Tuligo " + version))
         for folder in ("", ".codex-plugin", ".qoder-plugin"):

@@ -70,7 +70,7 @@ impl Builder {
         let input = g.upload(&src, vk::BufferUsageFlags::STORAGE_BUFFER);
         drop(src);
         let output = g.storage(len as u64);
-        g.submit(|cmd| {
+        g.submit("surface", |cmd| {
             g.d.cmd_bind_pipeline(cmd, vk::PipelineBindPoint::COMPUTE, self.pipeline);
             for ((_, _, s), &(a, b, c)) in work.iter().zip(&blocks) {
                 let mut pc = [0u32; 10];

@@ -1,7 +1,6 @@
 //! Fixed-camera silhouette fitting. Only declared continuous recipe values
-//! change. Every candidate goes through the same native GLB exporter.
+//! change. Rebuild and verify the winning recipe through the native GLB exporter.
 use super::{error, geometry, load, parse, save_json, Options, Result};
-use rayon::prelude::*;
 use serde_json::{json, Value};
 use std::{
     collections::{HashMap, HashSet},
@@ -13,7 +12,9 @@ use std::{
 mod board;
 mod input;
 mod project;
+pub(super) use project::Camera;
 mod score;
+mod search;
 #[cfg(test)]
 mod tests;
 
@@ -101,26 +102,6 @@ impl Job {
         }
         Ok(mesh)
     }
-    fn evaluate(&self, glb: &[u8]) -> Result<Evaluation> {
-        let mesh = self.mesh(glb)?;
-        // Holdout masks, thresholds and probes never influence parameter selection.
-        let scores: Vec<_> = self
-            .views
-            .par_iter()
-            .filter(|v| !v.holdout)
-            .map(|v| {
-                let p = mesh.raster(v).map_err(|e| format!("{}: {e}", v.name))?;
-                Ok(score::score(v, &p))
-            })
-            .collect::<Result<_>>()?;
-        let loss = scores.iter().map(|s| s.loss).sum::<f64>() / scores.len() as f64;
-        let mean_iou = scores.iter().map(|s| s.iou).sum::<f64>() / scores.len() as f64;
-        Ok(Evaluation {
-            scores,
-            loss,
-            mean_iou,
-        })
-    }
 }
 
 struct Search {
@@ -135,8 +116,11 @@ fn optimize(
     rounds: usize,
     limit: usize,
     initial: &[u8],
+    settings: search::Settings,
 ) -> Result<Search> {
-    let mut selected = job.evaluate(initial)?;
+    let (mut evaluator, mut selected) =
+        search::Evaluator::new(job, &recipe, &slots, &settings, initial)?;
+    let mut previous_stride = 0;
     let mut moves = Vec::new();
     let mut trials = Vec::new();
     let mut sweeps = 0;
@@ -153,10 +137,16 @@ fn optimize(
             stop = "exact_match";
             break;
         }
+        let stride = settings.stride(round, rounds);
+        if stride != previous_stride {
+            evaluator.set_level(stride);
+            previous_stride = stride;
+        }
         let prior = trials.len();
         sweeps = round;
         for slot in &mut slots {
             let start = slot.value(&recipe)?;
+            let base = evaluator.base(slot.index);
             let mut choice = start;
             for sign in [-1., 1.] {
                 if trials.len() >= limit {
@@ -166,15 +156,16 @@ fn optimize(
                 if value == start {
                     continue;
                 }
-                let mut trial = json!({"round":round,"part":slot.part,"path":slot.path,"before":start,"value":value});
+                let mut trial = json!({"round":round,"stride":stride,"part":slot.part,"path":slot.path,"before":start,"value":value});
                 slot.set(&mut recipe, value)?;
-                let result = geometry::model(&recipe).and_then(|glb| job.evaluate(&glb));
+                let result = evaluator.try_part(&recipe, slot.index, base.as_ref(), &mut trial);
                 match result {
-                    Ok(candidate) => {
-                        trial["mean_iou"] = json!(candidate.mean_iou);
-                        trial["loss"] = json!(candidate.loss);
-                        if candidate.improves(&selected) {
-                            selected = candidate;
+                    Ok(None) => {}
+                    Ok(Some(candidate)) => {
+                        trial["mean_iou"] = json!(candidate.score.mean_iou);
+                        trial["loss"] = json!(candidate.score.loss);
+                        if candidate.score.improves(&selected) {
+                            selected = evaluator.accept(slot.index, candidate);
                             choice = value;
                         }
                     }
@@ -205,7 +196,7 @@ fn optimize(
             break;
         }
     }
-    let history = json!({"rounds":sweeps,"stop":stop,"moves":moves,"trials":trials});
+    let history = json!({"optimization":evaluator.report(&settings),"rounds":sweeps,"stop":stop,"moves":moves,"trials":trials});
     Ok(Search {
         recipe,
         selected,
@@ -227,8 +218,18 @@ fn execute(plan: &Path, out: &Path) -> Result<Value> {
     let cfg = load(plan.to_str().ok_or("invalid plan path")?)?;
     fields(
         &cfg,
-        &["recipe", "views", "rounds", "max_trials", "adjust", "rules"],
+        &[
+            "recipe",
+            "views",
+            "rounds",
+            "max_trials",
+            "adjust",
+            "rules",
+            "incremental",
+            "pyramid",
+        ],
     )?;
+    let settings = search::Settings::parse(&cfg)?;
     let recipe = input::object(root, &cfg["recipe"])?;
     let rounds = integer(&cfg, "rounds", 6, 0, 32)?;
     let limit = integer(&cfg, "max_trials", 512, 1, 1024)?;
@@ -251,7 +252,7 @@ fn execute(plan: &Path, out: &Path) -> Result<Value> {
         recipe,
         selected,
         history,
-    } = optimize(&job, recipe, slots, rounds, limit, &initial)?;
+    } = optimize(&job, recipe, slots, rounds, limit, &initial, settings)?;
     let edited = serde_json::to_vec_pretty(&recipe).map_err(error)?;
     // Rebuild from exactly the JSON that will be saved. Detect any mismatch
     // between the selected trial and what a downstream user can reproduce.
@@ -268,6 +269,9 @@ fn execute(plan: &Path, out: &Path) -> Result<Value> {
     let mut training = selected.scores.iter();
     let mut report_views = Vec::new();
     let mut failures = Vec::new();
+    if b.audit.as_ref().is_some_and(super::needs_review) {
+        failures.push("geometry/assembly".to_owned());
+    }
     let mut sums = [[0.; 3]; 2];
     let mut boards = Vec::new();
     for (i, (v, before)) in job.views.iter().zip(originals).enumerate() {
@@ -305,7 +309,7 @@ fn execute(plan: &Path, out: &Path) -> Result<Value> {
         "model_sha256":input::digest(&final_glb),"initial_sha256":input::digest(&initial),
         "training":summary(sums[0]),"holdout":summary(sums[1]),"views":report_views,
         "moves":items(&history,"moves")?.len(),"trials":items(&history,"trials")?.len(),"rounds":history["rounds"],"stop":history["stop"],
-        "fixed_cameras":true,"failures":failures,"checks_passed":failures.is_empty(),"review_required":!failures.is_empty(),
+        "optimization":history["optimization"],"fixed_cameras":true,"failures":failures,"checks_passed":failures.is_empty(),"review_required":!failures.is_empty(),
         "geometry_passed":b.audit.as_ref().map(|r|&r["geometry_passed"]),"delivery_allowed":false});
     if let Some(parent) = out.parent() {
         fs::create_dir_all(parent).map_err(error)?;

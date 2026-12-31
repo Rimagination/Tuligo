@@ -1,14 +1,21 @@
 //! Guided radiance cleanup, aerial perspective and output colour. All CPU work is parallel Rust.
+pub(crate) mod aov;
+mod bloom;
 mod river_lights;
+mod scheduler;
+mod wavelet;
+mod workspace;
 use crate::settings::*;
 use glam::{vec3, Vec3};
 use image::{ImageBuffer, Rgb};
 use rayon::prelude::*;
+pub use scheduler::Scheduler;
 use std::{
     fs::File,
     io::{self, BufWriter, Write},
     time::{Duration, Instant},
 };
+pub use workspace::{Stats, Workspace};
 pub type Layers = (Vec<Vec3>, Vec<f32>, Vec<Vec3>, Vec<Vec3>);
 
 // Camera-space film offsets. Y points up, unlike the output pixel rows.
@@ -34,6 +41,10 @@ pub struct Shutter {
 }
 impl Shutter {
     pub fn read(camera: &serde_json::Value) -> Option<Self> {
+        camera.get("shutter_deg")?;
+        Self::scaled(camera, knob("ray_scale", 1.))
+    }
+    fn scaled(camera: &serde_json::Value, scale: f32) -> Option<Self> {
         let angle = camera["shutter_deg"].as_f64()? as f32;
         let basis = |c: &serde_json::Value| {
             let eye = Vec3::from_array(crate::model::array(&c["eye_m"], [0.; 3]).map(|v| v as f32));
@@ -64,7 +75,7 @@ impl Shutter {
             shift: sensor_shift(camera),
             previous_shift: sensor_shift(&camera["motion_from"]),
             fraction: angle / 360.,
-            scale: knob("ray_scale", 1.),
+            scale,
         })
     }
     fn integrate(self, w: usize, h: usize, src: &[Vec3], range: &[f32]) -> Vec<Vec3> {
@@ -159,6 +170,10 @@ pub struct Focus {
 }
 impl Focus {
     pub fn read(camera: &serde_json::Value) -> Option<Self> {
+        camera.get("focus_m")?;
+        Self::scaled(camera, knob("ray_scale", 1.))
+    }
+    fn scaled(camera: &serde_json::Value, scale: f32) -> Option<Self> {
         let distance = camera["focus_m"].as_f64()? as f32;
         let n = camera["f_stop"].as_f64()? as f32;
         let f = camera["lens_mm"].as_f64()? as f32 * 0.001;
@@ -169,7 +184,7 @@ impl Focus {
             sensor_over_focal: sensor / f,
             shift: sensor_shift(camera),
             radius_factor: 0.5 * f * f / (sensor * n * (distance - f)),
-            scale: knob("ray_scale", 1.),
+            scale,
         })
     }
     fn radius(self, width: f32, z: f32) -> f32 {
@@ -249,7 +264,7 @@ fn z(a: f32) -> f32 {
         v
     }
 }
-// This image exists only inside one proof session. No disk cache, no display transform.
+// Only explicit EXR requests persist the linear image before display operations.
 pub struct Linear {
     pixels: Vec<Vec3>,
     depth: Vec<f32>,
@@ -343,127 +358,57 @@ pub fn compare_oidn(
     finish(w, h, &frame, &format!("{name}-oidn"), post);
     times
 }
-pub fn develop(w: usize, h: usize, passes: Layers, spp: u32) -> Linear {
+// Leave several independent tiles per worker available for stealing even
+// when Rayon initially assigns a wide stripe to a descheduled thread.
+fn tile_pixels(pixels: usize) -> usize {
+    pixels
+        .div_ceil(rayon::current_num_threads() * 8)
+        .clamp(4096, 32768)
+}
+pub fn develop(
+    w: usize,
+    h: usize,
+    passes: Layers,
+    spp: u32,
+    ws: &mut Workspace,
+    stats: &mut Stats,
+) -> Linear {
+    stats.begin();
     let (mut raw, mut dep, normal, albedo) = passes;
-    let n = raw.len();
     let start = std::time::Instant::now();
     raw.par_iter_mut()
-        .for_each(|p| *p = p.max(Vec3::ZERO).min(Vec3::splat(70.)));
+        .zip(dep.par_iter_mut())
+        .with_min_len(2048)
+        .with_max_len(tile_pixels(w * h))
+        .for_each(|(p, d)| {
+            *p = p.max(Vec3::ZERO).min(Vec3::splat(70.));
+            *d = z(*d);
+        });
     let sample = raw;
-    let mut src = sample.clone();
+    let mut src = stats.buffer(&mut ws.scratch, sample.len());
+    stats.mark("prepare");
     let quality = (96. / spp as f32).sqrt().clamp(0.42, 2.3);
     // Remove isolated path spikes before the edge-aware wavelet passes.
-    src.par_iter_mut().enumerate().for_each(|(i, out)| {
-        let x = i % w;
-        let y = i / w;
-        if x < 1 || x + 1 == w || y < 1 || y + 1 == h {
-            return;
-        }
-        let mut top = 0f32;
-        let mut second = 0f32;
-        for j in [
-            i - w - 1,
-            i - w,
-            i - w + 1,
-            i - 1,
-            i + 1,
-            i + w - 1,
-            i + w,
-            i + w + 1,
-        ] {
-            let l = luma(sample[j]);
-            second = second.max(top.min(l));
-            top = top.max(l);
-        }
-        let lum = luma(*out);
-        if lum > 1.58 * second + 0.019 {
-            let mut med = [0f32; 8];
-            for (k, j) in [
-                i - w - 1,
-                i - w,
-                i - w + 1,
-                i - 1,
-                i + 1,
-                i + w - 1,
-                i + w,
-                i + w + 1,
-            ]
-            .into_iter()
-            .enumerate()
-            {
-                med[k] = luma(sample[j]);
-            }
-            med.sort_unstable_by(f32::total_cmp);
-            let cap = if top < 2.5 * med[4] + 0.02 {
-                1.16 * med[4] + 0.007
-            } else {
-                (1.3 * second + 0.008).max(0.36 * top)
-            };
-            *out *= cap.min(lum) / lum;
-        }
-    });
-    drop(sample);
-    let mut dst = vec![Vec3::ZERO; n];
+    wavelet::despike(w, h, &sample, &mut src);
+    stats.mark("despike");
+    // Every wavelet pass overwrites its full output, including the border.
+    let mut dst = sample;
     for step in [1usize, 2, 4] {
-        dst.par_iter_mut().enumerate().for_each(|(i, out)| {
-            let x = i % w;
-            let y = i / w;
-            let s = src[i];
-            *out = s;
-            if x < step || x + step >= w || y < step || y + step >= h {
-                return;
-            }
-            let l = luma(s);
-            let a = albedo[i];
-            let n = normal[i];
-            let d = z(dep[i]);
-            let st = w * step;
-            let water = (a.x < 0.021 && a.y > 0.033 && a.z > 0.024 && n.y > 0.95)
-                || a == vec3(0.024, 0.067, 0.081);
-            let sigma = (0.011 + 0.19 * l) * quality / (step as f32).sqrt();
-            let mut c = 1.5 * s;
-            let mut sum = 1.5;
-            for (j, k) in [
-                (i - step, 1.),
-                (i + step, 1.),
-                (i - st, 1.),
-                (i + st, 1.),
-                (i - st - step, 0.6),
-                (i + st - step, 0.6),
-                (i + st + step, 0.6),
-                (i - st + step, 0.6),
-            ] {
-                let t = src[j];
-                let q = (l - luma(t)) / sigma;
-                let dz = (d - z(dep[j])) / (0.012 * d * step as f32 + 0.035);
-                let diff = 105. * (a - albedo[j]).length_squared()
-                    + (if water { 2000. } else { 15. }) * (n - normal[j]).length_squared()
-                    + q * q * 0.64
-                    + dz * dz;
-                let weight = k / (1. + diff * (1. + 0.45 * diff));
-                sum += weight;
-                c += weight * t;
-            }
-            *out = s.lerp(
-                c / sum,
-                if water {
-                    0.28
-                } else if step == 1 {
-                    0.96
-                } else if step == 2 {
-                    0.78
-                } else {
-                    0.46
-                },
-            );
-        });
+        wavelet::pass(w, h, &src, &mut dst, &normal, &albedo, &dep, quality, step);
         std::mem::swap(&mut dst, &mut src);
+        stats.mark(match step {
+            1 => "wavelet_1",
+            2 => "wavelet_2",
+            _ => "wavelet_4",
+        });
     }
-    drop(normal);
-    drop(albedo);
+    // Only retain the backing allocations. The next read overwrites all lanes.
+    ws.normal = normal;
+    ws.normal.clear();
+    ws.albedo = albedo;
+    ws.albedo.clear();
 
-    drop(dst);
-    dep.par_iter_mut().for_each(|d| *d = z(*d));
+    ws.scratch = dst;
     let depth = dep;
     println!("Denoise {:.4}s", start.elapsed().as_secs_f64());
     Linear { pixels: src, depth }
@@ -542,10 +487,64 @@ fn detail_keeps_flat_fields_extrema_and_chromaticity() {
     assert_eq!(detail(&p, 0, 3, 1.), p[0]);
 }
 
-pub fn finish(w: usize, h: usize, linear: &Linear, name: &str, post: &Post) -> (f64, f64) {
+fn finish(w: usize, h: usize, linear: &Linear, name: &str, post: &Post) -> (f64, f64) {
+    finish_cached(
+        w,
+        h,
+        linear,
+        name,
+        post,
+        &mut Workspace::default(),
+        &mut Stats::default(),
+    )
+}
+pub fn finish_cached(
+    w: usize,
+    h: usize,
+    linear: &Linear,
+    name: &str,
+    post: &Post,
+    ws: &mut Workspace,
+    stats: &mut Stats,
+) -> (f64, f64) {
+    let right = shot()["sun_from_right"].as_bool().unwrap_or(false);
+    let path = format!("{name}.png");
+    finish_to(
+        w,
+        h,
+        linear,
+        post,
+        ws,
+        stats,
+        right,
+        std::path::Path::new(&path),
+        false,
+    )
+    .unwrap()
+}
+
+fn finish_to(
+    w: usize,
+    h: usize,
+    linear: &Linear,
+    post: &Post,
+    ws: &mut Workspace,
+    stats: &mut Stats,
+    right: bool,
+    path: &std::path::Path,
+    exclusive: bool,
+) -> io::Result<(f64, f64)> {
+    stats.begin();
     let start = std::time::Instant::now();
     let n = linear.pixels.len();
-    let mut dst = vec![Vec3::ZERO; n];
+    // Materialize the intermediate film only when a following operation
+    // reads neighbouring radiance. Typical stills use a single row pass.
+    let spatial = post.lens.is_some() || post.motion.is_some() || post.bloom != 0.;
+    let mut dst = if spatial {
+        stats.buffer(&mut ws.scratch, n)
+    } else {
+        Vec::new()
+    };
     let exposure = post.exposure;
     let bloom = post.bloom;
     let haze = post.haze;
@@ -553,16 +552,18 @@ pub fn finish(w: usize, h: usize, linear: &Linear, name: &str, post: &Post) -> (
     let sat = post.saturation;
     let shoulder = post.shoulder;
     let curve_light = |k: f32| {
+        if k <= 0.86 {
+            return k;
+        }
         let v = (k - 0.86).max(0.);
         k + shoulder * (0.145 * (1. - (-v / 0.145).exp()) - v)
     };
-    let right = shot()["sun_from_right"].as_bool().unwrap_or(false);
     let glare = post.glare;
     let sky = post.sky;
     let bank = post.scatter;
     let far_mist = post.far_mist;
     let air_warm = post.air;
-    dst.par_iter_mut().enumerate().for_each(|(i, out)| {
+    let shade = |i: usize| {
         let d = linear.depth[i];
         let u = if right {
             (i % w) as f32 / w as f32
@@ -575,6 +576,9 @@ pub fn finish(w: usize, h: usize, linear: &Linear, name: &str, post: &Post) -> (
             radiance += lights.sample(i % w, i / w, d);
         }
         let mut x = (radiance * vec3(1.008, 1., 1.025) * exposure * 0.957).powf(1.005);
+        if d < 15000. && (d <= 121. || (haze == 0. && far_mist <= 0.)) && (glare == 0. || !right) {
+            return x;
+        }
         let fog = 1. - (-haze * (d - 121.).max(0.).powf(0.977)).exp();
         let fog = if far_mist > 0. {
             1. - (1. - fog) * (-far_mist * (d - 1580.).max(0.) * 0.001).exp()
@@ -606,114 +610,94 @@ pub fn finish(w: usize, h: usize, linear: &Linear, name: &str, post: &Post) -> (
             * (-((u - 1.03) / 0.18).powi(2) - (v / 0.41).powi(2)).exp()
             * vec3(0.19, 0.103, 0.034)
             * (if d > 450. { 1. } else { 0.64 });
-        *out = x;
-    });
+        x
+    };
+    dst.par_iter_mut()
+        .with_min_len(1024)
+        .with_max_len(tile_pixels(w * h))
+        .enumerate()
+        .for_each(|(i, out)| *out = shade(i));
     if let Some(lens) = post.lens {
         dst = lens.develop(w, h, &dst, &linear.depth);
     }
     if let Some(motion) = post.motion {
         dst = motion.integrate(w, h, &dst, &linear.depth);
     }
-    let glow = if bloom != 0. {
-        // Clamp once per pixel, then convolve independent adjacent columns together.
-        // Keep both the old left-to-right reduction and its edge normalization.
-        let mut src: Vec<_> = dst
-            .par_iter()
-            .map(|c| (*c - 1.25).clamp(Vec3::ZERO, Vec3::splat(4.)))
-            .collect();
-        let mut blur = vec![Vec3::ZERO; n];
-        let radius = (w / 200).max(2);
-        for axis in [1, w] {
-            let (input, output) = if axis == 1 {
-                (&src, &mut blur)
-            } else {
-                (&blur, &mut src)
-            };
-            let high = if axis == 1 { w } else { h };
-            output.par_chunks_mut(w).enumerate().for_each(|(y, row)| {
-                const W: usize = 8;
-                let mut x = 0;
-                while x < w {
-                    let l = if axis == 1 { x } else { y };
-                    let start = l.saturating_sub(radius);
-                    let end = (l + radius).min(high - 1);
-                    let first = y * w + x - l * axis;
-                    let mut norm = 0f32;
-                    if x + W <= w && (axis != 1 || (x >= radius && x + W + radius <= w)) {
-                        let mut sum = [Vec3::ZERO; W];
-                        for j in start..=end {
-                            let q = (radius + 1 - j.abs_diff(l)) as f32;
-                            let k = first + j * axis;
-                            let group = &input[k..k + W];
-                            for i in 0..W {
-                                sum[i] += group[i] * q;
-                            }
-                            norm += q;
-                        }
-                        for i in 0..W {
-                            row[x + i] = sum[i] / norm;
-                        }
-                        x += W;
-                    } else {
-                        let mut sum = Vec3::ZERO;
-                        for j in start..=end {
-                            let q = (radius + 1 - j.abs_diff(l)) as f32;
-                            sum += input[first + j * axis] * q;
-                            norm += q;
-                        }
-                        row[x] = sum / norm;
-                        x += 1;
-                    }
-                }
-            });
-        }
-        Some(src)
-    } else {
-        None
-    };
-    let data: Vec<u16> = dst
-        .par_iter()
+    if spatial {
+        stats.mark("shade_optics");
+    }
+    let active = bloom != 0. && bloom::filter(w, h, &dst, ws, stats);
+    let glow = active.then_some(&ws.bright);
+    let mut data = stats.buffer(&mut ws.rgb, n * 3);
+    // Expensive sky, optics and surface pixels need not be evenly distributed.
+    // Feed small independent tiles to the next free worker.
+    let tile_size = tile_pixels(n) / 2;
+    data.par_chunks_mut(3 * tile_size)
+        .with_max_len(1)
         .enumerate()
-        .flat_map_iter(|(i, x)| {
-            let color = glow.as_ref().map_or(*x, |src| *x + bloom * src[i]);
-            let mut y = curve(color * vec3(1.013, 0.988, 0.976));
-            y = Vec3::from_array(y.to_array().map(curve_light));
-            y = Vec3::splat(luma(y))
-                .lerp(y, sat)
-                .clamp(Vec3::ZERO, Vec3::ONE)
-                .powf(contrast / 2.21);
-            if post.optics > 0. {
-                y = crate::patina::lens(y, i, w, h, post.optics);
+        .for_each(|(tile, pixels)| {
+            for (offset, rgb) in pixels.chunks_exact_mut(3).enumerate() {
+                let i = tile * tile_size + offset;
+                let x = if spatial { dst[i] } else { shade(i) };
+                let color = glow.as_ref().map_or(x, |src| x + bloom * src[i]);
+                let mut y = curve(color * vec3(1.013, 0.988, 0.976));
+                if shoulder != 0. {
+                    y = Vec3::from_array(y.to_array().map(curve_light));
+                }
+                y = Vec3::splat(luma(y))
+                    .lerp(y, sat)
+                    .clamp(Vec3::ZERO, Vec3::ONE)
+                    .powf(contrast / 2.21);
+                if post.optics > 0. {
+                    y = crate::patina::lens(y, i, w, h, post.optics);
+                }
+                rgb.copy_from_slice(&y.to_array().map(|k| (k * 65535. + 0.5) as u16));
             }
-            y.to_array().map(|k| (k * 65535. + 0.5) as u16)
-        })
-        .collect();
-    println!("Film {:0.3}s", start.elapsed().as_secs_f64());
-    drop(glow);
-    drop(dst);
+        });
+    if !exclusive {
+        println!("Film {:0.3}s", start.elapsed().as_secs_f64());
+    }
+    stats.mark(if spatial { "tone" } else { "shade_tone" });
+    if spatial {
+        ws.scratch = dst;
+    }
     let img = ImageBuffer::<Rgb<u16>, _>::from_vec(w as u32, h as u32, data).unwrap();
     let delivery = post.output_width as u32;
-    let img = if delivery > 0 && delivery < w as u32 {
+    let resized = (delivery > 0 && delivery < w as u32).then(|| {
         image::imageops::resize(
             &img,
             delivery,
             (delivery as f64 * h as f64 / w as f64).round() as u32,
             image::imageops::FilterType::Lanczos3,
         )
-    } else {
-        img
-    };
+    });
+    if resized.is_some() {
+        stats.mark("resize");
+    }
+    let output = resized.as_ref().unwrap_or(&img);
     let t = Instant::now();
-    let file = File::create(format!("{name}.png")).unwrap();
+    let file = if exclusive {
+        File::create_new(path)?
+    } else {
+        File::create(path)?
+    };
     let mut sink = PngFile {
         file,
         io: t.elapsed(),
     };
     {
         let mut writer = BufWriter::with_capacity(1 << 20, &mut sink);
-        img.write_with_encoder(image::codecs::png::PngEncoder::new(&mut writer))
-            .unwrap();
-        writer.flush().unwrap();
+        ws.png.measure = stats.enabled();
+        crate::parallel_png::film_cached(
+            &mut writer,
+            output.width() as usize,
+            output.height() as usize,
+            output.as_raw(),
+            &mut ws.png,
+        )?;
+        writer.flush()?;
     }
-    ((t.elapsed() - sink.io).as_secs_f64(), sink.io.as_secs_f64())
+    stats.png(&ws.png);
+    ws.rgb = img.into_raw();
+    Ok(((t.elapsed() - sink.io).as_secs_f64(), sink.io.as_secs_f64()))
 }

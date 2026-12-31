@@ -58,6 +58,7 @@ fn two_calibrated_views_improve_and_holdout_cannot_drive_search() {
     let out = root.join("out");
     let report = execute(&path, &out).unwrap();
     assert_eq!(report["moves"], 2);
+    assert_eq!(report["optimization"]["fallback"], "named_probes");
     for v in &report["views"].as_array().unwrap()[..2] {
         assert!(number(&v["after"]["iou"]).unwrap() > 0.97);
         assert!(number(&v["after"]["iou"]).unwrap() > number(&v["before"]["iou"]).unwrap() + 0.18);
@@ -158,6 +159,7 @@ fn legacy_mask_is_locked_and_geometry_constraints_limit_motion() {
     let result = execute(&root.join("plan.json"), &root.join("output")).unwrap();
     assert_eq!(result["moves"], 0);
     assert_eq!(result["geometry_passed"], true);
+    assert_eq!(result["optimization"]["fallback"], "geometry_rules");
     let mut conflict = plan.clone();
     conflict["views"][0]["shot"] = camera([4., 0., 0.]);
     assert!(input::views(&conflict, &root).is_err());
@@ -167,4 +169,114 @@ fn legacy_mask_is_locked_and_geometry_constraints_limit_motion() {
     )
     .unwrap();
     assert!(input::views(&plan, &root).is_err());
+}
+
+#[test]
+fn overlapping_layers_and_pyramid_match_full_search() {
+    let root = tmp();
+    let mut recipe = seed();
+    recipe["parts"][0]["origin"] = json!([-0.36, 0., 0.]);
+    let mut second = recipe["parts"][0].clone();
+    second["name"] = json!("right");
+    second["origin"] = json!([0.36, 0., 0.]);
+    recipe["parts"].as_array_mut().unwrap().extend([
+        second,
+        json!({"name":"fixed","kind":"oval","origin":[0.,0.,-0.55],"material":"Marble","params":{"radii":[0.3,0.3,0.2]}})
+    ]);
+    // Independent target from two overlapping spheres. Odd dimensions and
+    // shifted centres exercise the coarse-camera pixel phase.
+    let (w, h) = (325, 263);
+    let front = GrayImage::from_fn(w, h, |x, y| {
+        let (u, v) = (
+            (x as f64 + 0.5 - w as f64 / 2.) / w as f64,
+            (h as f64 / 2. - y as f64 - 0.5) / w as f64,
+        );
+        let hit = [-0.36, 0.36].iter().any(|&a| {
+            let d = 4. + a * u;
+            d * d >= (16. + a * a - 0.6 * 0.6) * (1. + u * u + v * v)
+        });
+        Luma([if hit { 255u8 } else { 0 }])
+    });
+    front.save(root.join("front.png")).unwrap();
+    let mut slot = radius(0);
+    slot["part"] = json!("right");
+    let mut plan = json!({"recipe":recipe,"views":[{"mask":"front.png","shot":camera([0.,-4.,0.])}],
+        "rounds":6,"adjust":[radius(0),slot],"incremental":false});
+    let file = root.join("plan.json");
+    save_json(&file, &plan).unwrap();
+    let full = execute(&file, &root.join("full")).unwrap();
+    let mut single = plan.clone();
+    single["adjust"].as_array_mut().unwrap().pop();
+    let full_one = root.join("full_one.json");
+    save_json(&full_one, &single).unwrap();
+    let whole = execute(&full_one, &root.join("whole_one")).unwrap();
+    single["incremental"] = json!(true);
+    single["pyramid"] = json!([4, 2, 1]);
+    let local_one = root.join("local_one.json");
+    save_json(&local_one, &single).unwrap();
+    let projected = execute(&local_one, &root.join("projected_one")).unwrap();
+    assert_eq!(projected["model_sha256"], whole["model_sha256"]);
+    assert_eq!(projected["views"], whole["views"]);
+    let original = geometry::model(&plan["recipe"]).unwrap();
+    let mesh = project::Mesh::read(&original, None, false).unwrap();
+    let views = input::views(&plan, &root).unwrap();
+    let view = &views[0];
+    let mask = mesh.raster(view).unwrap().mask;
+    for stride in [2, 4, 8] {
+        let level = search::Reduced::new(view, stride).unwrap();
+        assert_eq!(
+            mesh.raster(&level.view).unwrap().mask,
+            search::sample(&mask, view.w, stride)
+        );
+    }
+    plan["incremental"] = json!(true);
+    let file = root.join("local.json");
+    save_json(&file, &plan).unwrap();
+    let local = execute(&file, &root.join("local")).unwrap();
+    assert_eq!(local["model_sha256"], full["model_sha256"]);
+    assert_eq!(local["views"], full["views"]);
+    assert_eq!(
+        local["optimization"]["reused_parts"].as_u64().unwrap(),
+        2 * local["trials"].as_u64().unwrap()
+    );
+    assert_eq!(local["optimization"]["whole_builds"], 0);
+    plan["pyramid"] = json!([4, 2, 1]);
+    let file = root.join("fast.json");
+    save_json(&file, &plan).unwrap();
+    let fast = execute(&file, &root.join("fast")).unwrap();
+    assert_eq!(fast["model_sha256"], full["model_sha256"]);
+    assert!(fast["optimization"]["screened_out"].as_u64().unwrap() > 0);
+    assert_eq!(
+        fast["optimization"]["full_trials"].as_u64().unwrap()
+            + fast["optimization"]["screened_out"].as_u64().unwrap(),
+        fast["trials"].as_u64().unwrap()
+    );
+    assert!(
+        number(&fast["training"]["after_iou"]).unwrap()
+            > number(&fast["training"]["before_iou"]).unwrap()
+    );
+    let history = parse(&fs::read(root.join("fast/history.json")).unwrap()).unwrap();
+    assert_eq!(
+        history["trials"].as_array().unwrap().last().unwrap()["stride"],
+        1
+    );
+}
+
+#[test]
+fn pyramid_validation_and_round_budget() {
+    for p in [
+        json!([]),
+        json!([1, 2]),
+        json!([4, 4, 1]),
+        json!([8, 2]),
+        json!([3, 1]),
+        json!(false),
+    ] {
+        assert!(search::Settings::parse(&json!({"pyramid":p})).is_err());
+    }
+    assert!(search::Settings::parse(&json!({"incremental":0})).is_err());
+    let settings = search::Settings::parse(&json!({"pyramid":[4,2,1]})).unwrap();
+    assert_eq!(settings.stride(1, 1), 1);
+    assert_eq!(settings.stride(1, 2), 2);
+    assert_eq!(settings.stride(2, 2), 1);
 }

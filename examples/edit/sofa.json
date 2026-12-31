@@ -1,0 +1,6 @@
+{"schema":"tuligo.edit/1","nodes":[
+  {"id":"lift","primitive":"LeftSeat","op":"brush","center_m":[-0.38,-0.335,0.465],"radius_m":0.245,"delta_m":[0,0,-0.089]},
+  {"id":"pillow","primitive":"ForestPillow","op":"brush","center_m":[-0.495,-0.02,0.66],"radius_m":0.137,"delta_m":[0,0.057,0]},
+  {"id":"leftseatwelt","primitive":"LeftSeatWelt","op":"brush","center_m":[-0.38,-0.335,0.465],"radius_m":0.245,"delta_m":[0,0,-0.089]},
+  {"id":"leftseatthread","primitive":"LeftSeatThread","op":"brush","center_m":[-0.38,-0.335,0.465],"radius_m":0.245,"delta_m":[0,0,-0.089]}
+]}

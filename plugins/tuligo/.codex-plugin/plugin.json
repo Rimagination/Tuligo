@@ -1,6 +1,6 @@
 {
   "name": "tuligo",
-  "version": "0.2.1",
+  "version": "0.3.0",
   "description": "Create and revise models, stills and short films. Plan shot timing, preview motion and verify dimensions.",
   "author": { "name": "Tuligo contributors" },
   "keywords": ["engineering", "3d", "glb", "rendering", "validation"],

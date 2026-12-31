@@ -409,6 +409,54 @@ impl Stream {
 
 // Smooth only shared vertex indices in one primitive. Never merge coincident
 // vertices across material seams or average normals across a sharp crease.
+// GLB shares vertices to keep the mesh watertight. Split the shading
+// normals only in the render buffer, so an adjacent wall cannot round a
+// sharp edge. Both CPU proofs and Waterframe use the same corner rule.
+pub(crate) fn crease_normals(ids: &[u32], n: usize, point: impl Fn(usize) -> Vec3) -> Vec<Vec3> {
+    let mut head = vec![u32::MAX; n];
+    let mut prev = Vec::with_capacity(ids.len());
+    let mut faces = Vec::with_capacity(ids.len() / 3);
+    for (i, tri) in ids.chunks_exact(3).enumerate() {
+        let [a, b, c] = [0, 1, 2].map(|j| point(i * 3 + j));
+        let area = (b - a).cross(c - a);
+        faces.push((area, area.normalize_or_zero()));
+        for &v in tri {
+            let h = &mut head[v as usize];
+            prev.push(*h);
+            *h = prev.len() as u32 - 1;
+        }
+    }
+    let limit = 30f32.to_radians().cos();
+    ids.iter()
+        .enumerate()
+        .map(|(i, &v)| {
+            let normal = faces[i / 3].1;
+            let mut sum = Vec3::ZERO;
+            let mut k = head[v as usize];
+            // Unusually large fans stay flat instead of quadratic work.
+            for _ in 0..64 {
+                if k == u32::MAX {
+                    return sum.normalize_or(normal);
+                }
+                let (area, n) = faces[k as usize / 3];
+                if n.dot(normal) >= limit {
+                    sum += area;
+                }
+                k = prev[k as usize];
+            }
+            normal
+        })
+        .collect()
+}
+
+#[test]
+fn feature_corners_are_sharp_without_splitting_topology() {
+    let p = [Vec3::ZERO, Vec3::X, Vec3::Y, Vec3::Z];
+    let ids = [0, 1, 2, 0, 2, 3];
+    let n = crease_normals(&ids, 4, |i| p[ids[i] as usize]);
+    assert_eq!(n, [Vec3::Z, Vec3::Z, Vec3::Z, Vec3::X, Vec3::X, Vec3::X]);
+}
+
 fn smooth(normals: &mut [Vec3], indices: &[u32], n: usize, degrees: f32) {
     assert!(degrees > 0. && degrees <= 90.);
     let limit = degrees.to_radians().cos();
@@ -603,7 +651,10 @@ fn append_selected(
             let skin = (p["extras"]["tuligo_smooth"] == true
                 || p["extras"]["tuligo_surface"].is_array())
                 && degrees.is_none();
-            if (embedded || skin || (gltf && degrees.is_none()))
+            if p["extras"]["tuligo_crease"] == true && degrees.is_none() {
+                let normals = crease_normals(&faces, v.len(), |i| model.v[start + i]);
+                model.n[start..].copy_from_slice(&normals);
+            } else if (embedded || skin || (gltf && degrees.is_none()))
                 && p["attributes"]["NORMAL"].is_u64()
             {
                 let normals = xyz(j, binary, &p["attributes"]["NORMAL"]);

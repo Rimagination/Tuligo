@@ -1,4 +1,63 @@
 use super::*;
+#[test]
+fn fitted_suit_and_bare_feet_keep_contact() {
+    for (outfit, h) in [("suit", 1.63), ("sport", 1.95)] {
+        let mut job = geometry::human::example().unwrap();
+        job["model"]["human"] = json!({"outfit":outfit,"height_m":h,"heads":7.5,"build":1.1});
+        let bytes = geometry::model(&job["model"]).unwrap();
+        let (mesh, take) = prepare(&job, bytes, 10).unwrap();
+        let take = take.unwrap();
+        assert_eq!(take.report["bones"].as_array().unwrap().len(), 47);
+        assert_eq!(
+            take.report["sole_check"]["passed"], true,
+            "{}",
+            take.report["sole_check"]
+        );
+        assert_eq!(take.report["gait"]["frames"], 96);
+        assert!(geometry::inspect(&mesh, None).is_ok());
+    }
+}
+#[test]
+fn left_index_flex_moves_only_left_hand() {
+    let mut job = geometry::human::example().unwrap();
+    job["model"]["human"] = json!({"outfit":"sport"});
+    job["video"] = json!({"fps":24,"keyframes":[{"frame":0,
+        "joints":{"finger2-1.L":{"rotation_deg":[0,0,0]},"finger2-2.L":{"rotation_deg":[0,0,0]}}},{"frame":10,
+        "joints":{"finger2-1.L":{"rotation_deg":[37,0,0]},"finger2-2.L":{"rotation_deg":[32,0,0]}}}]});
+    let data = geometry::model(&job["model"]).unwrap();
+    let open = prepare(&job, data.clone(), 0).unwrap().0;
+    let closed = prepare(&job, data, 10).unwrap().0;
+    let buf = |bytes: &[u8]| {
+        let asset = geometry::Buffer::parse(bytes).unwrap();
+        asset.doc["meshes"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|m| {
+                let acc = asset
+                    .accessor(&m["primitives"][0]["attributes"]["POSITION"], 3)
+                    .unwrap();
+                (
+                    m["name"].as_str().unwrap().to_owned(),
+                    (0..acc.count)
+                        .map(|i| Vec3::from(acc.values::<3>(i)))
+                        .collect::<Vec<_>>(),
+                )
+            })
+            .collect::<BTreeMap<_, _>>()
+    };
+    let after = buf(&closed);
+    let mut changed = 0;
+    for (name, src) in buf(&open) {
+        for (a, b) in src.iter().zip(&after[&name]) {
+            if a.distance(*b) > 1e-5 {
+                assert_eq!(name, "Hand.L");
+                changed += 1;
+            }
+        }
+    }
+    assert!(changed > 40 && changed < 800, "{changed}");
+}
 
 fn project() -> Value {
     json!({"model":{"metres_per_unit":1,"parts":[{"kind":"box","name":"Bar","origin":[1,0,0],"params":{"size":[0.2,0.2,1.0]},"material":"Marble"}]},

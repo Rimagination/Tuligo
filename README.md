@@ -11,19 +11,15 @@
 
 [快速开始](#快速开始) · [案例图库](#案例图库) · [性能实测](./docs/benchmarks/README.md) · [运行条件](#运行条件)
 
-[下载 **0.2.1**](https://github.com/Rimagination/Tuligo/releases/tag/v0.2.1) · [更新日志](./CHANGELOG.md) · [接入 Codex / Qoder](./docs/guides/agent.md) · [Apache-2.0](./LICENSE)
+[下载 **0.3.0**](https://github.com/Rimagination/Tuligo/releases/tag/v0.3.0) · [更新日志](./CHANGELOG.md) · [接入 Codex / Qoder](./docs/guides/agent.md) · [Apache-2.0](./LICENSE)
 
 </div>
 
 <div align="center">
 
-<p align="center">
-  <a href="./docs/media/lamp.jpg"><img src="./docs/media/lamp.jpg" width="28%" alt="橙色灯罩、黄铜连接环与青绿底座组成的台灯"></a>
-  <a href="./docs/media/planter.jpg"><img src="./docs/media/planter.jpg" width="30%" alt="青釉花盆的纵棱与底部露出的陶土"></a>
-  <a href="./docs/media/sofa.jpg"><img src="./docs/media/sofa.jpg" width="38%" alt="橙色双人沙发、滚边与条纹靠垫"></a>
-</p>
+<a href="./examples/six/classics.md"><img src="./examples/six/classics.jpg" width="98%" alt="织物小悟空、银河 SOHO 启发的环庭建筑群、十二瓣青瓷碗、小提琴、赤富士微景和日月星盘"></a>
 
-复现上图 · [台灯](./examples/README.md#table-lamp) · [青釉花盆](./examples/README.md#glazed-planter) · [织物沙发](./examples/README.md#upholstered-sofa)
+[六件作品与设计来源](./examples/six/classics.md) · [五种视图](./examples/six/modes.md) · [更多模型](./examples/six/README.md) · [同一模型的六种材质](./examples/six/README.md#materials) · [用 Rust 复现](./examples/six/classics.md#reproduce)
 
 </div>
 
@@ -53,7 +49,7 @@ Tuligo 把形状、部件位置和材质写进可读的 JSON 文件。你可以�
 
 ### 用三条命令建一盏台灯
 
-下载 [Windows x64 便携包](https://github.com/Rimagination/Tuligo/releases/download/v0.2.1/Tuligo-Native-0.2.1-win64.zip)，解压后在含 `tuligo-native.exe` 的目录打开 PowerShell。这个例子只用 CPU，无需 AI 服务、Python 或 Blender。
+下载 [Windows x64 便携包](https://github.com/Rimagination/Tuligo/releases/download/v0.3.0/Tuligo-Native-0.3.0-win64.zip)，解压后在含 `tuligo-native.exe` 的目录打开 PowerShell。这个例子只用 CPU，无需 AI 服务、Python 或 Blender。
 
 ```powershell
 .\tuligo-native.exe model examples/lamp/model.json lamp.glb --json
@@ -65,11 +61,41 @@ Tuligo 把形状、部件位置和材质写进可读的 JSON 文件。你可以�
 
 想试一次改稿，可以复制[模型参数](./examples/lamp/model.json)，把 `Shade` 的 `origin` 第三个数从 `0.220` 改为 `0.225`。换用新文件名再运行，总高从 320 变成 325 毫米，[原来的规则](./examples/lamp/rules.json)会标出 `overall-height` 超差。
 
+让 AI 接手时，先用 `guide studio --json` 查询参数。大任务可在原命令末尾追加 `--check --brief`，在 CPU 上查看核验结果和预估采样量。确认后去掉 `--check` 才会出图。
+
 [从源码构建 Rust 命令行](./docs/guides/native.md) · [使用 Python SDK](./examples/README.md#table-lamp) · [接入 MCP](./docs/guides/agent.md)
 
 ## 案例图库
 
 点击图片查看大图。
+
+### 同一模型，五种视图
+
+从左到右依次为**线框、灰模、白模、材质、写实**。每行固定模型和机位。沿第二行的连桥看网格如何转弯，再看桥底的阴影和玻璃反射。
+
+[![环庭鸟瞰、广场和小行者的五种视图](./examples/six/modes.jpg)](./examples/six/modes.md)
+
+用 `studio` 或 `trace` 加 `--mode all`，每个机位都会生成一张对比图和五张原图。[查看六个模型的对比与复现命令](./examples/six/modes.md)
+
+### 同一只小熊猫，六种材质
+
+固定模型、灯光与机位。上排是亚麻织物、胡桃木纹和青釉，下排是斑点陶、铜色金属和镜面银色金属。观察额头的高光和尾巴上的纹理。
+
+[![小熊猫材质对照](./examples/six/materials.jpg)](./examples/six/README.md#materials)
+
+### 家居产品 · 台灯、青釉花盆与织物沙发
+
+<div align="center">
+
+<p align="center">
+  <a href="./docs/media/lamp.jpg"><img src="./docs/media/lamp.jpg" width="28%" alt="橙色灯罩、黄铜连接环与青绿底座组成的台灯"></a>
+  <a href="./docs/media/planter.jpg"><img src="./docs/media/planter.jpg" width="30%" alt="青釉花盆的纵棱与底部露出的陶土"></a>
+  <a href="./docs/media/sofa.jpg"><img src="./docs/media/sofa.jpg" width="38%" alt="橙色双人沙发、滚边与条纹靠垫"></a>
+</p>
+
+复现上图 · [台灯](./examples/README.md#table-lamp) · [青釉花盆](./examples/README.md#glazed-planter) · [织物沙发](./examples/README.md#upholstered-sofa)
+
+</div>
 
 ### 覆盆子甜甜圈 · 从设定图到商品特写
 

@@ -1,0 +1,12 @@
+[package]
+name = "tuligo-six"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[dependencies]
+serde_json = { version = "=1.0.157", features = ["float_roundtrip"] }
+
+# Match the math evaluation of the original standalone recipe generator.
+[profile.release.package.tuligo-six]
+opt-level = 0

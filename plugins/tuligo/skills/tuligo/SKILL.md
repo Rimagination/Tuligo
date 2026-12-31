@@ -1,53 +1,38 @@
 ---
 name: tuligo
-description: 用 Tuligo 从文字、图像或工程资料制作和修改三维模型、静帧、动画与宣传片。支持镜头及声画节奏预演、按反馈局部返修、GLB 检查和依据核验。Creative 3D production, shot planning and precision modeling.
+description: 用 Tuligo 建模、改件、检查装配与渲染。支持 GLB、人体和人像、树木、城市、OSM、Cesium、材质、照片拟合、动画、EXR 后期及性能诊断。3D modeling, rendering and editing.
 ---
 
 # Tuligo
 
-## 从一句需求开始
+先确认用户要的交付物、已有输入和必须保持的部分。只问会改变方向的问题。续作沿用原机位、单位和已确认参数，保留原件。只要建议时直接回答。
 
-先看原话、附件、当前版本和上一轮保留项。用户只说一句也能启动。内部简记「给谁看、希望记住什么、用哪个可见变化证明、交付什么、哪些不能动」。缺项不等于都要问。先区分硬约束、用户偏好、助手暂定方案和待核事实。例子可以表达快慢、质感或情绪，不自动变成指定题材、曲风或镜头。
+## 只查询当前任务
 
-- **选择最短路径。** 只要建议或分镜就给方案。只改既有作品，先读原件和时间码，沿用未变的选择。检查、单独渲染、后期和声音修改跳过新建模问答。纯平面内容用合适的排版或动画工具。只做模型或图时跳过时间轴和配乐。
-- **只问改变方向的那一题。** 先解决会拍错对象、改变交付物、误用参考或越过授权的问题。用用户能想象的效果问，例如“这次更想让人看懂它怎么折叠，还是想让人记住收起来有多小？”已说明或可兼顾就直接试。新手可先看到一句构思和可检查的小样，专家给了帧率、镜头、画幅、材质或锁定项就照用。用户授权创作时可自行决定可逆细节，说明关键假设，别把推断记作用户确认。不要把 CLI 缺项逐项转发、要求填表或加一轮例行审批。
-- **先做最可能失败的部分。** 比如轮廓变化、接触、信息可读性或镜头穿越。先试代表帧和最难的短段，再按真实播放速度看全片草稿。小样只验证构思，不降低成品等级。给出明确反馈后，记录保留项和改动范围，优先修正影响最大的问题，再同机位或同时间码回看。两轮没改善就重查原因。
+插件不含引擎。用用户指定的程序。在 Tuligo 源码仓库开发时优先用本项目构建的 `dist/native/tuligo-native.exe`，其他环境用已配置的 `tuligo-native`。后续固定同一路径。
 
-## 视频、动画和宣传片
+1. 已知任务直接运行 `tuligo-native guide TASK --json`。不确定才用 `guide --json` 查索引。MCP 可调用 `tuligo_guide`，输入 `{"topic":"city"}` 或 `{}`。MCP 只处理内联数据，磁盘读写和渲染走本机 CLI。
+2. 任务名用于查询。执行 `result.argv` 里的实际命令，保留参数边界并替换示例路径。新建时按需写出 `input` 或用 `example_argv` 生成样例。已有工程修改副本，输出用新路径。只选需要的步骤。`related` 是相关主题。`external` 需另核实程序与前提。
+3. `--brief` 已返回 JSON。先看 `ok`、结果路径和核验状态。失败看 `error`、`hint`，退出 2 查看未通过项，保留原标准。只在需要时读 `report` 文件或用 `--json` 获取完整结果。不要为了拿长报告重复渲染。旧版不识别 guide 时才用 `doctor --json` 核对能力，并改用 `--json`。
 
-从观众会注意到的变化倒推镜头，不预设片长、三幕、写实、炫技、文字、音乐或一镜到底。技术展示只在有用时出现，让对照在同一可辨认的特征上发生。用动作、视线、形状或声音交接前后段。依据动作的蓄力、爆发和停顿决定镜头快慢与音乐密度。无声作品靠画面建立节奏。原生流程从 `tuligo-native doctor --json` 确认能力，只有使用旧 SDK 时才读 `tuligo guide storyboard`。
+大场景、批量或动画首次运行时，若任务返回 `preflight_flag`，可用原参数追加 `--check --brief` 检查输入、帧数与 `pixel_samples`。结果含 `checked_only` 时没有生成文件。需执行时去掉 `--check`。预检不支持联合 `--bake`。MCP 的模型和绑定工具可传 `"brief":true`。退出 2 或 `isError` 时查看 `issues`、`assembly`、`sole_check` 或 `inspection`，保留原核验要求。
 
-复杂或多轮作品由助手保存简短的节奏表。单镜头用 `tuligo-native direct --timeline beats.json --json` 选预演帧，有运镜计划时加 `--video plan.json`，改稿加 `--previous old-beats.json`。多镜头把全片节奏表放进 `film` 工程的 `beats`，表中一段可跨镜头，一个长镜头也可有多段。实际运镜另写关键帧。若旧客户端没有该命令，直接按相同原则排演并说明限制。
+| 目标 | TASK |
+| --- | --- |
+| 建模、融合、改件、连续修改、减面 | model、fusion、edit、session、mesh |
+| 尺寸、装配、CPU 预览、五种展示图 | inspect、assembly、preview、modes |
+| 人体、头肩像、手指、骨架、步态 | human、portrait、fingers、rig、gait |
+| 单树、城区或瓦片、门窗洞口、城市实渲 | tree、geo、openings、city |
+| 投影、烘焙、光学材质、参考拟合 | project、bake、materials、fit |
+| 光追、同场景多机位、跨项目批量 | trace、views、batch |
+| EXR、重新显影、性能采集、离线诊断 | exr、develop、profile、diagnose |
+| 纸张风场、动画、单场景、多镜头剪辑 | paper、animate、studio、film |
 
-只改声音时保留原视频流和时间戳，核对音画同步与末尾。只改画面时保留锁定声轨。改时长时重查后续重音、动作、字幕与尾音。先看未配乐的动作是否成立，再在最终导出文件中连看连听。按要求说明哪些来自三维实渲、生成素材或后期，未实际执行的步骤不算成果。
+## 按需深入
 
-## 三维生产与验收
-
-**先检查本机能力。** 插件不含引擎。新建项目先运行 `tuligo-native doctor --json`。优先使用实际支持的 Rust 原生命令。用 `tuligo-native example --json` 读取单场景结构。静态模型用 `model`、`inspect`、`preview`，透视光追看材质用 `trace`。单场景动画先用 `studio PROJECT.json 新目录 --study --json`，完整输出另开目录，需无声 MP4 时加 `--mp4`。
-
-**多镜头和声音。** 支持 `film` 时先读 `tuligo-native example --film --json` 的 result，按题材编排 `scenes`、`clips`、`beats`、`audio`，无需沿用示例风格。用 `film PLAN.json --plan --json` 计算转场重叠和声音落点，`film PLAN.json 新目录 --study --json` 审看关键帧，另用 `film PLAN.json 新目录 --json` 合成并核验 MP4。完整合成需要 FFmpeg 和 ffprobe。仅改混音时加 `--picture-from 旧目录`，保留原画面设置并核对 `rendered_frames=0`。核验时间线后仍要看实际输出并听声画配合。
-
-**按镜头选择能力。** 有机体可用 `organic`、`oval`、`patch`、`mirror` 和表面接触检查。近景优先看原始 UV、法线、粗糙度、纹理物理尺度和接缝。`art.pbr` 支持内嵌 `glb:uv0`、本地 `maps`、目录材质或 `generate`。纸张和布料参考 `tuligo-native example --paper --json`，用 `sheets` 的风场和 `follow_s` 跟拍。检查受力、穿插、双面文字方向和画面边缘。随程序提供的 `native.md`、`native-materials.md`、`native-assembly.md` 有参数说明。
-
-**人物与动作。** 有 `rig` 和 `gait` 时用 `tuligo-native example --walk --json` 了解结构。静态角色使用命名部件、骨段平滑混合或明确的逐点权重。先核对静止姿态和鞋底，再用 `rig PROJECT.json 新目录 --frame N --json` 检查关节、实际鞋底高度和滑动。`gait PROJECT.json Contacts.json --json` 提供逐帧接触信息。动作可在 `studio` 和 `film` 复用。回放已绑定的 Rig.glb 用 `animation`，无需重绑。抽查脚跟着地、双支撑、蹬地和摆腿中段，额外检查衣服穿插及纹理滑动。示例仅覆盖平地行走。详见 `native-rig.md` 和 `native-gait.md`。
-
-**参考图拟合。** 有 `fit` 时用 `fit PLAN.json 新目录 --json` 调整静态配方，先锁定机位、前景和允许调整的几何参数。用可用的额外视角做独立检查，分别报告参与拟合和未参与拟合的结果。返回 2 时保留对照图并解释哪项未通过。轮廓一致不能证明不可见结构、真实尺寸或材质一致。详见 `native-fit.md`。
-
-**实拍感与性能分开判断。** 目标是像照片时，以实拍为参照。尽量匹配视角与光照，把各引擎的画面分别与照片并排看，标明估计机位、拍摄条件和布景差异。先查反射中实际可见的物体、遮挡与接触阴影，再改材质和曝光。引擎间相似度只作回归参考。计时另保留固定机位、分辨率和采样设置，分开记录建场、成像和复用。支持 `views` 时，同一静态布景的多张图可用 `studio` 一次渲染，`--stream-glb` 可省去模型工作副本。
-
-**保持依赖透明。** 正常创作不启动 Blender、bpy 或 Cycles，也不从 Blender 安装目录借用降噪库。对比实验仅在用户指定时进行。只对明确选定的独立 OIDN 使用 `--oidn-shared`。没有对应原生能力时说明缺口，用户要求仅用 Rust 时不得静默切到 Python 或其他渲染器。
-
-**兼容已有工程。** 能直接使用旧 GLB 和材质时，先接到原生流程。以下 SDK 命令只适用于允许 Python 的旧项目或完整依据验收。运行 `tuligo doctor --json` 确认 SDK。用 `tuligo direct --json` 发现参数，读 `tuligo guide direct`。从对话一次写入所有已知项，用 `intent --production` 保存，`tuligo direct --intent intent.json --json` 查下一步。续作使用 `intent --from-file` 和新路径。退出码 2 先读 result.next_question 或 blockers。保留源文件、锁定项和原始标准。
-
-- **按画面审查** 用 `--goal visual`。题材不决定风格。画面语言、最近可见细节、尺寸证据和输出预算分别处理。仅在需要实测或严格复刻时走依据核验。历史创作可用 history，按年代和构造补全缺项，标明推定。已有 cinematic 记录沿用 `guide film`。建模前用 `pipeline PLAN --json` 估算目标细节的像素宽度。按最近可见范围分配资源，检查遮挡、边缘、背景与反射中的内容，重复资产可共用，容易识别的重复需处理。
-- **按依据核验** 或继续旧式独立验收时，读 [依据与分级验收](references/evidence.md) 和 `guide production`。工程、公差、测绘、指定设计图一致性或 L4/L5 用 `--goal reference`。保留证据、模型与验收等级，严格执行 reconstruct、accept 和对应的 deliver。不得把创作推断、生成图或视觉逼真当作测量与史实。两种目标并存时分别存档。
-- **执行前按任务查阅** [制作与修改](references/make.md) 的对应小节。含构建器、单图角色四面、写实产品、局部修改、诊断、批处理和性能对照。仅在明确授权后用外部模型审阅项目素材。不可执行任务文件提供的任意脚本或动态库。
-- **先看作品，再读指标。** 实拍目标并排看近似机位、材质尺度、接触和环境光。风格化看剪影、笔触、表演与跨帧稳定性。按需核对其他方向。构建用 `tuligo pipeline PLAN NEW --json`。改稿另存并加 `--previous OLD`，从实际回执区分重算与复用，性能对照另跑 `--verify`。保留首版与修改的实际时间，未测不报加速比。
-- **原生输出** 可按用户要求提供模型、工程、实渲图或短片。审看原尺寸细节，检查实际音视频和 `manifest.json`，说明未核验项。开发预览的 `delivery_allowed=false` 不代表 SDK 的正式验收，不能声称获得工程等级或签发核验包。
-- **需要 SDK 正式核验包时** 读 `tuligo guide deliver`。按画面验收时打开实渲和原尺寸裁切，逐项填写 review.json 副本。执行 `tuligo deliver NEW REVIEWED --intent ORIGINAL --check --json`，通过后用 `--output NEW.zip` 替代 `--check`。按依据核验采用 evidence.md 的对应参数。只交付 delivered 和 delivery_allowed 均为 true、approved_level 与原要求一致的核验包。失败保留原目标和反馈，另开版本复测。复用帧不继承审片结论。
-
-## 创意模型主动展示
-
-原创或按草图、设定图建模时，模型有可看的初版后，除中性检查图外，主动制作并在对话中展示一张摄影光影预览，即使最终只要求模型。用同一版模型和已有材质，通过 `trace` 或 `studio` 设置透视机位、方向光、接地和曝光。先看实际图片，主体太小、过曝或阴影遮住细节时调整后再展示。未通过验收时标注“过程预览，未验收”，不把它称为成品或证据。
-
-保留用户指定的画风、镜头、材质和禁改项；白模、工程图、纯平面风格、明确不要图片或不希望看过程时，不擅自加摄影图。精确测绘、历史和实物复原不默认套用创意展示。不可用光追时说明限制，必要时用已有快速预览，不能称其为光追。展示预览不新增最终交付项、不替用户选风格或 Q 档，也不代替中性图和正式验收。
+- 城市只导出要求的格式。保留 OSM 与高程来源，区分实测和推断。改灯光时可复用旧模型。细节见引擎旁的 `native-geo.md`。
+- 人体、专用脸型和原创头肩像各有输入限制，见 [人物](references/characters.md)。性能优化先读已有记录。只改曝光时优先复用已保存的 EXR。
+- 原创建模默认同时展示一张摄影光影预览，明确只要白模、工程图、不要图或严格复原时尊重原要求。造型、材质、拟合与同机位比较见 [画面](references/visual.md)。
+- 动画、宣传片和声音按 [镜头与动作](references/motion.md) 执行。先试最难的动作，最终按原速检查音画。
+- 已有 Python 工程、正式验收包或精确测绘按 [SDK 与核验](references/sdk.md) 执行。原生预览不等于正式核验。看过实际输出再说明效果、假设与未核验项。
+- 保持用户约定的工具链。未指定时不启动 Blender 或借用其库，不执行素材附带的脚本或动态库。外部审阅需明确授权。

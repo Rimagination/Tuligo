@@ -26,7 +26,11 @@ fn frame(w: u32, h: u32, camera: &Value) -> [f32; 114] {
     let lens = camera["lens_mm"].as_f64().unwrap() as f32;
     let view = Mat4::look_at_rh(origin, aim, Vec3::Y);
     let roll = camera["roll_deg"].as_f64().unwrap_or(0.).to_radians() as f32;
-    let view = if roll == 0. { view } else { Mat4::from_rotation_z(-roll) * view };
+    let view = if roll == 0. {
+        view
+    } else {
+        Mat4::from_rotation_z(-roll) * view
+    };
     let a = w as f32 / h as f32;
     let mut proj = Mat4::perspective_rh(2. * (sensor * 0.5 / lens / a).atan(), a, 0.01, 1000.);
     // Off-axis perspective. Both offsets are fractions of sensor width.
@@ -137,21 +141,25 @@ fn sky(art: &Value) -> (Vec<[f32; 4]>, Vec<[u32; 4]>) {
                     ground
                 } else {
                     let altitude = z.max(0.);
-                    let sky = fill * (if clouds > 0. {
-                        crate::patina::sky(phi, altitude, clouds, k)
-                    } else {
-                        vec3(0.84, 0.908, 0.982).lerp(vec3(0.125, 0.289, 0.565), altitude.powf(0.41))
-                    }) + halo
-                        + if z >= 0. && k > rad.cos() {
-                            vec3(1., 0.94 - 0.29 * warm, 0.88 - 0.51 * warm)
-                                * (direct / (TAU * (1. - rad.cos())))
+                    let sky =
+                        fill * (if clouds > 0. {
+                            crate::patina::sky(phi, altitude, clouds, k)
                         } else {
-                            Vec3::ZERO
-                        };
+                            vec3(0.84, 0.908, 0.982)
+                                .lerp(vec3(0.125, 0.289, 0.565), altitude.powf(0.41))
+                        }) + halo
+                            + if z >= 0. && k > rad.cos() {
+                                vec3(1., 0.94 - 0.29 * warm, 0.88 - 0.51 * warm)
+                                    * (direct / (TAU * (1. - rad.cos())))
+                            } else {
+                                Vec3::ZERO
+                            };
                     if z < 0. {
                         let t = (-z / horizon).min(1.);
                         sky.lerp(ground, t * t * (3. - 2. * t))
-                    } else { sky }
+                    } else {
+                        sky
+                    }
                 };
                 [val.x, val.y, val.z, 1.]
             })
@@ -417,7 +425,7 @@ fn mat(key: &str, paints: &std::collections::HashMap<String, crate::garden::Pain
     let mut a = [0u32; 64];
     let clay = look()["clay"].as_bool() == Some(true) && !key.starts_with("bg_");
     if clay {
-        rgb = [0.74, 0.74, 0.74];
+        rgb = [knob("studio_monochrome", 0.74).clamp(0., 1.); 3];
         r = 0.67;
         m = 0.;
     }
@@ -468,7 +476,9 @@ fn mat(key: &str, paints: &std::collections::HashMap<String, crate::garden::Pain
         let o = 16 + 12 * i;
         a[o] = 1f32.to_bits();
         a[o + 5] = 1f32.to_bits();
-        a[o + 8] = if clay {NONE} else if i == 0 {
+        a[o + 8] = if clay {
+            NONE
+        } else if i == 0 {
             t
         } else if i == 2 {
             normal
@@ -581,7 +591,13 @@ pub(crate) fn swell(p: Vec3, seconds: f32, amplitude: f32) -> (Vec3, Vec3) {
 }
 // A second directional band between the long swell and the normal map.
 // Slopes come from the same height field as the deformed surface.
-pub(crate) fn wind_rows(v: &mut Vec3, normal: &mut Vec3, seconds: f32, height: f32, wind: (f32, f32)) {
+pub(crate) fn wind_rows(
+    v: &mut Vec3,
+    normal: &mut Vec3,
+    seconds: f32,
+    height: f32,
+    wind: (f32, f32),
+) {
     let (s, c) = wind;
     let mut slope = *normal / normal.z;
     for (along, across, gain, phase) in [
@@ -591,10 +607,10 @@ pub(crate) fn wind_rows(v: &mut Vec3, normal: &mut Vec3, seconds: f32, height: f
         (8.92, -1.23, 0.14, 5.9),
         (10.82, 0.44, 0.09, 4.0),
     ] {
-        let k = vec3(c*along-s*across, s*along+c*across, 0.);
-        let (a, b) = (k.dot(*v) - (9.81*k.length()).sqrt()*seconds + phase).sin_cos();
-        v.z += a*height*gain;
-        slope -= k*(b*height*gain);
+        let k = vec3(c * along - s * across, s * along + c * across, 0.);
+        let (a, b) = (k.dot(*v) - (9.81 * k.length()).sqrt() * seconds + phase).sin_cos();
+        v.z += a * height * gain;
+        slope -= k * (b * height * gain);
     }
     *normal = slope.normalize();
 }
@@ -604,13 +620,13 @@ fn wind_slopes_are_seekable_and_match_the_composite_surface() {
     let eval = |p| {
         let (mut v, mut n) = swell(p, 0.3, 0.04);
         wind_rows(&mut v, &mut n, 0.3, 0.022, 1.3_f32.sin_cos());
-        (v,n)
+        (v, n)
     };
-    let (v,n) = eval(point);
-    assert_eq!((v,n),eval(point));
-    for d in [Vec3::X,Vec3::Y] {
-        let tangent = eval(point+d*0.002).0-eval(point-d*0.002).0;
-        assert!(tangent.normalize().dot(n).abs()<1e-4);
+    let (v, n) = eval(point);
+    assert_eq!((v, n), eval(point));
+    for d in [Vec3::X, Vec3::Y] {
+        let tangent = eval(point + d * 0.002).0 - eval(point - d * 0.002).0;
+        assert!(tangent.normalize().dot(n).abs() < 1e-4);
     }
 }
 #[test]
@@ -648,14 +664,24 @@ impl Scene {
         };
         let (v, n): (Vec<_>, Vec<_>) = rest.par_iter().map(|&p| surface(p)).unzip();
         let mut uploads = vec![(m.pos, 0, bytes(&v)), (m.norm, 0, bytes(&n))];
-        let foam: Vec<Vec<Vec3>> = self.foam_meshes.iter().map(|(_, i, points)| {
-            points.par_iter().map(|&p| surface(self.wakes[*i].foam(p, t)).0).collect()
-        }).collect();
+        let foam: Vec<Vec<Vec3>> = self
+            .foam_meshes
+            .iter()
+            .map(|(_, i, points)| {
+                points
+                    .par_iter()
+                    .map(|&p| surface(self.wakes[*i].foam(p, t)).0)
+                    .collect()
+            })
+            .collect();
         for ((name, _, _), points) in self.foam_meshes.iter().zip(&foam) {
             uploads.push((self.meshes[name].pos, 0, bytes(points)));
         }
         g.update_spans(&uploads);
-        self.refresh(g, std::iter::once("river").chain(self.foam_meshes.iter().map(|m| m.0.as_str())));
+        self.refresh(
+            g,
+            std::iter::once("river").chain(self.foam_meshes.iter().map(|m| m.0.as_str())),
+        );
         (v.len(), foam.iter().map(Vec::len).sum())
     }
     // Absolute normal-map advection in tiles, independent of camera and frame order.
@@ -676,8 +702,16 @@ impl Scene {
             let m = &self.meshes[&span.key];
             assert!(span.dst + span.src.len() <= m.vertices as usize);
             // The flat mesh has sequential indices. Neither indices nor tangents depend on TRS.
-            uploads.push((m.pos, span.dst as u64 * 12, bytes(&data.v[span.src.clone()])));
-            uploads.push((m.norm, span.dst as u64 * 12, bytes(&data.n[span.src.clone()])));
+            uploads.push((
+                m.pos,
+                span.dst as u64 * 12,
+                bytes(&data.v[span.src.clone()]),
+            ));
+            uploads.push((
+                m.norm,
+                span.dst as u64 * 12,
+                bytes(&data.n[span.src.clone()]),
+            ));
             uploads.push((m.uv, span.dst as u64 * 8, bytes(&data.uv[span.src.clone()])));
         }
         g.update_spans(&uploads);
@@ -693,7 +727,7 @@ impl Scene {
         let pipeline = g.deform.as_ref().unwrap();
         let mut names = std::collections::BTreeSet::new();
         let mut written = 0;
-        g.submit(|c| {
+        g.submit("deform", |c| {
             for d in dirty {
                 let part = &pipeline.parts[&d.2];
                 let m = &self.meshes[&part.key];
@@ -880,6 +914,10 @@ pub unsafe fn load(
     let editable = source.is_some();
     let mut meshes = std::collections::HashMap::new();
     let pack_static = prepared.is_some();
+    let prefetched = prepared
+        .as_mut()
+        .map(|p| std::mem::take(&mut p.textures))
+        .unwrap_or_default();
     let (mut paints, stream, plant, mut extra, mut waves_ready, cpu_s) = if let Some(p) = prepared {
         (p.paints, p.stream, p.meshes, p.context, p.waves, p.elapsed)
     } else {
@@ -1006,7 +1044,7 @@ pub unsafe fn load(
     let wakes = crate::wake::Wake::read(look());
     let mut foam_meshes = Vec::new();
     let procedural = now();
-    let textures = crate::pbr::upload_embedded(g, &mut maps, embedded);
+    let (textures, texture_stats) = crate::pbr::upload_embedded(g, &mut maps, embedded, prefetched);
     let textures_ready = now();
     let (mut expand, mut upload, mut blas_time) = (0., 0., 0.);
     let mut detail = std::collections::HashMap::new();
@@ -1251,7 +1289,7 @@ pub unsafe fn load(
     }
     *timing = serde_json::json!({
         "cpu_overlap_s":cpu_s, "packed_groups":packed_groups,"environment_s":environment, "geometry_s":geometry-environment,
-        "procedural_s":procedural-geometry, "embedded_s":textures_ready-procedural,
+        "textures":texture_stats,"procedural_s":procedural-geometry, "embedded_s":textures_ready-procedural,
         "expand_s":expand, "upload_s":upload, "blas_s":blas_time,
         "materials_instances_s":meshes_ready-textures_ready-expand-upload-blas_time,
         "tlas_tables_s":now()-meshes_ready, "blas_count":geos.len(),"instances":vk_inst.len()

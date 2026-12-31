@@ -146,7 +146,9 @@ pub(super) fn prepare<'a>(
     };
     fields(
         cfg,
-        &["parts", "cell_m", "radius_m", "joints", "ground_m", "tint"],
+        &[
+            "parts", "cell_m", "radius_m", "joints", "ground_m", "tint", "backend", "surface",
+        ],
     )?;
     let mut names = Vec::new();
     for item in list(&cfg["parts"], 2)? {
@@ -199,10 +201,13 @@ pub(super) fn prepare<'a>(
             joins::verify(&meshes[a], &meshes[b], (a, b))?;
         }
     }
-    let net = crate::skin::fuse(
-        &json!({"cell_m":cell,"parts":header}),
-        bytemuck::cast_slice(&raw),
-    )?;
+    let mut plan = json!({"cell_m":cell,"parts":header});
+    for key in ["surface", "backend"] {
+        if let Some(v) = cfg.get(key) {
+            plan[key] = v.clone();
+        }
+    }
+    let net = crate::skin::fuse(&plan, bytemuck::cast_slice(&raw))?;
     drop(raw);
     let mut mesh = Mesh {
         points: net.xyz.into_iter().map(|v| v.as_dvec3()).collect(),
@@ -213,6 +218,7 @@ pub(super) fn prepare<'a>(
     }
     let (owners, mut report) = topology(&mesh, &net.labels, &names)?;
     report["cell_m"] = json!(cell);
+    report["sampling"] = net.stats;
     let mut regions = HashMap::new();
     for &(a, b) in links {
         match (names.contains(&a), names.contains(&b)) {

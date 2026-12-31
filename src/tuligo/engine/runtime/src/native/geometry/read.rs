@@ -44,18 +44,18 @@ pub(in crate::native) fn animated_document(glb: &[u8]) -> Result<(Value, &[u8])>
     let Buffer { doc, bytes } = Buffer::parse_glb(glb, true)?;
     Ok((doc, bytes))
 }
-struct Buffer<'a> {
-    doc: Value,
-    bytes: &'a [u8],
+pub(in crate::native) struct Buffer<'a> {
+    pub(in crate::native) doc: Value,
+    pub(in crate::native) bytes: &'a [u8],
 }
-struct Accessor<'a> {
-    bytes: &'a [u8],
+pub(in crate::native) struct Accessor<'a> {
+    pub(in crate::native) bytes: &'a [u8],
     stride: usize,
-    count: usize,
+    pub(in crate::native) count: usize,
     component: usize,
 }
 impl<'a> Buffer<'a> {
-    fn parse(glb: &'a [u8]) -> Result<Self> {
+    pub(in crate::native) fn parse(glb: &'a [u8]) -> Result<Self> {
         Self::parse_glb(glb, false)
     }
     fn parse_glb(glb: &'a [u8], allow_skin: bool) -> Result<Self> {
@@ -93,7 +93,7 @@ impl<'a> Buffer<'a> {
         let bytes = glb[end + 8..].get(..len).ok_or("truncated GLB buffer")?;
         Ok(Self { doc, bytes })
     }
-    fn accessor(&self, id: &Value, dim: usize) -> Result<Accessor<'a>> {
+    pub(in crate::native) fn accessor(&self, id: &Value, dim: usize) -> Result<Accessor<'a>> {
         let acc = get(&self.doc["accessors"], id)?;
         let view = get(&self.doc["bufferViews"], &acc["bufferView"])?;
         if acc.get("sparse").is_some()
@@ -107,6 +107,8 @@ impl<'a> Buffer<'a> {
             (1, 5121, Some("SCALAR")) => 1,
             (1, 5123, Some("SCALAR")) => 2,
             (1, 5125, Some("SCALAR")) => 4,
+            (0, 5126, Some("SCALAR")) => 4, // Float attribute, distinct from index streams.
+            (4, 5126, Some("VEC4")) => 16,
             (3, 5126, Some("VEC3")) => 12,
             (2, 5126, Some("VEC2")) => 8,
             _ => return Err("unsupported GLB accessor type".into()),
@@ -136,7 +138,7 @@ impl Accessor<'_> {
     fn slice(&self, i: usize) -> &[u8] {
         &self.bytes[i * self.stride..]
     }
-    fn id(&self, i: usize) -> usize {
+    pub(in crate::native) fn id(&self, i: usize) -> usize {
         let x = self.slice(i);
         match self.component {
             5121 => x[0] as usize,
@@ -144,7 +146,7 @@ impl Accessor<'_> {
             _ => u32::from_le_bytes(x[..4].try_into().unwrap()) as usize,
         }
     }
-    fn values<const N: usize>(&self, i: usize) -> [f32; N] {
+    pub(in crate::native) fn values<const N: usize>(&self, i: usize) -> [f32; N] {
         let data = self.slice(i);
         std::array::from_fn(|k| f32::from_le_bytes(data[k * 4..k * 4 + 4].try_into().unwrap()))
     }
@@ -192,11 +194,22 @@ struct ProofMaterial {
 }
 #[derive(Default)]
 pub(super) struct Proof {
+    // The fit rasterizer only needs positions, but should still run the
+    // renderer's attribute validation on the exported file.
+    positions: Option<Vec<[f32; 3]>>,
     pub vertices: Vec<f32>,
     pub materials: Vec<Value>,
     by_material: HashMap<Option<usize>, ProofMaterial>,
 }
 impl Proof {
+    pub(super) fn positions(glb: &[u8]) -> Result<Vec<[f32; 3]>> {
+        let mut out = Self {
+            positions: Some(Vec::new()),
+            ..Self::default()
+        };
+        scene(glb, Some(&mut out))?;
+        Ok(out.positions.unwrap())
+    }
     fn material(&mut self, doc: &Value, p: &Value) -> Result<ProofMaterial> {
         let key = p.get("material").map(index).transpose()?;
         if let Some(&entry) = self.by_material.get(&key) {
@@ -242,7 +255,14 @@ impl Proof {
 fn engineering(v: V) -> V {
     V::new(v.x, -v.z, v.y)
 }
-pub(super) fn scene(glb: &[u8], mut proof: Option<&mut Proof>) -> Result<Scene> {
+pub(super) fn scene(glb: &[u8], proof: Option<&mut Proof>) -> Result<Scene> {
+    traverse(glb, proof, None)
+}
+pub(super) fn traverse(
+    glb: &[u8],
+    mut proof: Option<&mut Proof>,
+    mut surfaces: Option<&mut Vec<Vec<[V; 3]>>>,
+) -> Result<Scene> {
     let buffer = Buffer::parse(glb)?;
     let doc = &buffer.doc;
     let active = doc.get("scene").map_or(Ok(0), index)?;
@@ -296,6 +316,7 @@ pub(super) fn scene(glb: &[u8], mut proof: Option<&mut Proof>) -> Result<Scene> 
         let mesh = get(&doc["meshes"], mesh_id)?;
         let mut bounds = Bounds::new();
         let before = out.triangles;
+        let mut triangles = Vec::new();
         for p in list(&mesh["primitives"], 1)? {
             if p.get("mode").is_some_and(|v| v != 4) || p.get("targets").is_some() {
                 return Err("expected static triangle primitive".into());
@@ -310,6 +331,11 @@ pub(super) fn scene(glb: &[u8], mut proof: Option<&mut Proof>) -> Result<Scene> 
             out.triangles += count / 3;
             if count % 3 != 0 || out.triangles > MAX_TRIANGLES {
                 return Err("invalid or excessive triangle count".into());
+            }
+            if surfaces.is_some() && (out.triangles > 2_000_000 || out.nodes.len() >= 4096) {
+                return Err(
+                    "Split assembly inspection into at most 4096 parts and 2M triangles".into(),
+                );
             }
             let attr = |key: &str, dim: usize| -> Result<Option<Accessor<'_>>> {
                 if proof.is_none() {
@@ -339,6 +365,10 @@ pub(super) fn scene(glb: &[u8], mut proof: Option<&mut Proof>) -> Result<Scene> 
             } else {
                 ProofMaterial::default()
             };
+            let corners = proof
+                .as_deref()
+                .filter(|pr| pr.positions.is_none() && p["extras"]["tuligo_crease"] == true)
+                .map(|pr| pr.vertices.len());
             for start in (0..count).step_by(3) {
                 let ids =
                     [start, start + 1, start + 2].map(|k| idx.as_ref().map_or(k, |a| a.id(k)));
@@ -352,6 +382,9 @@ pub(super) fn scene(glb: &[u8], mut proof: Option<&mut Proof>) -> Result<Scene> 
                     }
                     bounds.extend(v);
                 }
+                if surfaces.is_some() {
+                    triangles.push(tri);
+                }
                 if let Some(proof) = proof.as_deref_mut() {
                     let face = (tri[1] - tri[0]).cross(tri[2] - tri[0]).normalize_or_zero();
                     for (i, k) in ids.into_iter().enumerate() {
@@ -361,6 +394,10 @@ pub(super) fn scene(glb: &[u8], mut proof: Option<&mut Proof>) -> Result<Scene> 
                         let st = uv.as_ref().map_or([0.; 2], |a| a.values(k));
                         if !n.is_finite() || !st.iter().all(|x| x.is_finite()) {
                             return Err("invalid vertex attributes".into());
+                        }
+                        if let Some(positions) = &mut proof.positions {
+                            positions.push(tri[i].as_vec3().to_array());
+                            continue;
                         }
                         proof.vertices.extend(tri[i].as_vec3().to_array());
                         proof.vertices.extend(n.as_vec3().to_array());
@@ -372,6 +409,21 @@ pub(super) fn scene(glb: &[u8], mut proof: Option<&mut Proof>) -> Result<Scene> 
                     }
                 }
             }
+            if let (Some(base), Some(proof)) = (corners, proof.as_deref_mut()) {
+                let ids: Vec<_> = (0..count)
+                    .map(|i| idx.as_ref().map_or(i, |a| a.id(i)) as u32)
+                    .collect();
+                let data = &mut proof.vertices[base..];
+                let normals = crate::model::crease_normals(&ids, pos.count, |i| {
+                    glam::Vec3::from_slice(&data[i * 12..])
+                });
+                for (row, n) in data.chunks_exact_mut(12).zip(normals) {
+                    row[3..6].copy_from_slice(&n.to_array());
+                }
+            }
+        }
+        if let Some(dst) = surfaces.as_deref_mut() {
+            dst.push(triangles);
         }
         out.nodes.push(Node {
             name,

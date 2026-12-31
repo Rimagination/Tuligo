@@ -1,0 +1,259 @@
+{
+  "model": {
+    "goal": "参数建模 → GLB",
+    "argv": ["model","model.json","model.glb","--brief"],
+    "input": {"metres_per_unit":1,"parts":[{"kind":"box","name":"Base","material":"Bronze","params":{"size":[0.4,0.3,0.1]}}]},
+    "note": "input 为配方。若已有 studio 工程取 model 字段。保留配方，输出用新路径。MCP 传 {model: input}，只做内存检查。",
+    "mcp": "tuligo_model",
+    "docs": "native.md"
+  },
+  "inspect": {
+    "goal": "GLB 尺寸与规则核验",
+    "argv": ["inspect","model.glb","--brief"],
+    "check_argv": ["inspect","model.glb","rules.json","report.json","--brief"],
+    "rules": {"metres_per_unit":1,"rules":[{"id":"size","kind":"size","source":"example","mesh":"Base","xyz_m":[0.4,0.3,0.1],"tol_m":0.0001}]},
+    "note": "按实际部件名与依据填写规则。geometry_passed=null 表示没核验。退出 2 查看 issues 或完整报告。",
+    "docs": "native.md"
+  },
+  "preview": {
+    "goal": "CPU 快速看造型",
+    "argv": ["preview","model.glb","preview.png","--width","640","--brief"],
+    "note": "仅看不透明底色和形状。确认材质和光照用 trace。"
+  },
+  "trace": {
+    "goal": "GLB 光追静帧",
+    "argv": ["trace","model.glb","render","--stream-glb","--spp","16","--brief"],
+    "note": "render 用新目录。锁机位加 --shot shot.json，固定灯光加 --art art.json。--mode 可选 wireframe/clay/white/material/photorealistic/all。 first_png 相对 directory。",
+    "output": "render/frames/000000.png",
+    "docs": "native-materials.md"
+  },
+  "bake": {
+    "goal": "自动材质 → 内嵌 PBR 的 GLB",
+    "argv": ["bake","model.glb","finish.json","baked","--brief"],
+    "input": {"size":1024,"finish":"auto","cache":true},
+    "note": "将 input 保存为 finish.json。已有贴图默认保留。换材质仍从原 GLB 开始，换新目录并加 --previous baked。 只要出图可用 trace_argv 同时烘焙和光追。",
+    "output": "baked/model.glb",
+    "docs": "native-bake.md",
+    "trace_argv": ["trace","model.glb","render","--bake","finish.json","--brief"]
+  },
+  "project": {
+    "goal": "六视角投影辅助图",
+    "argv": ["project","model.glb","guides","--size","768","--brief"],
+    "docs": "native-bake.md"
+  },
+  "mesh": {
+    "goal": "修复与减面",
+    "argv": ["mesh","model.glb","levels","--lod","0.5,0.25","--brief"],
+    "docs": "native-mesh.md"
+  },
+  "edit": {
+    "goal": "按部件改 GLB",
+    "argv": ["edit","model.glb","edit.json","revised.glb","--brief"],
+    "input": {"nodes":[{"id":"lift","op":"move","primitive":"Base","delta_m":[0,0,0.005]}]},
+    "note": "先核对部件名。连续操作与撤销用 session。",
+    "docs": "native-edit.md"
+  },
+  "session": {
+    "goal": "连续编辑与撤销",
+    "argv": ["session","model.glb"],
+    "note": "每行一个 JSON。先核对实际部件名，再选择需要的操作。多人修改用 if_revision 防止覆盖。MCP 用 tuligo_edit 打开内联 model，仅允许无文件操作。 这里的 save、export 仅供本机 CLI。",
+    "mcp": "tuligo_edit",
+    "docs": "native-edit.md",
+    "stdin": [{"cmd":"list"},{"cmd":"query","primitive":"Base","audit":true},{"cmd":"apply","nodes":[{"id":"lift","op":"move","primitive":"Base","delta_m":[0,0,0.005]}]},{"cmd":"undo"},{"cmd":"redo"},{"cmd":"save","path":"plan-v2.json"},{"cmd":"export","path":"v2.glb"}]
+  },
+  "fit": {
+    "goal": "按参考图拟合",
+    "argv": ["fit","fit.json","fit-out","--brief"],
+    "note": "需要与固定机位对应的前景白、背景黑遮罩 front.png。替换示例模型、镜头及参数范围。使用独立留出视角检查。退出 2 查看 failures。",
+    "docs": "native-fit.md",
+    "input": {"recipe":{"metres_per_unit":1,"parts":[{"name":"Body","kind":"oval","material":"Marble","params":{"radii":[0.45,0.6,0.6]}}]},"views":[{"name":"front","mask":"front.png","shot":{"eye_m":[0,-4,0],"target_m":[0,0,0],"lens_mm":36,"sensor_mm":36},"min_iou":0.95}],"adjust":[{"part":"Body","path":["params","radii",0],"min":0.3,"max":0.8,"step":0.15}],"rounds":6,"max_trials":48}
+  },
+  "geo": {
+    "goal": "OSM + DEM → GLB 或 Cesium",
+    "argv": ["geo","geo.json","district.glb","--brief"],
+    "input": {"osm":"map.json","dem":"terrain.asc","bounds":[-73.9836,40.759,-73.9676,40.7706],"terrain_step_m":10},
+    "tiles_argv": ["geo","geo.json","tiles","--format","3dtiles","--brief"],
+    "note": "用实际 OSM JSON、ASCII DEM 和西南东北经纬度范围替换示例，按数据设置 vertical_offset_m。两种导出选一个。路径相对计划。 需要树冠时加入 optional。",
+    "docs": "native-geo.md",
+    "optional": {"trees":"canopy","road_profile":"smooth"}
+  },
+  "city": {
+    "goal": "OSM + DEM → 城市模型和实渲图",
+    "argv": ["city","city.json","street","--brief"],
+    "input": {"geo":{"osm":"map.json","dem":"terrain.asc","bounds":[-73.9836,40.759,-73.9676,40.7706],"terrain_step_m":10,"vertical_offset_m":-31.704,"dem_credit":"USGS 3DEP n41w074 NAVD88, NOAA GEOID18 center offset"},"shot":{"eye_m":[-8,69,22],"target_m":[2.9,49.6,24.7],"lens_mm":34},"look":"day","width":960,"height":600,"spp":32},
+    "note": "曼哈顿示例。替换 OSM、ASCII DEM、范围、高程偏移、来源和相机。路径相对工程。optional_geo 只在有对应资产时并入 geo。相机使用局部东、北、上，单位米。仅建模或瓦片用 geo。",
+    "optional_geo": {"facade_library":"midtown_kit","street_materials":"../src/tuligo/assets"},
+    "reuse_argv": ["city","city.json","late","--previous","street","--look","late","--brief"],
+    "docs": "native-geo.md"
+  },
+  "studio": {
+    "goal": "单场景与动画预演",
+    "argv": ["studio","scene.json","study","--study","--brief"],
+    "example_argv": ["example","scene.json","--json"],
+    "note": "已有工程直接使用，完整输出另开新目录并去掉 --study。需要视频加 --mp4。",
+    "docs": "native.md"
+  },
+  "animate": {
+    "goal": "已有 GLB 加动画",
+    "argv": ["animate","model.glb","motion.json","frames","--brief"],
+    "note": "motion.json 包含 fps 和 keyframes。先用 timeline 检查，按需加 --mp4。"
+  },
+  "batch": {
+    "goal": "批量渲染",
+    "argv": ["batch","jobs.json","batch-out","--brief"],
+    "input": {"projects":["scene.json"]},
+    "note": "不同静态场景按清单顺序复用 GPU。projects 含 1–64 个工程路径，相对清单。需要时加 --overlap。同场景多视角查 views。"
+  },
+  "film": {
+    "goal": "多镜头剪辑与转场",
+    "argv": ["film","film.json","--plan","--brief"],
+    "example_argv": ["example","film.json","--film","--json"],
+    "note": "--plan 仅检查时间轴。用 film film.json study --study 预演。合成需要 FFmpeg，三维片段需要 Vulkan 光追。",
+    "mcp": "tuligo_film_plan",
+    "docs": "native-assembly.md"
+  },
+  "direct": {
+    "goal": "镜头节奏与抽帧",
+    "argv": ["direct","--timeline","beats.json","--brief"],
+    "note": "有视频计划加 --video motion.json。对照上次编排加 --previous old-beats.json。",
+    "mcp": "tuligo_direct"
+  },
+  "timeline": {
+    "goal": "动作时间轴",
+    "argv": ["timeline","motion.json","poses.json","--brief"],
+    "input": {"fps":24,"keyframes":[{"frame":0},{"frame":23}]},
+    "mcp": "tuligo_timeline"
+  },
+  "rig": {
+    "goal": "骨架绑定与姿态",
+    "argv": ["rig","walk.json","rig-out","--frame","0","--brief"],
+    "example_argv": ["example","walk.json","--walk","--json"],
+    "mcp": "tuligo_rig",
+    "docs": "native-rig.md"
+  },
+  "gait": {
+    "goal": "行走接触检查",
+    "argv": ["gait","walk.json","contacts.json","--brief"],
+    "example_argv": ["example","walk.json","--walk","--json"],
+    "mcp": "tuligo_gait",
+    "docs": "native-gait.md"
+  },
+  "diagnose": {
+    "goal": "定位慢帧",
+    "argv": ["diagnose","render","--format","json","--brief"],
+    "note": "只读已有渲染记录。用 --baseline 对照目录，--threshold-ms 指定慢帧阈值。完整结果用 --format html --out comparison.html 或 --format json --out metrics.json。"
+  },
+  "develop": {
+    "goal": "已有渲染后期",
+    "argv": ["develop","render","post.json","new.png","--brief"],
+    "docs": "native.md",
+    "input": {"exposure":0.58,"saturation":0.82,"contrast":1.08},
+    "note": "输入 trace --exr 的输出目录，post.json 控制曝光、饱和度和对比度。"
+  },
+  "example": {
+    "goal": "写出工程样例",
+    "argv": ["example","scene.json","--brief"],
+    "note": "按需加 --walk / --human / --paper / --film 之一，省略文件名则返回整个工程。"
+  },
+  "doctor": {
+    "goal": "引擎与能力",
+    "argv": ["doctor","--brief"],
+    "note": "查看完整能力用 doctor --json。此命令没有实际测试 GPU。"
+  },
+  "human": {
+    "goal": "成年人体与服装",
+    "argv": ["model","person.json","person.glb","--brief"],
+    "input": {"metres_per_unit":1,"human":{"height_m":1.78,"heads":7.12,"build":1,"outfit":"sport","background":false}},
+    "example_argv": ["example","actor.json","--human","--json"],
+    "rig_argv": ["rig","actor.json","posed","--frame","10","--brief"],
+    "note": "静态用 input，动作使用独立完整工程 actor.json 的 model、rig 和 video。身高 1.45–2.12 米，头身比 6.65–8.05，体型 0.86–1.18，服装 sport 或 suit。定制脸型或头肩像先查 portrait。",
+    "docs": "native-human.md"
+  },
+  "portrait": {
+    "goal": "专用人像变形工具的适用范围",
+    "external": {"program":"tuligo-portrait","args":["lite","base.glb","shape.json","out.glb","0.85"],"requires":"另行构建的本地程序、指定的沈砚静态基模和已拟合的形状参数。"},
+    "note": "此工具独立于 tuligo-native。仅适用于已标定的基模。每轮从原始 GLB 开始，apply 保留索引，lite 精简发丝。强度 0–1.25。通用人体用 guide human。",
+    "source_docs": "src/tuligo/engine/portrait/README.md",
+    "alternative": {"goal":"无参考图的原创静态头肩像","source_docs":"src/tuligo/engine/portrait/examples/lumi/README.md","example":"lumi","feature":"sculpt","note":"独立 Rust 示例，按毫米编辑参数。无需沈砚基模，不含骨骼或表情。"}
+  },
+  "fingers": {
+    "goal": "手指关节与姿态检查",
+    "argv": ["rig","actor.json","hands","--frame","10","--brief"],
+    "example_argv": ["example","actor.json","--human","--json"],
+    "note": "actor.json 的 video.keyframes[].joints 首末帧保持同名通道。指骨 finger1-1.L 至 finger5-3.L，右手后缀 R。下列示例仅检查姿态，屈指动作参考 source_example。鞋底检查无法验证抓握。",
+    "source_example": "examples/human/grip.json",
+    "docs": "native-human.md"
+  },
+  "tree": {
+    "goal": "程序化乔木与四季",
+    "argv": ["model","tree.json","tree.glb","--brief"],
+    "input": {"metres_per_unit":1,"materials":{"Bark":{"color":[0.115,0.063,0.031],"roughness":0.88}},"parts":[{"name":"Maple","kind":"tree","material":"Bark","origin":[0,0,0],"params":{"species":"maple","season":"autumn","height":7,"crown_width":5.75,"detail":"mid","seed":122}}]},
+    "note": "树种 plane/ginkgo/maple，季节 spring/summer/autumn/winter。按机位选 near/mid/far，阵列复用同一几何。OSM 城市树木由 geo 的 trees 控制。",
+    "source_example": "examples/tree/seasons.json",
+    "docs": "native.md"
+  },
+  "fusion": {
+    "goal": "有机曲面融合",
+    "argv": ["model","body.json","body.glb","--brief"],
+    "input": {"metres_per_unit":1,"parts":[{"name":"Base","kind":"organic","material":"Marble","params":{"sections":[[0,0,-0.42,0.66,0.66],[0,0,0.42,0.66,0.66]],"steps":6,"segments":8}},{"name":"Cap","kind":"oval","origin":[0,0,0.42],"material":"Marble","params":{"radii":[0.34,0.34,0.34]}}],"fusion":{"parts":["Base","Cap"],"cell_m":0.045,"radius_m":0.03,"backend":"auto","surface":"smooth"}},
+    "note": "backend 可选 auto/dense/sparse，surface 可选 smooth/feature/adaptive。细节小于 cell_m 时减小网格间距。",
+    "docs": "native.md"
+  },
+  "assembly": {
+    "goal": "装配间隙、悬空和穿插",
+    "argv": ["inspect","model.glb","checks.json","assembly.json","--assembly","--brief"],
+    "input": {"metres_per_unit":1,"rules":[],"assembly":{"ground_m":0,"tolerance_m":0.0001,"search_m":0.01}},
+    "note": "只查装配时 geometry_passed 为空，检查 review_required 和 assembly。near 是近邻，crossing 是交叉。完整的接触对与间距在 assembly.json。",
+    "docs": "native.md"
+  },
+  "exr": {
+    "goal": "线性 EXR 与复用显影",
+    "argv": ["trace","model.glb","master","--exr","--stream-glb","--spp","16","--brief"],
+    "post": {"exposure":0.58,"saturation":0.82,"contrast":1.08},
+    "develop_argv": ["develop","master","post.json","variant.png","--brief"],
+    "note": "保留 master 完整目录。将 post 写到 post.json，改曝光或对比度可直接 develop。需要换灯光或视角时重新 trace。",
+    "docs": "native.md"
+  },
+  "modes": {
+    "goal": "线框、白模、材质等五种视图",
+    "argv": ["trace","model.glb","modes","--mode","all","--stream-glb","--spp","8","--brief"],
+    "note": "单选 wireframe/clay/white/material/photorealistic。all 会生成五组视图和对照图。仅限静态 trace/studio，勿与 --bake 混用。",
+    "docs": "native.md"
+  },
+  "views": {
+    "goal": "同一场景复用多个机位",
+    "argv": ["studio","views.json","angles","--stream-glb","--brief"],
+    "input": {"glb":"model.glb","views":[{"width":640,"height":480,"spp":8,"shot":{"eye_m":[0.5,-0.7,0.36],"target_m":[0,0,0.06],"lens_mm":42}},{"width":640,"height":480,"spp":8,"shot":{"eye_m":[-0.6,-0.5,0.5],"target_m":[0,0,0.06],"lens_mm":42}}]},
+    "note": "假设主体宽约 0.4 米，请按模型范围改机位。共用场景与太阳方向，尺寸和采样放入各视角。不要混用动画、绑定或顶层 shot。不同场景用 batch。",
+    "docs": "native-materials.md"
+  },
+  "profile": {
+    "goal": "采集 GPU、CPU 与显存数据",
+    "argv": ["trace","model.glb","measured","--profile","full","--stream-glb","--spp","16","--brief"],
+    "diagnose_argv": ["diagnose","measured","--brief"],
+    "note": "采集 gpu/memory/full/verify 之一，要求支持 profiling 的构建。有历史数据时直接 diagnose。用同机位、采样和分辨率对比。 首帧与常驻帧单独看，连续帧的完整阶段耗时用 diagnose --json。",
+    "docs": "native.md"
+  },
+  "paper": {
+    "goal": "纸张、风场与跟拍",
+    "argv": ["studio","sheet.json","study","--study","--brief"],
+    "example_argv": ["example","sheet.json","--paper","--json"],
+    "note": "用示例中的 sheets 和 follow_s 控制纸面与跟拍。检查印刷方向和碰撞。",
+    "docs": "native.md"
+  },
+  "materials": {
+    "goal": "镀膜、浅水与薄叶材质",
+    "argv": ["trace","model.glb","render","--art","art.json","--stream-glb","--spp","16","--brief"],
+    "input": {"glb_materials":true,"materials":{"Bronze":{"coat_f0":0.04,"coat_roughness":0.035,"panel_warp":0.0015}}},
+    "slots": {"leaf":{"leaf_transmission":0.18},"pool":{"water_layer":{"ior":1.333,"extinction_per_m":[3,1.4,1.2],"scatter":[0.004,0.03,0.025]}}},
+    "note": "把 Bronze 换成实际 GLB 材质名。需要时按材质将 slots 内的单个设置放入 materials。浅水下需有池底。写回 GLB 贴图用 bake。",
+    "docs": "native-materials.md"
+  },
+  "openings": {
+    "goal": "建筑门窗洞口与立面分级",
+    "argv": ["geo","openings.json","district.glb","--brief"],
+    "input": {"osm":"map.json","dem":"terrain.asc","bounds":[-73.9836,40.759,-73.9676,40.7706],"terrain_step_m":10,"vertical_offset_m":-31.704,"dem_credit":"USGS 3DEP n41w074 NAVD88, NOAA GEOID18 center offset","facade":"midtown","facade_detail":{"center":[-73.9756,40.7653],"radius_m":60,"rows":8,"mode":"openings","window":"auto","door":"double","recess_m":0.22,"infill":"glazed"}},
+    "note": "替换实际 OSM、DEM、范围及中心。glazed 为不透明填充，open 留空洞。如需按镜头自动分级，将配置放入 city 工程的 geo，改 mode 为 auto，由 city 传入视图。",
+    "docs": "native-geo.md"
+  }
+}

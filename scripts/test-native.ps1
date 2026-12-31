@@ -29,6 +29,25 @@ try {
     $null = Invoke-TuligoNativeCheck @('preview', 'lamp.glb', 'proof.png', '--width', '256')
     if ((Get-Item -LiteralPath 'proof.png').Length -lt 100) { throw 'Empty preview' }
     $null = Invoke-TuligoNativeCheck @('example', 'project.json')
+    $studyPlan = Invoke-TuligoNativeCheck @('studio', 'project.json', 'study', '--study', '--width','256','--spp','2','--check')
+    if (!$studyPlan.checked_only -or $studyPlan.frames -ne 12 -or $studyPlan.timeline_frames -ne 48 -or
+        $studyPlan.pixel_samples -ne (12 * 256 * $studyPlan.height * 2) -or (Test-Path 'study')) {
+        throw 'Expected a CPU-only render plan with no output'
+    }
+    $box = (Invoke-TuligoNativeCheck @('guide', 'model')).input
+    $box.parts[0] | Add-Member -NotePropertyName origin -NotePropertyValue @(0,0,1) -Force
+    $assembly = (Invoke-TuligoNativeCheck @('guide', 'assembly')).input
+    @{model=$box;rules=$assembly} | ConvertTo-Json -Depth 32 | Set-Content -LiteralPath 'floating.json' -Encoding utf8
+    foreach ($mode in @('wireframe','all')) {
+        $blocked = Invoke-TuligoNativeCheck @('studio','floating.json','floating','--mode',$mode,'--brief') 2
+        if ($blocked.assembly.ungrounded_examples[0][0] -ne 'Base' -or (Test-Path 'floating')) {
+            throw 'Unresolved assembly reached rendering or lost its component name'
+        }
+    }
+    '{"projects":["floating.json"]}' | Set-Content -LiteralPath 'batch.json' -Encoding utf8
+    $blocked = Invoke-TuligoNativeCheck @('batch','batch.json','blocked-batch','--check','--brief') 2
+    if (!$blocked.checked_only -or !$blocked.review_required -or $blocked.project -ne 'floating.json' -or
+        $blocked.report -or (Test-Path 'blocked-batch')) { throw 'Batch preflight lost the blocked project' }
     $plan = Invoke-TuligoNativeCheck @('timeline', 'project.json', 'poses.json')
     if ($plan.frames -ne 48) { throw 'Unexpected example duration' }
     $null = Invoke-TuligoNativeCheck @('example', 'bird.json', '--film')

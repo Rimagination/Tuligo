@@ -1,8 +1,11 @@
 [package]
 name="waterframe"
 default-run="waterframe"
-version="0.2.1"
+version="0.3.0"
 edition="2021"
+[features]
+# Benchmark control: eliminate profiler hooks at compile time.
+no-profiling = []
 [dependencies]
 ash="0.38"
 glam="0.30"
@@ -14,6 +17,11 @@ bytemuck={version="1.16", features=["derive"]}
 half="2.4"
 libloading="0.8"
 sha2="0.10"
+earcutr = "0.5"
+exr = "1.74.2"
+flate2 = {version="1.1",default-features=false,features=["rust_backend"]}
+adler2 = "2"
+crc32fast = "1"
 [profile.release]
 opt-level=3
 debug=false

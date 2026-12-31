@@ -158,3 +158,49 @@ fn fused_skin_has_one_shell_with_visible_regions() {
     doc["parts"][1]["origin"] = json!([0, -1.45, 0]);
     assert!(model(&doc).unwrap_err().contains("one closed"));
 }
+
+// The sharp prism and the curved cap exercise both a crease and a seam.
+#[test]
+fn sparse_modes_preserve_closed_topology_and_determinism() {
+    let mut doc = json!({"metres_per_unit":1,"parts":[
+        {"name":"base","kind":"organic","material":"Marble","params":{"sections":[[0,0,-0.42,0.66,0.66],[0,0,0.42,0.66,0.66]],"steps":6,"segments":8}},
+        {"name":"button","kind":"oval","origin":[0,0,0.42],"material":"Marble","params":{"radii":[0.34,0.34,0.34]}}],
+        "fusion":{"parts":["base","button"],"cell_m":0.045,"radius_m":0,"backend":"dense"}});
+    let old = model(&doc).unwrap();
+    let (dense, _) = document(&old).unwrap();
+    let reference = &dense["extras"]["tuligo_fusion"];
+    doc["fusion"]["backend"] = json!("sparse");
+    for mode in ["smooth", "feature", "adaptive"] {
+        doc["fusion"]["surface"] = json!(mode);
+        let glb = model(&doc).unwrap();
+        assert_eq!(glb, model(&doc).unwrap());
+        let (g, _) = document(&glb).unwrap();
+        let r = &g["extras"]["tuligo_fusion"];
+        let s = &r["sampling"];
+        assert_eq!(s["backend"], "sparse");
+        assert!(number(&s["band_samples"]).unwrap() < number(&s["grid_points"]).unwrap() * 0.5);
+        assert_eq!(r["closed"], 1);
+        assert_eq!(r["nonmanifold_vertices"], 0);
+        assert_eq!(
+            number(&r["triangles"]).unwrap(),
+            number(&reference["triangles"]).unwrap() + 2. * number(&s["refined_edges"]).unwrap()
+        );
+        assert_eq!(
+            number(&s["refined_edges"]).unwrap() > 0.,
+            mode == "adaptive"
+        );
+        if mode == "smooth" {
+            let x = proof_mesh(&old).unwrap().0;
+            let y = proof_mesh(&glb).unwrap().0;
+            assert_eq!(x.len(), y.len());
+            for (a, b) in x.chunks_exact(12).zip(y.chunks_exact(12)) {
+                assert!((0..3).all(|i| (a[i] - b[i]).abs() < 2e-5));
+            }
+        }
+    }
+    doc["fusion"]["backend"] = json!("gpu");
+    assert!(model(&doc).is_err());
+    doc["fusion"]["backend"] = json!("auto");
+    doc["fusion"]["surface"] = json!("unknown");
+    assert!(model(&doc).is_err());
+}

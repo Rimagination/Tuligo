@@ -1,0 +1,10 @@
+{
+  "size": 1024,
+  "padding": 2,
+  "select": ["Stone trim", "Bronze frames", "Entry hardware", "Street glazing"],
+  "finish": {
+    "Stone trim": {"kind":"stone","scale_m":0.48,"variation":0.36,"dust":0.10,"foot_m":0.23},
+    "Bronze frames": {"kind":"metal","scale_m":0.43,"variation":0.25,"dust":0.11,"foot_m":0.20},
+    "Entry hardware": {"kind":"metal","scale_m":0.035,"roughness":0.24}
+  }
+}

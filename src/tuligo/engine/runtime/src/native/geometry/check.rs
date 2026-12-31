@@ -235,7 +235,7 @@ pub(super) fn report(scene: Scene, rules: Option<&Value>) -> Result<Value> {
             return Err("native inspector cannot verify a coverage contract".into());
         }
         let mut ids = HashSet::new();
-        for rule in list(&cfg["rules"], 1)? {
+        for rule in list(&cfg["rules"], usize::from(cfg.get("assembly").is_none()))? {
             let id = string(rule, "id")?;
             if !ids.insert(id) {
                 return Err(format!("duplicate rule {id}"));
@@ -258,7 +258,7 @@ pub(super) fn report(scene: Scene, rules: Option<&Value>) -> Result<Value> {
     }
     Ok(
         json!({"reader":"static GLB 2.0","metres_per_unit":1.0,"bounds":bounds.report(),"nodes":nodes,
-        "triangles":scene.triangles,"geometry_passed":rules.map(|_|counts["match"]==rows.len()),
+        "triangles":scene.triangles,"geometry_passed":rules.filter(|_|!rows.is_empty()).map(|_|counts["match"]==rows.len()),
         "delivery_allowed":false,
         "summary":{"counts":counts,"scene_objects":nodes.len(),"triangles":scene.triangles,
             "frame":rules.map(|cfg|&cfg["frame"]),"missing_image_files":0},"missing":[],"rules":rows}),

@@ -82,11 +82,69 @@ const EMPTY: Hit = Hit {
     u: 0.,
     v: 0.,
 };
-fn raster(cam: Ortho, points: &[Vec3]) -> Vec<Hit> {
-    raster_where(cam, points, |_| true)
+
+const MIN_WEIGHT: f32 = -1e-6;
+
+// Along a row u and v are monotone. If a weight still fails at the
+// inner end of a block, it fails everywhere out to that side of the row.
+fn trim_row(
+    mut row: std::ops::Range<usize>,
+    (u_increases, v_increases): (bool, bool),
+    weights: impl Fn(usize) -> (f32, f32),
+) -> std::ops::Range<usize> {
+    const BLOCK: usize = 16;
+    if row.len() < 2 * BLOCK {
+        return row;
+    }
+    let outside = |x, left| {
+        let (u, v) = weights(x);
+        (u_increases == left && u < MIN_WEIGHT) || (v_increases == left && v < MIN_WEIGHT)
+    };
+    while row.len() >= BLOCK && outside(row.start + BLOCK - 1, true) {
+        row.start += BLOCK;
+    }
+    while row.len() >= BLOCK && outside(row.end - BLOCK, false) {
+        row.end -= BLOCK;
+    }
+    row
 }
-fn raster_where(cam: Ortho, points: &[Vec3], keep: impl Fn(usize) -> bool) -> Vec<Hit> {
-    let mut buffer = vec![EMPTY; cam.w * cam.h];
+
+fn camera_hits(cam: Ortho, points: &[Vec3]) -> Vec<Hit> {
+    let mut hits = vec![EMPTY; cam.w * cam.h];
+    rasterize(
+        cam,
+        points,
+        |_| true,
+        |i, hit| {
+            if hit.z > hits[i].z {
+                hits[i] = hit;
+            }
+        },
+    );
+    hits
+}
+
+fn shadow_map(sun: Ortho, points: &[Vec3]) -> Vec<f32> {
+    let mut depths = vec![f32::NEG_INFINITY; sun.w * sun.h];
+    rasterize(
+        sun,
+        points,
+        |_| true,
+        |i, hit| {
+            if hit.z > depths[i] {
+                depths[i] = hit.z;
+            }
+        },
+    );
+    depths
+}
+
+fn rasterize(
+    cam: Ortho,
+    points: &[Vec3],
+    keep: impl Fn(usize) -> bool,
+    mut emit: impl FnMut(usize, Hit),
+) {
     for (idx, t) in points.chunks_exact(3).enumerate() {
         if !keep(idx) {
             continue;
@@ -102,30 +160,37 @@ fn raster_where(cam: Ortho, points: &[Vec3], keep: impl Fn(usize) -> bool) -> Ve
         if det.abs() < 1e-8 {
             continue;
         }
+        let xs = min.x.floor() as usize..(max.x.ceil() as usize).min(cam.w);
+        // Signs of du/dx = f.y / det and dv/dx = -e.y / det.
+        let increasing = ((f.y > 0.) == (det > 0.), (e.y < 0.) == (det > 0.));
         for y in min.y.floor() as usize..(max.y.ceil() as usize).min(cam.h) {
             let sy = y as f32 + 0.5 - a.y;
-            for x in min.x.floor() as usize..(max.x.ceil() as usize).min(cam.w) {
+            let weights = |x: usize| {
                 let sx = x as f32 + 0.5 - a.x;
                 let u = (sx * f.y - sy * f.x) / det;
                 let v = (sy * e.x - sx * e.y) / det;
-                if u < -1e-6 || v < -1e-6 || u + v > 1.000001 {
+                (u, v)
+            };
+            for x in trim_row(xs.clone(), increasing, weights) {
+                let (u, v) = weights(x);
+                if u < MIN_WEIGHT || v < MIN_WEIGHT || u + v > 1.000001 {
                     continue;
                 }
                 let z = a.z + e.z * u + f.z * v;
-                let hit = &mut buffer[y * cam.w + x];
-                if z > hit.z {
-                    *hit = Hit {
+                emit(
+                    y * cam.w + x,
+                    Hit {
                         z,
                         face: idx as u32,
                         u,
                         v,
-                    }
-                }
+                    },
+                );
             }
         }
     }
-    buffer
 }
+
 struct Tex(Vec<RgbImage>);
 impl Tex {
     fn load(name: &str) -> Self {
@@ -231,7 +296,7 @@ fn shade_vertex(
     }
     (n, col, rough.clamp(0.05, 1.), metal)
 }
-fn occlusion(sun: Ortho, map: &[Hit], pos: Vec3, n: Vec3, samples: &[Vec2], floor: bool) -> f32 {
+fn occlusion(sun: Ortho, map: &[f32], pos: Vec3, n: Vec3, samples: &[Vec2], floor: bool) -> f32 {
     let s = sun.project(pos);
     let bias = (0.9 + 1.8 * (1. - n.dot(sun.eye).abs())) / sun.scale;
     let radius = if floor { sun.scale * 0.007 } else { 1.75 };
@@ -239,7 +304,7 @@ fn occlusion(sun: Ortho, map: &[Hit], pos: Vec3, n: Vec3, samples: &[Vec2], floo
     for d in samples {
         let q = s.truncate() + radius * *d;
         if q.x >= 0. && q.x < sun.w as f32 && q.y >= 0. && q.y < sun.h as f32 {
-            let other = map[q.y as usize * sun.w + q.x as usize].z;
+            let other = map[q.y as usize * sun.w + q.x as usize];
             if other > s.z + bias {
                 count += 1
             }
@@ -314,20 +379,28 @@ pub fn render(arg: &Value, data: &[f32]) -> RgbImage {
             }
         })
         .collect();
-    let hits = raster(cam, &points);
-    // Fit the shadow map to the visible receivers for a detail view. Project
-    // all triangles into it, including objects outside the camera's frame.
-    let sun = if arg["detail"].is_array() && hits.iter().any(|h| h.face != u32::MAX) {
-        let visible = hits
-            .iter()
-            .enumerate()
-            .filter(|(_, h)| h.face != u32::MAX)
-            .map(|(i, h)| cam.plane(i % width, i / width) + cam.eye * h.z);
-        Ortho::fit(visible, field("light"), 52., res, res, 0.93)
+    let camera = || camera_hits(cam, &points);
+    let light = field("light");
+    let full_sun = || Ortho::fit(points.iter().copied(), light, 52., res, res, 0.93);
+    let shadows = |sun| (sun, shadow_map(sun, &points));
+    let (hits, (sun, map)) = if arg["detail"].is_array() {
+        // A detail view fits the light to the visible receivers but still
+        // casts shadows from geometry outside the camera's frame.
+        let hits = camera();
+        let sun = if hits.iter().any(|h| h.face != u32::MAX) {
+            let visible = hits
+                .iter()
+                .enumerate()
+                .filter(|(_, h)| h.face != u32::MAX)
+                .map(|(i, h)| cam.plane(i % width, i / width) + cam.eye * h.z);
+            Ortho::fit(visible, light, 52., res, res, 0.93)
+        } else {
+            full_sun()
+        };
+        (hits, shadows(sun))
     } else {
-        Ortho::fit(points.iter().copied(), field("light"), 52., res, res, 0.93)
+        rayon::join(camera, || shadows(full_sun()))
     };
-    let map = raster(sun, &points);
     let kernel: Vec<_> = (0..32)
         .map(|i| Vec2::from_angle(i as f32 * 2.399963) * ((i as f32 + 0.5) / 32.).sqrt())
         .collect();
@@ -392,5 +465,37 @@ fn resolve(pixels: Vec<u8>, width: usize, height: usize, samples: usize) -> RgbI
             (height / samples) as u32,
             FilterType::Lanczos3,
         )
+    }
+}
+
+#[test]
+fn thin_triangles_preserve_edge_pixels_and_nearest_depth() {
+    let cam = Ortho {
+        right: Vec3::X,
+        up: Vec3::Y,
+        eye: Vec3::Z,
+        center: Vec3::ZERO,
+        scale: 1.,
+        w: 128,
+        h: 96,
+    };
+    // In screen space the wedge spans x <= y <= 33x/32. Its lower
+    // edge passes through pixel centers and its far end is off screen.
+    let a = Vec3::new(-64., 48., 0.);
+    let b = Vec3::new(64., -80., 0.);
+    let c = Vec3::new(64., -84., 0.);
+    for [p, q] in [[b, c], [c, b]] {
+        let points = [a + Vec3::Z, p + Vec3::Z, q + Vec3::Z, a, q, p];
+        let hits = camera_hits(cam, &points);
+        let depths = shadow_map(cam, &points);
+        for (i, hit) in hits.iter().enumerate() {
+            let x = (i % cam.w) as f32 + 0.5;
+            let y = (i / cam.w) as f32 + 0.5;
+            let inside = x <= y && 32. * y <= 33. * x;
+            let z = if inside { 1. } else { f32::NEG_INFINITY };
+            assert_eq!(hit.face, if inside { 0 } else { u32::MAX }, "{x}, {y}");
+            assert_eq!(hit.z, z, "{x}, {y}");
+            assert_eq!(depths[i], z, "{x}, {y}");
+        }
     }
 }

@@ -1,0 +1,5 @@
+{"schema":"tuligo.edit/1","nodes":[
+  {"id":"sprinkles","primitive":"Stick","op":"array","count":19,"angle_deg":18.94736842105263},
+  {"id":"gloss","primitive":"Glaze","op":"brush","center_m":[0.018,-0.045,0.023],"radius_m":0.012,"delta_m":[0.0006,-0.002,0.001]},
+  {"id":"blend","primitive":"Glaze","op":"mix","input":"base","other":"gloss","weight":0.6}
+]}

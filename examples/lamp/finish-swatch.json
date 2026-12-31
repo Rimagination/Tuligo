@@ -1,0 +1,14 @@
+{
+  "size": 1024,
+  "cache": true,
+  "compression": "fast",
+  "finish": {
+    "Vermilion": {
+      "kind": "fabric",
+      "roughness": 0.78,
+      "scale_m": 0.075,
+      "relief": 0.13,
+      "swatch": "../../src/tuligo/assets/materialcraft/samples/fabric_009.png"
+    }
+  }
+}

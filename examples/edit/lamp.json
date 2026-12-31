@@ -1,0 +1,7 @@
+{"schema":"tuligo.edit/1","nodes":[
+  {"id":"foot","primitive":"Base","op":"scale","factor":[1.2,1.2,1]},
+  {"id":"bore","primitive":"Collar","op":"bore","center_m":[0,0,0],"radius_m":0.009,"segments":32,"select":{"normal":[0,0,1]}},
+  {"id":"raise","primitive":"Collar","op":"extrude","height_m":0.014,"select":{"normal":[0,0,1]}},
+  {"id":"shoulder","primitive":"Collar","op":"bevel","width_m":0.0003,"height_m":0.0005,"select":{"normal":[0,0,1]}},
+  {"id":"shade","primitive":"Shade","op":"move","delta_m":[0,0,0.0145]}
+]}

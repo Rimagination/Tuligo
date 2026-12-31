@@ -203,6 +203,7 @@ pub(super) fn views(cfg: &Value, root: &Path) -> Result<Vec<View>> {
 }
 
 pub(super) struct Slot {
+    pub index: usize,
     pub part: String,
     pub path: Value,
     pub pointer: String,
@@ -289,6 +290,7 @@ pub(super) fn slots(cfg: &Value, recipe: &Value) -> Result<Vec<Slot>> {
             ));
         }
         result.push(Slot {
+            index,
             part: part.into(),
             path: s["path"].clone(),
             pointer,

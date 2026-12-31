@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none';style-src 'unsafe-inline'">
+<title>Tuligo · 渲染性能诊断</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f6f8f6;color:#152f30;font:15px/1.65 "Segoe UI","Microsoft YaHei",sans-serif;font-variant-numeric:tabular-nums}
+header{background:#103638;color:#f6fbfa;padding:36px max(5%,(100% - 1150px)/2) 38px;border-top:5px solid #79ddc1}
+b{font-size:13px;letter-spacing:.18em;color:#8de3c9}
+h1{font-size:clamp(24px,4vw,36px);letter-spacing:.025em;margin:9px 0 24px}
+section{display:grid;grid-template-columns:repeat(4,1fr);gap:20px;border-top:1px solid #467070;padding-top:20px;color:#bfdad7;font-size:13px}
+span{display:block;letter-spacing:.06em}
+strong{color:white;font-size:clamp(22px,3vw,34px);font-weight:600}
+main{margin:25px auto 64px;width:min(90%,1150px)}
+h2{margin:34px 0 14px;font-size:19px;word-spacing:7px}
+p{color:#475e5d;font-size:14px;overflow-wrap:anywhere;margin:8px 0}
+.scroll{overflow:auto;background:white;border:1px solid #dce6e0;border-radius:10px;margin:12px 0}
+table{border-collapse:collapse;width:100%;font-size:14px;white-space:nowrap}
+td,th{padding:12px 14px;text-align:right}
+th{background:#e7efeb;color:#385754;font-size:13px}
+td:first-child,th:first-child{text-align:left;font-weight:600}
+tbody tr+tr{border-top:1px solid #e7edeb}
+tbody tr:hover{background:#f4fbf7}
+.down{color:#006c58;font-weight:600}.up{color:#ad3e17;font-weight:600}
+svg{width:min(100%,820px);display:block;margin:20px auto;font-size:14px;fill:#243e3f}
+@media(max-width:740px){section{grid-template-columns:repeat(2,1fr)}td,th{padding:9px 10px}td:first-child,th:first-child{position:sticky;left:0;white-space:normal;max-width:120px;min-width:88px;overflow-wrap:anywhere;background:#eef4f1;box-shadow:1px 0 #dce6e0}.scroll:before{content:"左右滑动查看完整数据";display:block;position:sticky;left:0;color:#526c68;font-size:12px;padding:6px 10px}}
+@media print{body{background:white}header{background:white;color:#123;padding:8px}b,strong,section{color:#123}main{width:100%}table{font-size:10px}td,th{padding:4px;font-size:10px}h2{break-after:avoid}svg,.scroll{break-inside:avoid}}
+</style></head>
+<body><header><b>TULIGO &nbsp; / &nbsp; WATERFRAME</b><h1>渲染性能诊断</h1><section>

@@ -38,7 +38,7 @@ impl Mesh {
             }
         }
     }
-    fn grid(
+    pub(super) fn grid(
         &mut self,
         rows: usize,
         cols: usize,

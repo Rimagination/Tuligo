@@ -13,6 +13,7 @@ struct Region {
     max_pixels: usize,
     edge: Option<(String, f64)>,
 }
+#[derive(Default)]
 pub(super) struct Checks {
     pub landmarks: Vec<Target>,
     pub visible: Vec<Target>,

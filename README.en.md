@@ -11,19 +11,15 @@ Start with a description, reference images or a dimensioned drawing. Keep the mo
 
 [Quick start](#quick-start) · [Gallery](#gallery) · [Benchmarks](./docs/benchmarks/README.md) · [Requirements](#requirements)
 
-[Download **0.2.1**](https://github.com/Rimagination/Tuligo/releases/tag/v0.2.1) · [Changelog](./CHANGELOG.md) · [Connect Codex or Qoder](./docs/guides/agent.md) · [Apache-2.0](./LICENSE)
+[Download **0.3.0**](https://github.com/Rimagination/Tuligo/releases/tag/v0.3.0) · [Changelog](./CHANGELOG.md) · [Connect Codex or Qoder](./docs/guides/agent.md) · [Apache-2.0](./LICENSE)
 
 </div>
 
 <div align="center">
 
-<p align="center">
-  <a href="./docs/media/lamp.jpg"><img src="./docs/media/lamp.jpg" width="28%" alt="Table lamp with an orange shade, brass collar and teal base"></a>
-  <a href="./docs/media/planter.jpg"><img src="./docs/media/planter.jpg" width="30%" alt="Fluted green planter with a band of exposed clay"></a>
-  <a href="./docs/media/sofa.jpg"><img src="./docs/media/sofa.jpg" width="38%" alt="Orange two-seat sofa with piping and a striped pillow"></a>
-</p>
+<a href="./examples/six/classics.md"><img src="./examples/six/classics.jpg" width="98%" alt="Monkey King textile toy, Galaxy SOHO-inspired courtyards, celadon bowl, violin, Red Fuji landscape and astronomical dial"></a>
 
-Build these models · [Table lamp](./examples/README.md#table-lamp) · [Glazed planter](./examples/README.md#glazed-planter) · [Fabric sofa](./examples/README.md#upholstered-sofa)
+[Six designs and their sources](./examples/six/classics.md) · [Five views](./examples/six/modes.md) · [More models](./examples/six/README.md) · [One model, six finishes](./examples/six/README.md#materials) · [Reproduce in Rust](./examples/six/classics.md#reproduce)
 
 </div>
 
@@ -53,7 +49,7 @@ For dimensional work, supply units and tolerances. When working from photos, ask
 
 ### Build a lamp in three commands
 
-Download the [Windows x64 portable package](https://github.com/Rimagination/Tuligo/releases/download/v0.2.1/Tuligo-Native-0.2.1-win64.zip), extract it and open PowerShell beside `tuligo-native.exe`. This example runs on the CPU without an AI service, Python or Blender.
+Download the [Windows x64 portable package](https://github.com/Rimagination/Tuligo/releases/download/v0.3.0/Tuligo-Native-0.3.0-win64.zip), extract it and open PowerShell beside `tuligo-native.exe`. This example runs on the CPU without an AI service, Python or Blender.
 
 ```powershell
 .\tuligo-native.exe model examples/lamp/model.json lamp.glb --json
@@ -65,11 +61,41 @@ Open `lamp.png` for a preview. In `lamp.glb` you can select the shade, collar an
 
 To try a revision, copy the [model file](./examples/lamp/model.json) and change the third value of `Shade`’s `origin` from `0.220` to `0.225`. Use the copy and fresh output names. The lamp grows from 320 to 325 mm, and the [original rules](./examples/lamp/rules.json) flag `overall-height`.
 
+An agent can start with `guide studio --json`. Append `--check --brief` to a render command to check the scene on the CPU and see the planned sample count. Remove `--check` to render.
+
 [Build the Rust CLI from source](./docs/guides/native.md) · [Use the Python SDK](./examples/README.md#table-lamp) · [Connect via MCP](./docs/guides/agent.md)
 
 ## Gallery
 
 Select an image to see it at full size.
+
+### One model, five views
+
+From left to right, **wireframe, clay, white, material and photorealistic**. Each row keeps the same model and camera. Follow the curve of the bridge in the second row, then compare the shadows underneath and reflections in the glass.
+
+[![Aerial, plaza and Little Pilgrim in five display modes](./examples/six/modes.jpg)](./examples/six/modes.md)
+
+Add `--mode all` to `studio` or `trace` for a comparison strip and five full-size images per camera. [Explore all six models and reproduce the views](./examples/six/modes.md)
+
+### One red panda, six finishes
+
+The model, lighting and camera stay fixed. Compare linen, walnut and celadon glaze in the top row with speckled stoneware, copper and polished silver in the bottom row.
+
+[![Six material treatments on the red panda](./examples/six/materials.jpg)](./examples/six/README.md#materials)
+
+### Home products · Table lamp, planter and sofa
+
+<div align="center">
+
+<p align="center">
+  <a href="./docs/media/lamp.jpg"><img src="./docs/media/lamp.jpg" width="28%" alt="Table lamp with an orange shade, brass collar and teal base"></a>
+  <a href="./docs/media/planter.jpg"><img src="./docs/media/planter.jpg" width="30%" alt="Fluted green planter with a band of exposed clay"></a>
+  <a href="./docs/media/sofa.jpg"><img src="./docs/media/sofa.jpg" width="38%" alt="Orange two-seat sofa with piping and a striped pillow"></a>
+</p>
+
+Build these models · [Table lamp](./examples/README.md#table-lamp) · [Glazed planter](./examples/README.md#glazed-planter) · [Fabric sofa](./examples/README.md#upholstered-sofa)
+
+</div>
 
 ### Raspberry donut · From concept art to close-up
 

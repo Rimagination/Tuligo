@@ -1,0 +1,23 @@
+{
+  "size": 1536,
+  "finish": {
+    "Vermilion": {
+      "kind": "metal", "color": [0.83, 0.64, 0.38],
+      "metallic": 0.91, "roughness": 0.34, "scale_m": 0.043,
+      "variation": 0.10, "relief": 0.012,
+      "wear": 0.2, "edge_m": 0.0018
+    },
+    "Stoneware": {
+      "kind": "wood", "color": [0.43, 0.236, 0.138],
+      "scale_m": 0.016, "roughness": 0.39, "variation": 0.51,
+      "foot_m": 0.01, "relief": 0.025,
+      "detail_mix": 0.62,
+      "detail": {
+        "tile_m": 0.47, "normal_scale": 0.42,
+        "basecolor": "../../src/tuligo/assets/finish/wood_table_001_diff_1k.jpg",
+        "normal": "../../src/tuligo/assets/finish/wood_table_001_nor_gl_1k.jpg",
+        "roughness": "../../src/tuligo/assets/finish/wood_table_001_rough_1k.jpg"
+      }
+    }
+  }
+}

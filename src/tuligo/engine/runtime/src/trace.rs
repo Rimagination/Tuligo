@@ -28,12 +28,14 @@ const GROUP: u32 = 4;
 const BATCH_WORDS: usize = 6 + 2 * GROUP as usize;
 const PC_WORDS: usize = BATCH_WORDS + 3;
 
-fn sampling_stats(counts: &[u32], minimum: u32, max: u32, error: f32) -> serde_json::Value {
-    let mut histogram = vec![0u32; max as usize + 1];
-    for &n in counts {
-        histogram[n as usize] += 1;
-    }
-    summarize(&histogram, counts.len() as u64, minimum, max, error)
+// Adaptive alpha is either the negative stop count or the running variance.
+fn record_sample(histogram: &mut [u32], alpha: f32) {
+    let n = if alpha < 0. {
+        -alpha as usize
+    } else {
+        histogram.len() - 1
+    };
+    histogram[n] += 1;
 }
 fn summarize(
     histogram: &[u32],
@@ -61,7 +63,11 @@ fn summarize(
 
 #[test]
 fn counts_include_the_partial_last_group() {
-    let s = sampling_stats(&[32, 32, 36, 41], 32, 41, 0.03);
+    let mut histogram = [0; 42];
+    for alpha in [-32., -32., -36., 0.25] {
+        record_sample(&mut histogram, alpha);
+    }
+    let s = summarize(&histogram, 4, 32, 41, 0.03);
     assert_eq!(s["samples"], 141);
     assert_eq!(s["at_cap"], 1);
     assert_eq!(s["histogram"]["32"], 2);
@@ -108,27 +114,76 @@ fn exact_sample_indices_and_partial_groups() {
     }
 }
 
-// Lifetime is bounded by one GPU and its immutable input scene. The scene
-// updates buffers and acceleration structures in place between dispatches.
-pub struct Pipeline {
-    mark: (usize, usize),
+// Device-local LRU. Only prepare() changes the order and it runs with no
+// live trace, so the active program is always last. No scene handles here.
+// Descriptor layouts have identical definitions for equal image capacities.
+const MAX_PROGRAMS: usize = 8;
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+struct Key {
     mode: (bool, bool, bool),
-    layouts: [vk::DescriptorSetLayout; 5],
-    pool: vk::DescriptorPool,
-    sets: Vec<vk::DescriptorSet>,
-    sampler: vk::Sampler,
-    clamp: vk::Sampler,
+    skin: bool,
+    words: usize,
+    images: u32,
+}
+fn capacity(n: u32, batch: bool) -> u32 {
+    if batch {
+        n.max(64)
+    } else {
+        n
+    }
+}
+#[test]
+fn compatible_programs_require_matching_shaders_and_layouts() {
+    let key = Key {
+        mode: (true, false, false),
+        skin: false,
+        words: BATCH_WORDS,
+        images: capacity(17, true),
+    };
+    assert_eq!(key.images, capacity(35, true));
+    assert_eq!(capacity(17, false), 17);
+    assert_ne!(
+        key,
+        Key {
+            images: capacity(65, true),
+            ..key
+        }
+    );
+    assert_ne!(
+        key,
+        Key {
+            mode: (true, true, false),
+            ..key
+        }
+    );
+    assert_ne!(key, Key { skin: true, ..key });
+    assert_ne!(
+        key,
+        Key {
+            words: BATCH_WORDS + 1,
+            ..key
+        }
+    );
+}
+#[derive(Default)]
+pub struct Programs(std::collections::VecDeque<Program>);
+impl Programs {
+    pub unsafe fn destroy(&mut self, d: &ash::Device) {
+        for p in self.0.drain(..) {
+            p.destroy(d)
+        }
+    }
+}
+struct Program {
+    key: Key,
     rpl: vk::PipelineLayout,
     cp: vk::PipelineLayout,
     pipe: vk::Pipeline,
     compute: Option<vk::Pipeline>,
-    table: Buf,
-    out: Pic,
-    accum: Pic,
-    paths: Option<Buf>,
+    records: Vec<u8>,
 }
-impl Pipeline {
-    pub unsafe fn destroy(&self, d: &ash::Device) {
+impl Program {
+    unsafe fn destroy(self, d: &ash::Device) {
         d.destroy_pipeline(self.pipe, None);
         if let Some(comp) = self.compute {
             d.destroy_pipeline(comp, None);
@@ -136,163 +191,16 @@ impl Pipeline {
         for p in [self.cp, self.rpl] {
             d.destroy_pipeline_layout(p, None)
         }
-        d.destroy_descriptor_pool(self.pool, None);
-        for &l in &self.layouts {
-            d.destroy_descriptor_set_layout(l, None)
-        }
-        d.destroy_sampler(self.sampler, None);
-        d.destroy_sampler(self.clamp, None);
     }
 }
-unsafe fn prepare(
-    g: &mut Gpu,
-    w: u32,
-    h: u32,
-    x: &Input,
-    mode: (bool, bool, bool),
-    words: usize,
-) -> Pipeline {
-    let mark = g.frame_mark();
-    let (grouped, adaptive, tracked) = mode;
-    let skin = crate::settings::look()["subsurface"]
-        .as_object()
-        .is_some_and(|m| !m.is_empty());
-    let out = g.image(w, h, None, FMT);
-    let accum = if grouped && !tracked {
-        out
-    } else {
-        g.image(w, h, None, FMT)
-    };
-    let paths = tracked.then(|| g.storage(u64::from(w) * u64::from(h) * 4));
+unsafe fn compile(g: &Gpu, layouts: &[vk::DescriptorSetLayout; 5], st: Sh, key: Key) -> Program {
+    let Key {
+        mode: (grouped, adaptive, tracked),
+        skin,
+        words,
+        ..
+    } = key;
     let d = &g.d;
-    let st = Sh::RAYGEN_KHR | Sh::CLOSEST_HIT_KHR | Sh::MISS_KHR | Sh::ANY_HIT_KHR | Sh::COMPUTE;
-    let layout = |v: &[(Ty, u32)]| {
-        let list: Vec<_> = v
-            .iter()
-            .enumerate()
-            .map(|(i, &(ty, n))| {
-                vk::DescriptorSetLayoutBinding::default()
-                    .binding(i as u32)
-                    .descriptor_type(ty)
-                    .descriptor_count(n)
-                    .stage_flags(st)
-            })
-            .collect();
-        d.create_descriptor_set_layout(
-            &vk::DescriptorSetLayoutCreateInfo::default().bindings(&list),
-            None,
-        )
-        .unwrap()
-    };
-    let layouts = [
-        layout(&[(Ty::SAMPLER, 25)]),
-        layout(&[(Ty::SAMPLED_IMAGE, x.maps.len() as _)]),
-        layout(&[(Ty::UNIFORM_BUFFER, 1), (Ty::UNIFORM_BUFFER, 1)]),
-        layout(&[
-            (Ty::ACCELERATION_STRUCTURE_KHR, 1),
-            (Ty::STORAGE_IMAGE, 1),
-            (Ty::STORAGE_BUFFER, 1),
-        ]),
-        layout(&[(Ty::STORAGE_IMAGE, 1), (Ty::STORAGE_IMAGE, 1)]),
-    ];
-    let sizes = [
-        (Ty::SAMPLER, 25),
-        (Ty::SAMPLED_IMAGE, x.maps.len() as u32),
-        (Ty::UNIFORM_BUFFER, 2),
-        (Ty::STORAGE_IMAGE, 3),
-        (Ty::STORAGE_BUFFER, 1),
-        (Ty::ACCELERATION_STRUCTURE_KHR, 1),
-    ]
-    .map(|(ty, descriptor_count)| vk::DescriptorPoolSize {
-        ty,
-        descriptor_count,
-    });
-    let pool = d
-        .create_descriptor_pool(
-            &vk::DescriptorPoolCreateInfo::default()
-                .pool_sizes(&sizes)
-                .max_sets(5),
-            None,
-        )
-        .unwrap();
-    let sets = d
-        .allocate_descriptor_sets(
-            &vk::DescriptorSetAllocateInfo::default()
-                .descriptor_pool(pool)
-                .set_layouts(&layouts),
-        )
-        .unwrap();
-    let sampler = d
-        .create_sampler(
-            &vk::SamplerCreateInfo::default()
-                .min_filter(vk::Filter::LINEAR)
-                .mag_filter(vk::Filter::LINEAR)
-                .address_mode_u(vk::SamplerAddressMode::REPEAT)
-                .address_mode_v(vk::SamplerAddressMode::REPEAT),
-            None,
-        )
-        .unwrap();
-    let clamp = d
-        .create_sampler(
-            &vk::SamplerCreateInfo::default()
-                .min_filter(vk::Filter::LINEAR)
-                .mag_filter(vk::Filter::LINEAR)
-                .address_mode_u(vk::SamplerAddressMode::CLAMP_TO_EDGE)
-                .address_mode_v(vk::SamplerAddressMode::CLAMP_TO_EDGE),
-            None,
-        )
-        .unwrap();
-    let mut samplers = [vk::DescriptorImageInfo::default().sampler(sampler); 25];
-    samplers[24].sampler = clamp;
-    let imgs: Vec<_> = x
-        .maps
-        .iter()
-        .map(|p| {
-            vk::DescriptorImageInfo::default()
-                .image_view(p.view)
-                .image_layout(vk::ImageLayout::GENERAL)
-        })
-        .collect();
-    let idata = |p: Pic| {
-        vk::DescriptorImageInfo::default()
-            .image_layout(vk::ImageLayout::GENERAL)
-            .image_view(p.view)
-    };
-    let mut acc = vk::WriteDescriptorSetAccelerationStructureKHR::default();
-    let top = [x.tlas];
-    acc = acc.acceleration_structures(&top);
-    let info = |b: Buf| {
-        vk::DescriptorBufferInfo::default()
-            .buffer(b.h)
-            .range(vk::WHOLE_SIZE)
-    };
-    let write = |set, binding, ty| {
-        vk::WriteDescriptorSet::default()
-            .dst_set(sets[set as usize])
-            .dst_binding(binding)
-            .descriptor_type(ty)
-    };
-    d.update_descriptor_sets(
-        &[
-            write(0, 0, Ty::SAMPLER).image_info(&samplers),
-            write(1, 0, Ty::SAMPLED_IMAGE).image_info(&imgs),
-            write(2, 0, Ty::UNIFORM_BUFFER).buffer_info(&[info(x.frame)]),
-            write(2, 1, Ty::UNIFORM_BUFFER).buffer_info(&[info(x.data)]),
-            write(3, 0, Ty::ACCELERATION_STRUCTURE_KHR)
-                .descriptor_count(1)
-                .push_next(&mut acc),
-            write(3, 1, Ty::STORAGE_IMAGE).image_info(&[idata(out)]),
-            write(4, 0, Ty::STORAGE_IMAGE).image_info(&[idata(out)]),
-            write(4, 1, Ty::STORAGE_IMAGE).image_info(&[idata(accum)]),
-        ],
-        &[],
-    );
-    if let Some(p) = paths {
-        d.update_descriptor_sets(
-            &[write(3, 2, Ty::STORAGE_BUFFER).buffer_info(&[info(p)])],
-            &[],
-        );
-    }
     let pl = |ll: &[vk::DescriptorSetLayout], st, size| {
         d.create_pipeline_layout(
             &vk::PipelineLayoutCreateInfo::default()
@@ -410,8 +318,6 @@ unsafe fn prepare(
     for i in 0..5 {
         records[i * stride..i * stride + hs].copy_from_slice(&handles[i * hs..(i + 1) * hs]);
     }
-    let table = g.upload(&records, B::SHADER_BINDING_TABLE_KHR);
-    assert_eq!(table.addr % stride as u64, 0);
 
     for s in &stages {
         g.d.destroy_shader_module(s.module, None)
@@ -420,6 +326,212 @@ unsafe fn prepare(
         g.d.destroy_shader_module(cs.module, None);
         comp
     });
+    Program {
+        key,
+        rpl,
+        cp,
+        pipe,
+        compute,
+        records,
+    }
+}
+
+// Lifetime is bounded by one GPU and its immutable input scene. The scene
+// updates buffers and acceleration structures in place between dispatches.
+pub struct Pipeline {
+    hit: bool,
+    mark: (usize, usize),
+    mode: (bool, bool, bool),
+    layouts: [vk::DescriptorSetLayout; 5],
+    pool: vk::DescriptorPool,
+    sets: Vec<vk::DescriptorSet>,
+    sampler: vk::Sampler,
+    clamp: vk::Sampler,
+    table: Buf,
+    out: Pic,
+    accum: Pic,
+    paths: Option<Buf>,
+}
+impl Pipeline {
+    pub unsafe fn destroy(&self, d: &ash::Device) {
+        d.destroy_descriptor_pool(self.pool, None);
+        for &l in &self.layouts {
+            d.destroy_descriptor_set_layout(l, None)
+        }
+        d.destroy_sampler(self.sampler, None);
+        d.destroy_sampler(self.clamp, None);
+    }
+}
+unsafe fn prepare(
+    g: &mut Gpu,
+    w: u32,
+    h: u32,
+    x: &Input,
+    mode: (bool, bool, bool),
+    words: usize,
+) -> Pipeline {
+    let mark = g.frame_mark();
+    let (grouped, _, tracked) = mode;
+    let skin = crate::settings::look()["subsurface"]
+        .as_object()
+        .is_some_and(|m| !m.is_empty());
+    let out = g.image(w, h, None, FMT);
+    let accum = if grouped && !tracked {
+        out
+    } else {
+        g.image(w, h, None, FMT)
+    };
+    let paths = tracked.then(|| g.storage(u64::from(w) * u64::from(h) * 4));
+    let d = &g.d;
+    let st = Sh::RAYGEN_KHR | Sh::CLOSEST_HIT_KHR | Sh::MISS_KHR | Sh::ANY_HIT_KHR | Sh::COMPUTE;
+    let layout = |v: &[(Ty, u32)]| {
+        let list: Vec<_> = v
+            .iter()
+            .enumerate()
+            .map(|(i, &(ty, n))| {
+                vk::DescriptorSetLayoutBinding::default()
+                    .binding(i as u32)
+                    .descriptor_type(ty)
+                    .descriptor_count(n)
+                    .stage_flags(st)
+            })
+            .collect();
+        d.create_descriptor_set_layout(
+            &vk::DescriptorSetLayoutCreateInfo::default().bindings(&list),
+            None,
+        )
+        .unwrap()
+    };
+    let images = capacity(x.maps.len() as u32, crate::settings::multiple());
+    let layouts = [
+        layout(&[(Ty::SAMPLER, 25)]),
+        layout(&[(Ty::SAMPLED_IMAGE, images)]),
+        layout(&[(Ty::UNIFORM_BUFFER, 1), (Ty::UNIFORM_BUFFER, 1)]),
+        layout(&[
+            (Ty::ACCELERATION_STRUCTURE_KHR, 1),
+            (Ty::STORAGE_IMAGE, 1),
+            (Ty::STORAGE_BUFFER, 1),
+        ]),
+        layout(&[(Ty::STORAGE_IMAGE, 1), (Ty::STORAGE_IMAGE, 1)]),
+    ];
+    let sizes = [
+        (Ty::SAMPLER, 25),
+        (Ty::SAMPLED_IMAGE, images),
+        (Ty::UNIFORM_BUFFER, 2),
+        (Ty::STORAGE_IMAGE, 3),
+        (Ty::STORAGE_BUFFER, 1),
+        (Ty::ACCELERATION_STRUCTURE_KHR, 1),
+    ]
+    .map(|(ty, descriptor_count)| vk::DescriptorPoolSize {
+        ty,
+        descriptor_count,
+    });
+    let pool = d
+        .create_descriptor_pool(
+            &vk::DescriptorPoolCreateInfo::default()
+                .pool_sizes(&sizes)
+                .max_sets(5),
+            None,
+        )
+        .unwrap();
+    let sets = d
+        .allocate_descriptor_sets(
+            &vk::DescriptorSetAllocateInfo::default()
+                .descriptor_pool(pool)
+                .set_layouts(&layouts),
+        )
+        .unwrap();
+    let sampler = d
+        .create_sampler(
+            &vk::SamplerCreateInfo::default()
+                .min_filter(vk::Filter::LINEAR)
+                .mag_filter(vk::Filter::LINEAR)
+                .address_mode_u(vk::SamplerAddressMode::REPEAT)
+                .address_mode_v(vk::SamplerAddressMode::REPEAT),
+            None,
+        )
+        .unwrap();
+    let clamp = d
+        .create_sampler(
+            &vk::SamplerCreateInfo::default()
+                .min_filter(vk::Filter::LINEAR)
+                .mag_filter(vk::Filter::LINEAR)
+                .address_mode_u(vk::SamplerAddressMode::CLAMP_TO_EDGE)
+                .address_mode_v(vk::SamplerAddressMode::CLAMP_TO_EDGE),
+            None,
+        )
+        .unwrap();
+    let mut samplers = [vk::DescriptorImageInfo::default().sampler(sampler); 25];
+    samplers[24].sampler = clamp;
+    let mut imgs: Vec<_> = x
+        .maps
+        .iter()
+        .map(|p| {
+            vk::DescriptorImageInfo::default()
+                .image_view(p.view)
+                .image_layout(vk::ImageLayout::GENERAL)
+        })
+        .collect();
+    // Never bind a previous scene's image, including unused array entries.
+    imgs.resize(images as usize, imgs[0]);
+    let idata = |p: Pic| {
+        vk::DescriptorImageInfo::default()
+            .image_layout(vk::ImageLayout::GENERAL)
+            .image_view(p.view)
+    };
+    let mut acc = vk::WriteDescriptorSetAccelerationStructureKHR::default();
+    let top = [x.tlas];
+    acc = acc.acceleration_structures(&top);
+    let info = |b: Buf| {
+        vk::DescriptorBufferInfo::default()
+            .buffer(b.h)
+            .range(vk::WHOLE_SIZE)
+    };
+    let write = |set, binding, ty| {
+        vk::WriteDescriptorSet::default()
+            .dst_set(sets[set as usize])
+            .dst_binding(binding)
+            .descriptor_type(ty)
+    };
+    d.update_descriptor_sets(
+        &[
+            write(0, 0, Ty::SAMPLER).image_info(&samplers),
+            write(1, 0, Ty::SAMPLED_IMAGE).image_info(&imgs),
+            write(2, 0, Ty::UNIFORM_BUFFER).buffer_info(&[info(x.frame)]),
+            write(2, 1, Ty::UNIFORM_BUFFER).buffer_info(&[info(x.data)]),
+            write(3, 0, Ty::ACCELERATION_STRUCTURE_KHR)
+                .descriptor_count(1)
+                .push_next(&mut acc),
+            write(3, 1, Ty::STORAGE_IMAGE).image_info(&[idata(out)]),
+            write(4, 0, Ty::STORAGE_IMAGE).image_info(&[idata(out)]),
+            write(4, 1, Ty::STORAGE_IMAGE).image_info(&[idata(accum)]),
+        ],
+        &[],
+    );
+    if let Some(p) = paths {
+        d.update_descriptor_sets(
+            &[write(3, 2, Ty::STORAGE_BUFFER).buffer_info(&[info(p)])],
+            &[],
+        );
+    }
+    let key = Key {
+        mode,
+        skin,
+        words,
+        images,
+    };
+    let index = g.programs.0.iter().position(|p| p.key == key);
+    let program = if let Some(i) = index {
+        g.programs.0.remove(i).unwrap()
+    } else {
+        if g.programs.0.len() == MAX_PROGRAMS {
+            g.programs.0.pop_front().unwrap().destroy(d);
+        }
+        compile(g, &layouts, st, key)
+    };
+    let table = g.upload(&program.records, B::SHADER_BINDING_TABLE_KHR);
+    assert_eq!(table.addr % g.rt_info.shader_group_base_alignment as u64, 0);
+    g.programs.0.push_back(program);
     Pipeline {
         mark,
         mode,
@@ -428,10 +540,7 @@ unsafe fn prepare(
         sets,
         sampler,
         clamp,
-        rpl,
-        cp,
-        pipe,
-        compute,
+        hit: index.is_some(),
         table,
         out,
         accum,
@@ -449,6 +558,7 @@ pub unsafe fn render(
     scrambled: bool,
     raw: bool,
     changed: Option<u32>,
+    buffers: crate::film::Layers,
     metrics: &mut serde_json::Value,
 ) -> (
     crate::film::Layers,
@@ -493,14 +603,19 @@ pub unsafe fn render(
         g.trace = Some(prepare(g, w, h, x, mode, words));
     }
     let cache = g.trace.as_ref().unwrap();
+    let program = g.programs.0.back().unwrap();
+    if !reused {
+        metrics["program_cache_hit"] = cache.hit.into();
+        metrics["image_capacity"] = program.key.images.into();
+    }
     let (out, accum, table, rpl, cp, pipe, compute) = (
         cache.out,
         cache.accum,
         cache.table,
-        cache.rpl,
-        cache.cp,
-        cache.pipe,
-        cache.compute,
+        program.rpl,
+        program.cp,
+        program.pipe,
+        program.compute,
     );
     let sets = &cache.sets;
     let dirty = if reused && tracked {
@@ -571,6 +686,7 @@ pub unsafe fn render(
             1,
         );
         if let Some(comp) = compute.filter(|_| ch == 0) {
+            g.pass_boundary(c, "accumulation");
             g.bar(c);
             d.cmd_bind_pipeline(c, BP::COMPUTE, comp);
             d.cmd_bind_descriptor_sets(c, BP::COMPUTE, cp, 3, &[sets[4]], &[]);
@@ -581,15 +697,15 @@ pub unsafe fn render(
     };
     let rgb = |p: [f32; 4]| glam::vec3(p[0], p[1], p[2]);
     bind_output(out);
-    g.submit(|c| sample(c, 0, 99, 1));
-    let depth = g.read(out, |p| p[0]);
+    g.submit("depth", |c| sample(c, 0, 99, 1));
+    let depth = g.read(out, buffers.1, |p| p[0]);
     let guide_samples = if g.bridge.is_some() && grouped {
         16u32
     } else {
         1
     };
     let guide = |ch| {
-        g.submit(|c| {
+        g.submit(if ch == 1 { "normal" } else { "albedo" }, |c| {
             for first in (0..guide_samples).step_by(GROUP as usize) {
                 if first != 0 {
                     g.bar(c);
@@ -602,9 +718,11 @@ pub unsafe fn render(
     if let Some(bridge) = &g.bridge {
         bridge.copy(g, out, 2);
     }
-    let host_guides = g.bridge.is_none() || std::env::var_os("GUIDES").is_some();
+    let host_guides = g.bridge.is_none()
+        || std::env::var_os("GUIDES").is_some()
+        || std::env::var_os("TULIGO_EXR").is_some();
     let norm = if host_guides {
-        g.read(out, rgb)
+        g.read(out, buffers.2, rgb)
     } else {
         Vec::new()
     };
@@ -613,7 +731,7 @@ pub unsafe fn render(
         bridge.copy(g, out, 1);
     }
     let albedo = if host_guides {
-        g.read(out, rgb)
+        g.read(out, buffers.3, rgb)
     } else {
         Vec::new()
     };
@@ -641,9 +759,10 @@ pub unsafe fn render(
     };
     for first in (0..spp).step_by(batch as usize) {
         let completed = (first + batch).min(spp);
-        g.submit(|c| {
+        g.submit("ray_trace", |c| {
             for start in (first..completed).step_by(step as usize) {
                 if start != first {
+                    g.pass_boundary(c, "ray_trace");
                     g.bar(c);
                 }
                 sample(c, start, 0, step.min(completed - start));
@@ -675,7 +794,7 @@ pub unsafe fn render(
         metrics["denoise"] = meta;
         metrics["denoise"]["guide_spp"] = guide_samples.into();
         let hdr = if raw || host_guides {
-            g.read(accum, rgb)
+            g.read(accum, buffers.0, rgb)
         } else {
             Vec::new()
         };
@@ -685,15 +804,17 @@ pub unsafe fn render(
         return ((hdr, depth, norm, albedo), stats, Some(clean));
     }
     let hdr = if adaptive {
-        let data = g.read(accum, |p| p);
-        let counts: Vec<u32> = data
-            .iter()
-            .map(|p| if p[3] < 0. { -p[3] as u32 } else { spp })
-            .collect();
-        stats = sampling_stats(&counts, minimum, spp, error);
-        data.into_iter().map(rgb).collect()
+        // Fold counts into the histogram while the Vulkan staging band is
+        // mapped. Only RGB needs to survive the readback.
+        let mut histogram = vec![0; spp as usize + 1];
+        let hdr = g.read(accum, buffers.0, |p| {
+            record_sample(&mut histogram, p[3]);
+            rgb(p)
+        });
+        stats = summarize(&histogram, pixels, minimum, spp, error);
+        hdr
     } else {
-        g.read(accum, rgb)
+        g.read(accum, buffers.0, rgb)
     };
     ((hdr, depth, norm, albedo), stats, None)
 }

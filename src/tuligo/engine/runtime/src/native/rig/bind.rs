@@ -1,5 +1,6 @@
 //! Bind in metre/Z-up space. All exported data are ordinary glTF Y-up channels.
 use super::*;
+use geometry::human::Fit;
 use glam::{DMat4 as M, DQuat as Q, DVec3 as V, EulerRot};
 use glb::{id, list, File};
 type Frame = BTreeMap<String, M>;
@@ -44,11 +45,11 @@ struct Skeleton {
     report: Value,
 }
 impl Skeleton {
-    fn solve(config: &Value, video: &Value, keys: &[Value]) -> Result<Self> {
+    fn solve(config: &Value, video: &Value, keys: &[Value], fit: Option<Fit>) -> Result<Self> {
         let fps = id(&video["fps"])?;
         let count = keys.len();
         let mut parent = BTreeMap::new();
-        let (rest, motion, report) = if let Some(bones) = config.get("bones") {
+        let (mut rest, motion, mut report) = if let Some(bones) = config.get("bones") {
             if video.get("gait").is_some() {
                 return Err("Automatic gait uses the standard biped skeleton".into());
             }
@@ -66,11 +67,25 @@ impl Skeleton {
             (rest, vec![], Value::Null)
         } else {
             let automatic = video.get("gait");
-            let walk = gait::solve(
-                automatic.unwrap_or(&json!({})),
-                fps,
-                if automatic.is_some() { count } else { 2 },
-            )?;
+            if fit.is_some()
+                && [
+                    "shin",
+                    "thigh",
+                    "ankle_height",
+                    "heel",
+                    "toe",
+                    "sole_profile",
+                ]
+                .iter()
+                .any(|k| video["gait"].get(k).is_some())
+            {
+                return Err("The human template sets leg lengths and foot geometry. Set height_m on the model".into());
+            }
+            let mut gait = automatic.cloned().unwrap_or_else(|| json!({}));
+            if let Some(f) = fit {
+                f.fit_gait(&mut gait)?;
+            }
+            let walk = gait::solve(&gait, fps, if automatic.is_some() { count } else { 2 })?;
             for name in walk.rest.keys() {
                 if let Some(p) = joint_parent(name) {
                     parent.insert(name.clone(), p);
@@ -82,6 +97,22 @@ impl Skeleton {
                 (walk.rest, vec![], Value::Null)
             }
         };
+        let original = rest.clone();
+        let mut origin = V::ZERO;
+        if let Some(profile) = fit {
+            for (name, m) in &mut rest {
+                *m = M::from_translation(profile.pivot(name, m.w_axis.truncate()));
+            }
+            for (name, p, pivot) in profile.fingers() {
+                parent.insert(name.clone(), p);
+                rest.insert(name, M::from_translation(pivot));
+            }
+            if !report.is_null() {
+                origin = xyz(&report["origin_m"])?;
+                scale_metrics(&mut report, profile.scale, origin.z);
+                report["bones"] = json!(rest.len());
+            }
+        }
         if !(1..=256).contains(&rest.len())
             || rest.len() * count > 1_000_000
             || rest.keys().any(|s| s.is_empty())
@@ -113,10 +144,30 @@ impl Skeleton {
             }
             let mut result = Vec::new();
             for (i, name) in names.iter().enumerate() {
-                let mut local = pose[name];
-                if let Some(p) = parents[i] {
-                    local = pose[&names[p]].inverse() * local
-                }
+                // Finger joints inherit the live wrist and have their own local
+                // edits. No per-frame copies of the expanded rest pose are needed.
+                let mut local = if let Some(p) = parents[i] {
+                    let parent = &names[p];
+                    let bind = rest[parent].inverse() * rest[name];
+                    if motion.is_empty() || !pose.contains_key(name) {
+                        bind
+                    } else {
+                        let mut local = pose[parent].inverse() * pose[name];
+                        if let Some(profile) = fit {
+                            let old = original[parent].inverse() * original[name];
+                            local.w_axis =
+                                bind.w_axis + (local.w_axis - old.w_axis) * profile.scale;
+                        }
+                        local
+                    }
+                } else {
+                    let mut root = pose[name];
+                    if let Some(profile) = fit.filter(|_| !motion.is_empty()) {
+                        root.w_axis =
+                            (origin + (root.w_axis.truncate() - origin) * profile.scale).extend(1.);
+                    }
+                    root
+                };
                 if let Some(edit) = edits.get(name) {
                     fields(edit, &["rotation_deg", "offset_m"])?;
                     let r = edit
@@ -380,6 +431,7 @@ pub(super) fn export(
     config: &Value,
     video: &Value,
     keys: &[Value],
+    fit: Option<Fit>,
 ) -> Result<(Vec<u8>, Value)> {
     geometry::inspect(bytes, None)?;
     fields(config, &["bindings", "bones", "soles", "bind_uv_m"])?;
@@ -391,7 +443,7 @@ pub(super) fn export(
                 .ok_or("Use bind_uv_m in 0.001..100 metres")
         })
         .transpose()?;
-    let sk = Skeleton::solve(config, video, keys)?;
+    let sk = Skeleton::solve(config, video, keys, fit)?;
     let mut asset = File::read(bytes)?;
     let bindings = config["bindings"]
         .as_object()
@@ -505,4 +557,37 @@ pub(super) fn export(
         asset.pack()?,
         json!({"bones":sk.names,"bound_nodes":parts,"vertices":vertices,"blended_vertices":blended,"gait":sk.report}),
     ))
+}
+
+// The source gait is authored at 1.78 m. Playback retains timing and scales
+// strides and distances with the character about the requested world origin.
+fn scale_metrics(report: &mut Value, s: f64, ground: f64) {
+    for k in [
+        "step_m",
+        "speed_mps",
+        "max_leg_length_error_m",
+        "max_slip_m",
+        "max_penetration_m",
+        "max_planted_gap_m",
+        "max_clearance_m",
+        "max_ik_drop_m",
+    ] {
+        if let Some(v) = report[k].as_f64() {
+            report[k] = json!(v * s)
+        }
+    }
+    if let Some(heights) = report["pelvis_z_range_m"].as_array_mut() {
+        for h in heights {
+            if let Some(z) = h.as_f64() {
+                *h = json!(ground + (z - ground) * s)
+            }
+        }
+    }
+    if let Some(strikes) = report["strikes"].as_array_mut() {
+        for pair in strikes {
+            if let Some(x) = pair[1].as_f64() {
+                pair[1] = json!(x * s)
+            }
+        }
+    }
 }

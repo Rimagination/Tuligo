@@ -1,0 +1,126 @@
+{
+  "model": {
+    "metres_per_unit": 1,
+    "materials": {
+      "Bark": {
+        "color": [
+          0.115,
+          0.063,
+          0.031
+        ],
+        "roughness": 0.88
+      }
+    },
+    "parts": [
+      {
+        "name": "Maple_spring",
+        "kind": "tree",
+        "material": "Bark",
+        "origin": [
+          -9.899999999999999,
+          0,
+          0
+        ],
+        "params": {
+          "height": 7,
+          "crown_width": 5.75,
+          "seed": 122,
+          "species": "maple",
+          "detail": "near",
+          "season": "spring"
+        }
+      },
+      {
+        "name": "Maple_summer",
+        "kind": "tree",
+        "material": "Bark",
+        "origin": [
+          -3.3,
+          0,
+          0
+        ],
+        "params": {
+          "height": 7,
+          "crown_width": 5.75,
+          "seed": 122,
+          "species": "maple",
+          "detail": "near",
+          "season": "summer"
+        }
+      },
+      {
+        "name": "Maple_autumn",
+        "kind": "tree",
+        "material": "Bark",
+        "origin": [
+          3.3,
+          0,
+          0
+        ],
+        "params": {
+          "height": 7,
+          "crown_width": 5.75,
+          "seed": 122,
+          "species": "maple",
+          "detail": "near",
+          "season": "autumn"
+        }
+      },
+      {
+        "name": "Maple_winter",
+        "kind": "tree",
+        "material": "Bark",
+        "origin": [
+          9.899999999999999,
+          0,
+          0
+        ],
+        "params": {
+          "height": 7,
+          "crown_width": 5.75,
+          "seed": 122,
+          "species": "maple",
+          "detail": "near",
+          "season": "winter"
+        }
+      }
+    ]
+  },
+  "art": {
+    "studio_set": {
+      "floor_rgb": [
+        0.67,
+        0.69,
+        0.69
+      ],
+      "roughness": 0.91
+    },
+    "direct": 4.6,
+    "fill": 0.94,
+    "exposure": 0.64,
+    "warmth": 0.62,
+    "sun_angle": 5,
+    "grain": 0,
+    "haze": 0
+  },
+  "views": [
+    {
+      "width": 1760,
+      "height": 640,
+      "spp": 192,
+      "shot": {
+        "eye_m": [
+          0,
+          -50,
+          7
+        ],
+        "target_m": [
+          0,
+          0,
+          3.55
+        ],
+        "lens_mm": 65
+      }
+    }
+  ]
+}

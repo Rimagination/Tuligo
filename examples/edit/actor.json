@@ -1,0 +1,4 @@
+{"schema":"tuligo.edit/1","nodes":[
+  {"id":"fit","primitive":"Jacket","op":"scale","factor":[1.14,1.17,1],"select":{"box":[[-1,-1,0.9],[1,1,0.967]],"domain":"vertex"}},
+  {"id":"polish","primitive":"Button0","op":"subdivide","select":{"faces":[4,5]}}
+]}

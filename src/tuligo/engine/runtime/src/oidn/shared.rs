@@ -163,7 +163,7 @@ impl Shared {
     pub unsafe fn copy(&self, g: &Gpu, image: Pic, slot: u64) {
         assert!(slot < 3 && image.w as usize * image.ht as usize == self.n);
         let region = Gpu::region(image.w, image.ht).buffer_offset(slot * self.plane);
-        g.submit(|c| {
+        g.submit("denoise_transfer", |c| {
             g.d.cmd_copy_image_to_buffer(
                 c,
                 image.h,
@@ -211,7 +211,7 @@ impl Shared {
         if adaptive {
             g.update(self.counts, bytes(&self.zeros));
         }
-        g.submit(|cmd| {
+        g.submit("denoise_prepare", |cmd| {
             let d = &g.d;
             let words = [
                 self.inputs.addr,
@@ -240,7 +240,7 @@ impl Shared {
         let f = &self.filter;
         (f.api.execute)(f.filter);
         f.check();
-        g.submit(|c| {
+        g.submit("denoise_transfer", |c| {
             self.transfer(g, c, false);
             let words = [
                 self.inputs.addr,

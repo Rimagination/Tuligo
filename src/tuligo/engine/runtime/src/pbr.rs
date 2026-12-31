@@ -1,4 +1,5 @@
 //! The native frontend and SDK both emit AEC_PBR bindings. Keep native texture IDs stable.
+pub use crate::settings::bindings;
 use crate::{
     gpu::{Gpu, Pic},
     settings::look,
@@ -7,16 +8,7 @@ use ash::vk::Format;
 use glam::{Vec2, Vec3};
 use rayon::prelude::*;
 use serde_json::Value;
-use std::{collections::BTreeSet, env, fs, sync::OnceLock};
-
-pub fn bindings() -> &'static Value {
-    static LOCK: OnceLock<Value> = OnceLock::new();
-    LOCK.get_or_init(|| {
-        env::var_os("AEC_PBR")
-            .map(|path| serde_json::from_slice(&fs::read(path).unwrap()).unwrap())
-            .unwrap_or(Value::Null)
-    })
-}
+use std::collections::BTreeSet;
 fn scalar(v: &Value, k: &str, default: f32) -> f32 {
     v[k].as_f64().map(|f| f as f32).unwrap_or(default)
 }
@@ -269,15 +261,9 @@ pub type ImageSlots = std::collections::HashMap<ViewKey, u32>;
 fn view_key(data: &[u8], srgb: bool) -> ViewKey {
     (data.as_ptr() as usize, data.len(), srgb)
 }
-pub unsafe fn upload_embedded(
-    g: &mut Gpu,
-    maps: &mut Vec<Pic>,
-    embedded: Option<(&Value, &[u8])>,
-) -> ImageSlots {
-    let mut slots = ImageSlots::new();
-    let Some((doc, bin)) = embedded else {
-        return slots;
-    };
+type Job<'a> = (&'a [u8], bool, u64);
+fn jobs<'a>(doc: &Value, bin: &'a [u8]) -> Vec<Job<'a>> {
+    let mut seen = std::collections::HashSet::new();
     let mut work = Vec::new();
     for (name, binding) in bindings().as_object().into_iter().flatten() {
         if binding["asset"] != "glb:uv0" {
@@ -290,7 +276,7 @@ pub unsafe fn upload_embedded(
         {
             let Some(map) = map else { continue };
             let key = view_key(map.bytes, i == 0);
-            if slots.contains_key(&key) {
+            if !seen.insert(key) {
                 continue;
             }
             let (w, h) = image::io::Reader::new(std::io::Cursor::new(map.bytes))
@@ -298,42 +284,208 @@ pub unsafe fn upload_embedded(
                 .unwrap()
                 .into_dimensions()
                 .unwrap();
-            slots.insert(key, (maps.len() + work.len()) as u32);
             work.push((map.bytes, i == 0, w as u64 * h as u64));
         }
     }
-    let mut pending = work.as_slice();
-    while !pending.is_empty() {
-        let mut pixels = 0;
-        let mut n = 0;
-        for &(_, _, size) in pending {
-            if n > 0 && pixels + size > 12 * 1024 * 1024 {
-                break;
+    work
+}
+struct Pixels {
+    w: u32,
+    h: u32,
+    data: Vec<u8>,
+    fmt: Format,
+    channels: ash::vk::ComponentMapping,
+}
+impl Pixels {
+    // Only discard channels that are provably constant. Component swizzles
+    // restore the original RGBA sample without modifying the hit shader.
+    fn pack(img: image::RgbaImage, srgb: bool) -> Self {
+        use ash::vk::{ComponentMapping as C, ComponentSwizzle as S};
+        let (w, h) = img.dimensions();
+        let mut data = img.into_raw();
+        let mut channels = C::default();
+        let mut fmt = if srgb {
+            Format::R8G8B8A8_SRGB
+        } else {
+            Format::R8G8B8A8_UNORM
+        };
+        if !srgb {
+            let mut mask = [255u8; 4];
+            let mut blue = 0;
+            for p in data.chunks_exact(4) {
+                for i in 0..4 {
+                    mask[i] &= p[i];
+                }
+                blue |= p[2];
             }
-            pixels += size;
-            n += 1;
-        }
-        let (batch, rest) = pending.split_at(n);
-        let decoded: Vec<_> = batch
-            .par_iter()
-            .map(|(bytes, srgb, _)| {
-                let img = image::load_from_memory(bytes)
-                    .expect("Invalid embedded texture")
-                    .into_rgba8();
-                let format = if *srgb {
-                    Format::R8G8B8A8_SRGB
+            if mask[3] == 255 && (mask[0] == 255 || mask[2] == 255) {
+                let gb = mask[0] == 255;
+                let stride = if gb && blue == 0 { 1 } else { 2 };
+                for i in 0..data.len() / 4 {
+                    let offset = 4 * i + gb as usize;
+                    data[stride * i] = data[offset];
+                    if stride == 2 {
+                        data[2 * i + 1] = data[offset + 1];
+                    }
+                }
+                data.truncate(data.len() / 4 * stride);
+                fmt = if stride == 1 {
+                    Format::R8_UNORM
                 } else {
-                    Format::R8G8B8A8_UNORM
+                    Format::R8G8_UNORM
                 };
-                (img, format)
+                channels = if gb {
+                    C {
+                        r: S::ONE,
+                        g: S::R,
+                        b: if stride == 1 { S::ZERO } else { S::G },
+                        a: S::ONE,
+                    }
+                } else {
+                    C {
+                        r: S::R,
+                        g: S::G,
+                        b: S::ONE,
+                        a: S::ONE,
+                    }
+                };
+            }
+        }
+        Self {
+            w,
+            h,
+            data,
+            fmt,
+            channels,
+        }
+    }
+}
+#[test]
+fn packed_upload_elides_only_lossless_constants() {
+    use ash::vk::ComponentSwizzle as S;
+    let pack =
+        |p: [u8; 4], srgb| Pixels::pack(image::RgbaImage::from_pixel(2, 1, image::Rgba(p)), srgb);
+    let mr = pack([255, 23, 149, 255], false);
+    assert_eq!(mr.data, [23, 149, 23, 149]);
+    assert_eq!(
+        (mr.channels.r, mr.channels.g, mr.channels.b),
+        (S::ONE, S::R, S::G)
+    );
+    let rough = pack([255, 16, 0, 255], false);
+    assert_eq!(rough.data, [16, 16]);
+    assert_eq!(rough.channels.b, S::ZERO);
+    let normal = pack([30, 171, 255, 255], false);
+    assert_eq!(normal.data, [30, 171, 30, 171]);
+    assert_eq!(normal.channels.b, S::ONE);
+    for (pixel, srgb) in [
+        ([255, 23, 0, 255], true),
+        ([120, 33, 253, 255], false),
+        ([255, 0, 0, 17], false),
+    ] {
+        assert_eq!(pack(pixel, srgb).data, pixel.repeat(2));
+    }
+    let mixed = image::RgbaImage::from_raw(2, 1, vec![255, 16, 0, 255, 255, 16, 1, 255]).unwrap();
+    assert_eq!(Pixels::pack(mixed, false).data, [16, 0, 16, 1]);
+}
+const BATCH_PIXELS: u64 = 12 * 1024 * 1024;
+fn batch_len(work: &[Job]) -> usize {
+    let mut total = 0;
+    for (i, job) in work.iter().enumerate() {
+        if i > 0 && total + job.2 > BATCH_PIXELS {
+            return i;
+        }
+        total += job.2;
+    }
+    work.len()
+}
+fn decode(jobs: &[Job]) -> Vec<(ViewKey, Pixels)> {
+    jobs.par_iter()
+        .map(|&(bytes, srgb, _)| {
+            let img = image::load_from_memory(bytes)
+                .expect("Invalid embedded texture")
+                .into_rgba8();
+            (view_key(bytes, srgb), Pixels::pack(img, srgb))
+        })
+        .collect()
+}
+#[derive(Default)]
+pub(crate) struct Prefetch {
+    batch: Vec<(ViewKey, Pixels)>,
+    elapsed: f64,
+}
+// Only prefetch a bounded first batch. The stream owns the immutable byte
+// allocation for the lifetime of these keys, including across worker handoff.
+pub(crate) fn prefetch((doc, bin): (&Value, &[u8])) -> Prefetch {
+    let t = std::time::Instant::now();
+    let work = jobs(doc, bin);
+    let n = batch_len(&work);
+    if n == 0 || work[0].2 > BATCH_PIXELS {
+        return Prefetch::default();
+    }
+    let batch = decode(&work[..n]);
+    Prefetch {
+        batch,
+        elapsed: t.elapsed().as_secs_f64(),
+    }
+}
+pub unsafe fn upload_embedded(
+    g: &mut Gpu,
+    maps: &mut Vec<Pic>,
+    embedded: Option<(&Value, &[u8])>,
+    mut ready: Prefetch,
+) -> (ImageSlots, Value) {
+    let mut slots = ImageSlots::new();
+    let Some((doc, bin)) = embedded else {
+        return (slots, Value::Null);
+    };
+    let work = jobs(doc, bin);
+    let mut pending = work.as_slice();
+    let mut uploaded = 0usize;
+    let mut full = 0u64;
+    let mut upload_s = 0.;
+    let mut decode_s = 0.;
+    let mut batches = 0;
+    let prefetched = ready.batch.len();
+    while !pending.is_empty() {
+        let (batch, rest) = pending.split_at(batch_len(pending));
+        let decoded = if ready.batch.is_empty() {
+            let t = std::time::Instant::now();
+            let result = decode(batch);
+            decode_s += t.elapsed().as_secs_f64();
+            result
+        } else {
+            assert!(batch
+                .iter()
+                .map(|j| view_key(j.0, j.1))
+                .eq(ready.batch.iter().map(|x| x.0)));
+            std::mem::take(&mut ready.batch)
+        };
+        let t = std::time::Instant::now();
+        let specs: Vec<_> = decoded
+            .iter()
+            .enumerate()
+            .map(|(i, (key, img))| {
+                slots.insert(*key, (maps.len() + i) as u32);
+                uploaded += img.data.len();
+                full += img.w as u64 * img.h as u64 * 4;
+                (
+                    img.w,
+                    img.h,
+                    Some(img.data.as_slice()),
+                    img.fmt,
+                    img.channels,
+                )
             })
             .collect();
-        for (img, format) in decoded {
-            maps.push(g.image(img.width(), img.height(), Some(img.as_raw()), format));
-        }
+        maps.extend(g.image_batch(&specs));
+        upload_s += t.elapsed().as_secs_f64();
+        batches += 1;
         pending = rest;
     }
-    slots
+    (
+        slots,
+        serde_json::json!({"prefetched":prefetched,"prefetch_s":ready.elapsed,"decode_s":decode_s,"upload_s":upload_s,"batches":batches,"upload_bytes":uploaded,"rgba_bytes":full}),
+    )
 }
 pub unsafe fn attach(
     g: &mut Gpu,

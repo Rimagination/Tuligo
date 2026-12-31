@@ -321,9 +321,12 @@ pub(super) fn run(opt: &Options) -> Result<Value> {
                 .collect();
             let report = render::execute(scene, &root, &options, &samples)
                 .map_err(|e| format!("Clip {}: {e}", i + 1))?;
-            if report["geometry_passed"] == false {
+            if needs_review(&report) {
                 save_json(&out.join("blocked.json"), &report)?;
-                return Ok(json!({"geometry_passed":false,"clip":i+1,"inspection":report}));
+                return Ok(
+                    json!({"geometry_passed":report["geometry_passed"],"review_required":report["review_required"],
+                    "clip":i+1,"report":out.join("blocked.json"),"delivery_allowed":false,"inspection":report}),
+                );
             }
             rendered += report["frames"].as_u64().ok_or("No frames in shot")?;
             inputs.push(dest.join("frames"));

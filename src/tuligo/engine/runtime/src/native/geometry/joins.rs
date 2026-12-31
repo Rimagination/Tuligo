@@ -38,7 +38,7 @@ pub(super) fn links(doc: &Value) -> Result<Vec<Pair<'_>>> {
 
 const EPS: f64 = 1e-8;
 type Tri = [V; 3];
-fn intersects(a: Tri, b: Tri) -> bool {
+pub(super) fn intersects(a: Tri, b: Tri) -> bool {
     let edges = |[p, q, r]: Tri| [q - p, r - q, p - r];
     let (e, f) = (edges(a), edges(b));
     let (n, m) = (e[0].cross(e[1]), f[0].cross(f[1]));

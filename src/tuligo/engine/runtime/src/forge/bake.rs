@@ -193,7 +193,7 @@ impl Baker {
                 .buffer_info(&info)],
             &[],
         );
-        gpu.submit(|cmd| {
+        gpu.submit("bake", |cmd| {
             d.cmd_bind_pipeline(cmd, vk::PipelineBindPoint::COMPUTE, self.pipeline);
             d.cmd_bind_descriptor_sets(
                 cmd,

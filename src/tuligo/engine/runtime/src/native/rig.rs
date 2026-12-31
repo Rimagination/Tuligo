@@ -80,8 +80,22 @@ pub(super) fn prepare(
     if frame >= keys.len() {
         return Err("Pose frame exceeds clip length".into());
     }
+    let generated;
+    let mut fit = None;
+    let rig = if let Some(c) = rig.filter(|c| c.get("human").is_some()) {
+        fields(c, &["human"])?;
+        if c["human"] != true {
+            return Err("Expected rig.human = true".into());
+        }
+        let profile = geometry::human::Fit::parse(&job["model"]["human"])?;
+        generated = profile.rig(video.get("gait").is_some())?;
+        fit = Some(profile);
+        Some(&generated)
+    } else {
+        rig
+    };
     let (rigged, mut report) = if let Some(c) = rig {
-        bind::export(&bytes, c, video, &keys)?
+        bind::export(&bytes, c, video, &keys, fit)?
     } else {
         (bytes, json!({"source":"glTF"}))
     };
@@ -92,7 +106,7 @@ pub(super) fn prepare(
         offsets = vec![json!({"shot":{"eye_m":[0,0,0],"target_m":[0,0,0]}}); keys.len()];
     }
     let (player, asset) = Player::decode(&rigged, &controls, &mut offsets)?;
-    if let Some(check) = job["rig"].get("soles") {
+    if let Some(check) = rig.and_then(|c| c.get("soles")) {
         let measured = player.measure_feet(&asset.doc, check, &report["gait"])?;
         report["review_required"] = json!(measured["passed"] == false);
         report["sole_check"] = measured;
@@ -127,6 +141,19 @@ pub(super) fn prepare(
         }),
     ))
 }
+pub(super) fn inspect_pose(pose: &[u8], job: &Value, report: &mut Value) -> Result<Value> {
+    let inspection = geometry::inspect(pose, job.get("rules"))?;
+    report["geometry_passed"] = inspection["geometry_passed"].clone();
+    if inspection.get("review_required").is_some() {
+        report["review_required"] =
+            json!(report["review_required"] == true || inspection["review_required"] == true);
+    }
+    if needs_review(&inspection) {
+        report["inspection"] = agent::summary("inspect", &[], &inspection);
+    }
+    Ok(inspection)
+}
+
 pub(super) fn run(opt: &Options) -> Result<Value> {
     let file = &opt.paths[0];
     let mut job = load(file)?;
@@ -147,8 +174,10 @@ pub(super) fn run(opt: &Options) -> Result<Value> {
         .map_or(Ok(0), |s| s.parse::<usize>().map_err(error))?;
     let (pose, take) = prepare(&job, bytes, frame)?;
     let mut take = take.ok_or("Expected rig or video.animation")?;
-    let inspection = geometry::inspect(&pose, job.get("rules"))?;
-    take.report["geometry_passed"] = inspection["geometry_passed"].clone();
+    let inspection = inspect_pose(&pose, &job, &mut take.report)?;
+    if opt.has("check") {
+        return Ok(take.report);
+    }
     fs::create_dir(out).map_err(error)?;
     take.save(out, None)?;
     save(&out.join("Pose.glb"), &pose)?;

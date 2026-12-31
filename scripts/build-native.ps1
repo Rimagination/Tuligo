@@ -18,8 +18,19 @@ $source = Join-Path $target "release/waterframe$exe"
 $name = "tuligo-native$exe"
 New-Item -Path $dist -ItemType Directory -Force | Out-Null
 Copy-Item -LiteralPath $source -Destination (Join-Path $dist $name)
-foreach ($file in @('LICENSE', 'NOTICE', 'THIRD_PARTY.md', 'docs/guides/native.md', 'docs/guides/native-materials.md', 'docs/guides/native-assembly.md', 'docs/guides/native-gait.md', 'docs/guides/native-rig.md', 'docs/guides/native-fit.md', 'docs/guides/oidn-standalone.md')) {
+foreach ($file in @('LICENSE', 'NOTICE', 'THIRD_PARTY.md', 'docs/guides/agent.md', 'docs/guides/oidn-standalone.md')) {
     Copy-Item -LiteralPath (Join-Path $root $file) -Destination $dist
+}
+$manuals = Get-ChildItem -LiteralPath (Join-Path $root 'docs/guides') -Filter 'native*.md' -File
+foreach ($manualFile in $manuals) {
+    Copy-Item -LiteralPath $manualFile.FullName -Destination $dist
+}
+$guide = Get-Content -LiteralPath (Join-Path $root 'src/tuligo/engine/runtime/src/native/guide.json') -Raw -Encoding UTF8 | ConvertFrom-Json
+foreach ($task in $guide.PSObject.Properties) {
+    $manual = $task.Value.docs
+    if ($manual -and $manual -notin $manuals.Name) {
+        throw "Missing guide for $($task.Name) in native package: $manual"
+    }
 }
 & (Join-Path $dist $name) doctor --json
 if ($LASTEXITCODE -ne 0) { throw 'Native command smoke test failed' }

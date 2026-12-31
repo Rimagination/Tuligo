@@ -1,0 +1,140 @@
+{
+  "before": {
+    "model_ms": [
+      68.354,
+      52.448,
+      49.638
+    ],
+    "rig_ms": [
+      375.025,
+      343.549,
+      364.299
+    ],
+    "trace_ms": [
+      2086.993,
+      1768.318,
+      1746.556
+    ],
+    "edit_ms": [
+      1.8106,
+      1.3762,
+      1.2106,
+      1.2028,
+      1.0698,
+      1.2013,
+      1.2755,
+      1.3891,
+      1.2203,
+      1.1368,
+      1.6753,
+      1.2675,
+      1.3137,
+      1.5053,
+      1.1612
+    ],
+    "static_bytes": 1241912,
+    "triangles": 45876,
+    "bones": 17,
+    "sole_check": {
+      "L": {
+        "max_contact_slide_per_frame_m": 4.777675712830387e-07,
+        "max_penetration_m": 1.6391277313232422e-07,
+        "max_support_error_m": 1.6391277313232422e-07,
+        "vertex_pairs": 4162
+      },
+      "R": {
+        "max_contact_slide_per_frame_m": 9.5413986400672e-07,
+        "max_penetration_m": 1.0874991573928128e-07,
+        "max_support_error_m": 1.0874991573928128e-07,
+        "vertex_pairs": 3862
+      },
+      "passed": true,
+      "tolerance_m": 0.0010000000474974513
+    },
+    "frames": 96,
+    "leg_error_m": 4.996003610813204e-16,
+    "median": {
+      "model_ms": 52.448,
+      "rig_ms": 364.299,
+      "trace_ms": 1768.318,
+      "edit_ms": 1.2675
+    }
+  },
+  "after": {
+    "model_ms": [
+      117.218,
+      93.172,
+      108.597
+    ],
+    "rig_ms": [
+      479.033,
+      400.254,
+      374.421
+    ],
+    "trace_ms": [
+      1869.742,
+      1746.108,
+      1686.656
+    ],
+    "edit_ms": [
+      1.4973,
+      1.2271,
+      1.3719,
+      1.5989,
+      1.2979,
+      1.5331,
+      1.2826,
+      1.2982,
+      1.2176,
+      1.0993,
+      1.3292,
+      1.1759,
+      1.1918,
+      1.1512,
+      1.1986
+    ],
+    "static_bytes": 1666132,
+    "triangles": 63252,
+    "bones": 47,
+    "sole_check": {
+      "L": {
+        "max_contact_slide_per_frame_m": 4.777675712830387e-07,
+        "max_penetration_m": 1.6391277313232422e-07,
+        "max_support_error_m": 1.6391277313232422e-07,
+        "vertex_pairs": 4162
+      },
+      "R": {
+        "max_contact_slide_per_frame_m": 9.5413986400672e-07,
+        "max_penetration_m": 1.0874991573928128e-07,
+        "max_support_error_m": 1.0874991573928128e-07,
+        "vertex_pairs": 3862
+      },
+      "passed": true,
+      "tolerance_m": 0.0010000000474974513
+    },
+    "frames": 96,
+    "leg_error_m": 4.996003610813204e-16,
+    "median": {
+      "model_ms": 108.597,
+      "rig_ms": 400.254,
+      "trace_ms": 1746.108,
+      "edit_ms": 1.2826
+    }
+  },
+  "sport_soles": {
+    "L": {
+      "max_contact_slide_per_frame_m": 4.768953658640385e-07,
+      "max_penetration_m": 1.341104507446289e-07,
+      "max_support_error_m": 2.09876191092917e-07,
+      "vertex_pairs": 38
+    },
+    "R": {
+      "max_contact_slide_per_frame_m": 4.773607429342519e-07,
+      "max_penetration_m": 1.361851502679201e-07,
+      "max_support_error_m": 1.4994293451309204e-07,
+      "vertex_pairs": 33
+    },
+    "passed": true,
+    "tolerance_m": 0.0010000000474974513
+  }
+}

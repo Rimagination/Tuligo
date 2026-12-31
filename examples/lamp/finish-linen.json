@@ -1,0 +1,18 @@
+{
+  "size": 1024,
+  "cache": true,
+  "compression": "fast",
+  "finish": {
+    "Vermilion": {
+      "kind": "fabric", "roughness": 0.78, "scale_m": 0.075, "relief": 0.13,
+      "swatch": "../../src/tuligo/assets/materialcraft/samples/fabric_009.png",
+      "detail_mix": 0.81,
+      "detail": {
+        "tile_m": 0.39, "normal_scale": 0.4,
+        "basecolor": "../../src/tuligo/assets/finish/rough_linen_diff_1k.jpg",
+        "normal": "../../src/tuligo/assets/finish/rough_linen_nor_gl_1k.jpg",
+        "roughness": "../../src/tuligo/assets/finish/rough_linen_rough_1k.jpg"
+      }
+    }
+  }
+}

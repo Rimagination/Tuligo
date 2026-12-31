@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>通用网格编辑 · Tuligo Native 实测</title>
+<style>
+:root{color-scheme:light;--paper:#f6f5f0;--ink:#1c282b;--ash:#566464;--teal:#116058;--rule:#d3d7cd;--mark:#91421e}
+*{box-sizing:border-box}body{margin:0 auto;max-width:1000px;padding:0 32px 60px;background:var(--paper);color:var(--ink);font:16px/1.75 system-ui,"Microsoft YaHei",sans-serif;font-variant-numeric:tabular-nums}
+header,footer,nav,.legends,.row{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+header{border-bottom:2px solid;padding:22px 0 13px;letter-spacing:.7px}header b{font-size:17px;letter-spacing:2px}
+h1,h2,p,figure{margin:0}h1,h2{font-family:Georgia,"Songti SC",SimSun,serif;font-weight:700;line-height:1.26;letter-spacing:-.035em}h1{font-size:clamp(34px,5vw,52px);margin:36px 0 13px}h2{font-size:clamp(24px,3vw,32px);margin:5px 0 12px}
+a{color:var(--teal);text-underline-offset:4px}small,figcaption,.note,footer{font-size:14px;color:var(--ash)}p{max-width:53em}strong{color:var(--mark)}nav{gap:7px;justify-content:flex-start;margin:25px 0 12px}
+button{font:inherit;font-size:14px;font-weight:600;color:var(--teal);border:1px solid #b5c4bc;background:transparent;padding:6px 13px;cursor:pointer;border-radius:4px}button[aria-pressed=true]{color:white;background:var(--teal);border-color:var(--teal)}
+button:hover{box-shadow:0 0 0 2px #11605830}nav small{margin-left:auto}
+#view{--at:48%;position:relative;aspect-ratio:5/4;overflow:hidden;background:#d6d6cf;isolation:isolate;user-select:none}
+img{display:block;width:100%;height:auto}#view img{position:absolute;inset:0;height:100%}#left{clip-path:inset(0 calc(100% - var(--at)) 0 0)}
+#view:focus-within{outline:3px solid var(--teal);outline-offset:3px}
+input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:ew-resize;margin:0;touch-action:pan-y}
+#seam{position:absolute;top:0;bottom:0;left:var(--at);width:2px;background:white;box-shadow:0 0 3px #3339;pointer-events:none}
+#seam:after{content:"‹  ›";position:absolute;top:50%;left:1px;transform:translate(-50%,-50%);font:bold 23px/42px system-ui;white-space:pre;text-align:center;border-radius:50%;width:42px;height:42px;background:white;box-shadow:0 1px 12px #0003}
+.legends{position:absolute;inset:15px 15px auto;pointer-events:none}.legends span{background:#182628ec;color:white;padding:3px 11px;font-size:13px;border-radius:3px}figcaption{margin-top:9px}
+section{border-top:1px solid var(--rule);padding:28px 0;margin-top:10px}.tag{color:var(--teal);font:600 12px/2 monospace;letter-spacing:1.4px}
+.scroll{overflow:auto}table{border-collapse:collapse;width:100%;font-size:15px;text-align:right;white-space:nowrap;margin:19px 0 13px}td,th{padding:10px 11px;border-bottom:1px solid var(--rule)}th:first-child{text-align:left;padding-left:5px}thead{font-size:14px;color:var(--ash)}tbody th{font-weight:600}
+
+main{display:grid;grid-template-columns: minmax(0, 640px) 1fr;gap:28px;align-items:center}
+aside{display:grid;gap:14px}aside small{display:block}aside b{display:block;font-size:22px;line-height:1.35}
+aside div{padding:12px 0;border-block:1px solid var(--rule)}h2{margin-top:0}
+footer{border-top:2px solid var(--ink);padding-top:18px}tr.active{background:#dfebe4;color:#104e44}
+@media(max-width:840px){main{grid-template-columns:1fr;gap:14px}body{padding:0 16px 36px}aside{gap:7px}aside b{font-size:19px}nav small{display:none}}
+</style>
+<header><b>TULIGO</b><small>Waterframe · Native / 01</small></header>
+<h1>同一个模型，改动一处</h1>
+<p>从手工挑选三角面到修改几何节点，六组实测都使用同一套编辑指令。拖动分界线，查看同机位、同灯光下的原始模型与编辑结果。</p>
+<nav id="nav" aria-label="案例"><small>640 × 512　·　96 spp</small></nav>
+<main>
+<figure>
+<div id="view">
+<img id="right" alt="编辑后"><img id="left" alt="编辑前"><div id="seam"></div>
+<div class="legends"><span>原始</span><span>编辑后</span></div>
+<input type="range" id="range" aria-label="原图覆盖比例" min="0" max="100" value="48">
+</div>
+<figcaption>用方向键微调，Home 看完整结果，End 看原图。</figcaption>
+</figure>
+<aside aria-live="polite">
+<div><small id="num"></small><h2 id="title"></h2><p id="desc"></p></div>
+<p><small>三角面数 · 编辑前后</small><b id="faces"></b></p>
+<p><small>常驻修改并导出 · 中位数</small><b id="ms"></b><small id="change"></small></p>
+<p><a id="plan">查看编辑方案</a>　<span id="download"></span></p>
+</aside>
+</main>
+<section>
+<span class="tag">MEASUREMENTS</span>
+<h2>同一个参数改五次</h2>
+<p>每次改变一个参数，两边都导出完整 GLB，逐字节比对。单次运行包含启动进程、读取模型、执行全部节点和写盘。常驻会话复用已打开的文档和未变化的节点。仅修改一列包含进程间通信，省去导出。</p>
+<div class="scroll"><table>
+<thead><tr><th>案例</th><th>仅修改 / ms</th><th>单次运行 / ms</th><th>常驻含导出 / ms</th><th>耗时比</th><th>复用节点</th></tr></thead>
+<tbody id="table"></tbody></table></div>
+<p class="note">各列取 5 次墙钟时间的中位数。耗时比为单次运行除以常驻含导出。计时均不含渲染、绑定和图像验证。此处对比两种执行方式，没有与 Blender 做速度比较。<a href="results.json">查看逐次记录</a></p>
+</section>
+<footer><p>本地案例使用 Tuligo 自带模型及配方。外部样本 <a href="https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/BoxTextured">BoxTextured</a> © 2017 Cesium，<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>。几何已编辑，嵌入图像保持原样。标识 © 2015 Cesium。</p></footer>
+<script>
+const data = __RESULTS__;
+const labels = {
+lamp:['台灯','开孔与倒角','底座横向放大 20%。铜环钻出直径 18 毫米的通孔，挤出 14 毫米，做窄倒角并抬升灯罩。重新导入后，沿环心的射线可穿过铜环。'],
+planter:['花盆','扩口与细分','放大口沿，沿法线偏移瓷壁 0.75 毫米。只细分底圈的一小片面，并对相邻三角面补边。'],
+sofa:['沙发','局部笔刷','看左坐垫的前缘。坐垫、滚边和缝线使用相同的笔刷，绿色靠枕另加凹陷。计时只改变坐垫这一个节点。'],
+pastry:['甜甜圈','旋转阵列与混合','一粒糖针绕竖轴复制到 19 个位置。把原始糖衣和局部笔刷结果混合，调整混合权重时可复用糖针阵列。'],
+actor:['角色','剪裁与重新绑定','调宽外套下摆，细分纽扣。重新绑定 17 根骨骼后，校验 96 帧双脚接触。画面显示第 10 帧。'],
+BoxTextured:['外部 GLB','直接编辑带纹理模型','直接对导入的顶面倒角、挤出、再倒角。新增的每片侧壁使用独立的 0–1 纹理坐标，因此图案会重复和拉伸。']
+};
+const $ = id => document.getElementById(id);
+const keys = Object.keys(data);
+const fmt = x => x.toLocaleString('en-US');
+function show(k) {
+ const d=data[k], i=keys.indexOf(k), [name,title,desc]=labels[k];
+ $('num').textContent = '0'+(i+1)+' / 0'+keys.length+'　'+name;
+ $('title').textContent=title; $('desc').textContent=desc;
+ $('faces').textContent=fmt(d.before)+' → '+fmt(d.after);
+ $('ms').textContent=d.median.hot_ms.toFixed(2)+' ms';
+ $('change').textContent='重算 '+d.rebuilt.join('、')+'，复用 '+d.cache_hits+' 个节点';
+ $('plan').href=k+'.json';
+ $('download').innerHTML=['lamp','BoxTextured'].includes(k)?'<a href="'+k+'.glb">原件</a>　<a href="'+k+'-edited.glb">成品</a>':'';
+ $('left').src=k+'-before.png'; $('right').src=k+'-after.png';
+ keys.forEach(id=>{$('b'+id).setAttribute('aria-pressed',id===k);$('t'+id).classList.toggle('active',id===k)});
+}
+for (const k of keys) {
+ const d=data[k], m=d.median;
+ const b=document.createElement('button');b.textContent=labels[k][0];b.id='b'+k;b.onclick=()=>show(k);
+ $('nav').insertBefore(b,$('nav').lastElementChild);
+ const tr=$('table').insertRow();tr.id='t'+k;
+ tr.innerHTML='<th>'+labels[k][0]+'</th>'+[m.set_ms.toFixed(2),m.cold_ms.toFixed(2),m.hot_ms.toFixed(2),d.speedup.toFixed(2)+'×',d.cache_hits+' / '+(d.cache_hits+d.rebuilt.length)].map(v=>'<td>'+v+'</td>').join('');
+}
+$('range').oninput=()=> $('view').style.setProperty('--at',$('range').value+'%');
+show(keys.includes('pastry')?'pastry':keys[0]);
+</script>

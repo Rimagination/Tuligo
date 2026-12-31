@@ -1,0 +1,5 @@
+{"schema":"tuligo.edit/1","nodes":[
+  {"id":"rim","primitive":"Porcelain","op":"scale","factor":[1.12,1.12,1],"select":{"box":[[-1,-1,0.192],[1,1,0.21]],"domain":"vertex"}},
+  {"id":"wall","primitive":"Porcelain","op":"inflate","distance_m":0.00075},
+  {"id":"dense","primitive":"Footring","op":"subdivide","select":{"faces":[2,3,4]}}
+]}

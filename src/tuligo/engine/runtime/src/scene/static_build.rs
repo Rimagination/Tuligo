@@ -4,6 +4,7 @@ use super::*;
 use std::collections::HashMap;
 
 pub(crate) struct Prepared {
+    pub(super) textures: crate::pbr::Prefetch,
     pub(super) sky: (Vec<[f32; 4]>, Vec<[u32; 4]>),
     pub(super) waves: Option<Vec<u8>>,
     pub(super) stream: Option<Stream>,
@@ -36,7 +37,12 @@ pub(crate) fn prepare() -> Prepared {
                 .collect();
         }
     }
+    let textures = stream
+        .as_ref()
+        .map(|s| crate::pbr::prefetch(s.document()))
+        .unwrap_or_default();
     Prepared {
+        textures,
         sky,
         waves,
         stream,
@@ -50,7 +56,17 @@ pub(crate) fn prepare() -> Prepared {
 pub(super) fn read_model(paints: &mut Paints) -> (Option<Stream>, Groups) {
     let bytes = if let Ok(len) = std::env::var("TULIGO_GLB_BYTES") {
         use std::io::Read;
-        let mut bytes = vec![0; len.parse::<usize>().expect("Invalid GLB byte count")];
+        let len = if len == "framed" {
+            let mut buf = [0u8; 8];
+            std::io::stdin()
+                .lock()
+                .read_exact(&mut buf)
+                .expect("Missing GLB size");
+            usize::try_from(u64::from_le_bytes(buf)).expect("Invalid GLB byte count")
+        } else {
+            len.parse::<usize>().expect("Invalid GLB byte count")
+        };
+        let mut bytes = vec![0; len];
         std::io::stdin()
             .lock()
             .read_exact(&mut bytes)

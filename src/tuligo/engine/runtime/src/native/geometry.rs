@@ -3,10 +3,13 @@ use glam::{DMat4, DQuat, DVec3 as V};
 use serde_json::{json, Value};
 use std::collections::{HashMap, HashSet};
 
+#[path = "geometry/assembly.rs"]
+mod assembly;
 #[path = "geometry/check.rs"]
 mod check;
 #[path = "geometry/fusion.rs"]
 mod fusion;
+pub(super) mod human;
 #[path = "geometry/joins.rs"]
 mod joins;
 #[path = "geometry/organic.rs"]
@@ -15,11 +18,12 @@ mod organic;
 mod ramp;
 #[path = "geometry/read.rs"]
 mod read;
-pub(super) use read::{animated_document, transform};
+pub(super) use read::{animated_document, transform, Buffer};
 #[path = "geometry/shapes.rs"]
 mod shapes;
 #[path = "geometry/sheets.rs"]
 pub(super) mod sheets;
+mod tree;
 
 type Result<T> = std::result::Result<T, String>;
 const MAX_VERTICES: usize = 2_000_000;
@@ -220,6 +224,18 @@ impl Writer {
         mat: usize,
         vertex_normals: &[V],
     ) -> Result<usize> {
+        let primitive = self.primitive(mesh, mat, vertex_normals)?;
+        let id = self.meshes.len();
+        self.meshes
+            .push(json!({"name":name,"primitives":[primitive]}));
+        Ok(id)
+    }
+    fn primitive(
+        &mut self,
+        mesh: &shapes::Mesh,
+        mat: usize,
+        vertex_normals: &[V],
+    ) -> Result<Value> {
         let pos = self.vectors(&mesh.points)?;
         let normals = self.vectors(vertex_normals)?;
         let start = self.bytes.len();
@@ -227,9 +243,9 @@ impl Writer {
             self.bytes.extend(i.to_le_bytes());
         }
         let indices = self.accessor(start, true);
-        let id = self.meshes.len();
-        self.meshes.push(json!({"name":name,"primitives":[{"attributes":{"POSITION":pos,"NORMAL":normals},"indices":indices,"material":mat,"mode":4}]}));
-        Ok(id)
+        Ok(
+            json!({"attributes":{"POSITION":pos,"NORMAL":normals},"indices":indices,"material":mat,"mode":4}),
+        )
     }
     fn finish(self) -> Result<Vec<u8>> {
         let roots: Vec<_> = (0..self.nodes.len()).collect();
@@ -269,6 +285,13 @@ pub(super) fn pack(doc: &Value, bytes: &[u8]) -> Result<Vec<u8>> {
 }
 
 pub fn model(recipe: &Value) -> Result<Vec<u8>> {
+    if recipe.get("human").is_some() {
+        return human::model(recipe);
+    }
+    assemble(recipe)?.finish()
+}
+
+fn assemble(recipe: &Value) -> Result<Writer> {
     fields(
         recipe,
         &[
@@ -345,7 +368,7 @@ pub fn model(recipe: &Value) -> Result<Vec<u8>> {
         } else {
             let id = out.materials.len();
             out.materials.push(material(mat, spec)?);
-            ids.insert(mat, id);
+            ids.insert(mat.to_owned(), id);
             id
         };
         let mut extras =
@@ -367,6 +390,12 @@ pub fn model(recipe: &Value) -> Result<Vec<u8>> {
             out.meshes[id]["primitives"][0]["extras"] = json!({"tuligo_smooth":true});
             let root = fused.names.first() == Some(&name);
             if root {
+                if matches!(
+                    recipe["fusion"]["surface"].as_str(),
+                    Some("feature" | "adaptive")
+                ) {
+                    out.meshes[id]["primitives"][0]["extras"]["tuligo_crease"] = json!(true);
+                }
                 extras["tuligo_sources"] = json!(fused.names);
                 extras["tuligo_cell_m"] = recipe["fusion"]["cell_m"].clone();
                 let labels = out.attribute("SCALAR", fused.labels.iter().map(|&i| [i as f32]));
@@ -414,16 +443,50 @@ pub fn model(recipe: &Value) -> Result<Vec<u8>> {
         {
             return Err("expected linear step or polar radius with span in (0,360]".into());
         }
-        let mut mesh = shapes::build(kind, &part["params"]).map_err(|e| format!("{name}: {e}"))?;
+        let (mut mesh, foliage) = if kind == "tree" {
+            tree::build(&part["params"]).map_err(|e| format!("{name}: {e}"))?
+        } else {
+            (
+                shapes::build(kind, &part["params"]).map_err(|e| format!("{name}: {e}"))?,
+                Vec::new(),
+            )
+        };
         let mut normals = mesh.normals()?;
         if kind == "surface" {
             sheets::faces(&mut mesh, &mut normals, sheets::thickness(&part["params"])?)?;
         }
-        triangles += mesh.indices.len() / 3 * n;
+        let leaf_indices: usize = foliage.iter().map(|group| group.mesh.indices.len()).sum();
+        triangles += (mesh.indices.len() + leaf_indices) / 3 * n;
         if triangles > MAX_TRIANGLES {
             return Err("too many scene triangles".into());
         }
         let id = out.mesh(&mesh, name, material_id, &normals)?;
+        for group in foliage {
+            let mat = if let Some(&id) = ids.get(group.name.as_str()) {
+                id
+            } else {
+                let id = out.materials.len();
+                let spec = colors.get(&group.name).unwrap_or(&group.material);
+                if spec.get("gradient").is_some() {
+                    return Err("gradient materials require organic skins".into());
+                }
+                out.materials.push(material(&group.name, spec)?);
+                ids.insert(group.name, id);
+                id
+            };
+            let leaves = group.mesh;
+            let primitive = out.primitive(&leaves, mat, &leaves.normals()?)?;
+            out.meshes[id]["primitives"]
+                .as_array_mut()
+                .unwrap()
+                .push(primitive);
+            if !requested.is_empty() {
+                let base = mesh.points.len() as u32;
+                mesh.points.extend(leaves.points);
+                mesh.indices
+                    .extend(leaves.indices.into_iter().map(|i| i + base));
+            }
+        }
         if kind == "surface" {
             let (rows, cols) = sheets::size(&part["params"])?;
             let uv = out.attribute("VEC2", sheets::uv(&part["params"], rows, cols)?.into_iter());
@@ -494,7 +557,7 @@ pub fn model(recipe: &Value) -> Result<Vec<u8>> {
     if !fused.names.is_empty() {
         out.extras["tuligo_fusion"] = fused.report;
     }
-    out.finish()
+    Ok(out)
 }
 
 pub(super) fn document(glb: &[u8]) -> Result<(Value, &[u8])> {
@@ -502,7 +565,36 @@ pub(super) fn document(glb: &[u8]) -> Result<(Value, &[u8])> {
 }
 
 pub fn inspect(glb: &[u8], rules: Option<&Value>) -> Result<Value> {
+    if let Some(options) = rules.and_then(|r| r.get("assembly")) {
+        let mut surfaces = Vec::new();
+        let scene = read::traverse(glb, None, Some(&mut surfaces))?;
+        let graph = assembly::report(&scene, surfaces, options)?;
+        let mut report = check::report(scene, rules)?;
+        report["review_required"] = graph["review_required"].clone();
+        report["assembly"] = graph;
+        return Ok(report);
+    }
     check::report(read::scene(glb, None)?, rules)
+}
+
+/// Independent organic parts already use GLB-precision world vertices.
+/// Reuse the exporter’s mesh and normal checks without serializing attributes
+/// during fixed-camera silhouette searches. The final model is always exported.
+pub(super) fn fit_skin(part: &Value) -> Result<Vec<[f32; 3]>> {
+    let mut parts = organic::prepare(std::slice::from_ref(part))?;
+    let mesh = parts
+        .remove(string(part, "name")?)
+        .ok_or("missing fit skin")?;
+    mesh.normals()?;
+    Ok(mesh
+        .indices
+        .iter()
+        .map(|&i| mesh.points[i as usize].as_vec3().to_array())
+        .collect())
+}
+
+pub(super) fn fit_positions(glb: &[u8]) -> Result<Vec<[f32; 3]>> {
+    read::Proof::positions(glb)
 }
 
 /// Deindexed Z-up positions, normals, UV, linear RGB and proof material ID.

@@ -1,0 +1,12 @@
+{
+  "human": {
+    "accessories": true,
+    "background": true,
+    "build": 1.0,
+    "gloves": true,
+    "heads": 7.12,
+    "height_m": 1.78,
+    "outfit": "suit"
+  },
+  "metres_per_unit": 1
+}
