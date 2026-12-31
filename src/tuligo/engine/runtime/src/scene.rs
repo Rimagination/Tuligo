@@ -28,7 +28,10 @@ fn frame(w: u32, h: u32, camera: &Value) -> [f32; 114] {
     let roll = camera["roll_deg"].as_f64().unwrap_or(0.).to_radians() as f32;
     let view = if roll == 0. { view } else { Mat4::from_rotation_z(-roll) * view };
     let a = w as f32 / h as f32;
-    let proj = Mat4::perspective_rh(2. * (sensor * 0.5 / lens / a).atan(), a, 0.01, 1000.);
+    let mut proj = Mat4::perspective_rh(2. * (sensor * 0.5 / lens / a).atan(), a, 0.01, 1000.);
+    // Off-axis perspective. Both offsets are fractions of sensor width.
+    proj.z_axis.x = 2. * camera["shift_x"].as_f64().unwrap_or(0.) as f32;
+    proj.z_axis.y = 2. * a * camera["shift_y"].as_f64().unwrap_or(0.) as f32;
     let mut f = [0.; 114];
     for (i, m) in [proj, view, view.inverse(), proj.inverse(), view, proj]
         .into_iter()
@@ -62,10 +65,24 @@ fn sky(art: &Value) -> (Vec<[f32; 4]>, Vec<[u32; 4]>) {
     let clouds = knob("cloud_cover", 0.);
     let warm = knob("warmth", 0.6);
     let fill = knob("fill", 1.);
-    let direct = knob("direct", 7.8);
+    let direct = knob(
+        "direct",
+        if art.get("environment").is_some() {
+            0.
+        } else {
+            7.8
+        },
+    );
     // Extend horizon radiance into the lower hemisphere on isolated architectural views.
-    let horizon = art["horizon_blend_deg"].as_f64().unwrap_or(0.).clamp(0.,90.).to_radians().sin() as f32;
-    let colors: Vec<_> = if let Some(boxes) = art["softboxes"].as_array() {
+    let horizon = art["horizon_blend_deg"]
+        .as_f64()
+        .unwrap_or(0.)
+        .clamp(0., 90.)
+        .to_radians()
+        .sin() as f32;
+    let colors: Vec<_> = if let Some(spec) = art.get("environment") {
+        crate::environment::sky(spec, w, h, sun, rad, direct)
+    } else if let Some(boxes) = art["softboxes"].as_array() {
         // Distant rectangular emitters in the same Z-up convention as the camera.
         let lamps: Vec<_> = boxes
             .iter()
@@ -343,7 +360,9 @@ fn transmission_uses_material_class_not_alpha_mask() {
 }
 
 fn mat(key: &str, paints: &std::collections::HashMap<String, crate::garden::Paint>) -> [u32; 64] {
+    let authored = look()["native_model"] == true && paints.contains_key(key);
     let (mut rgb, mut r, mut m, t): ([f32; 3], f32, f32, u32) = match key {
+        _ if authored => paints[key],
         "rc" => ([0.94, 0.98, 0.93], 0.73, 0., 1),
         "stone" => ([0.87, 0.85, 0.83], 0.77, 0., 1),
         "turf" => ([0.195, 0.705, 0.226], 1., 0., 2),
@@ -394,13 +413,13 @@ fn mat(key: &str, paints: &std::collections::HashMap<String, crate::garden::Pain
     if key == "turf" {
         rgb = rgb.map(|q| q * knob("grass_lift", 1.));
     }
-    let water = key.starts_with("w_") || key == "river";
+    let water = !authored && (key.starts_with("w_") || key == "river");
     let mut a = [0u32; 64];
-    let clay=look()["clay"].as_bool()==Some(true) && !key.starts_with("bg_");
+    let clay = look()["clay"].as_bool() == Some(true) && !key.starts_with("bg_");
     if clay {
-        rgb=[0.74,0.74,0.74];
-        r=0.67;
-        m=0.;
+        rgb = [0.74, 0.74, 0.74];
+        r = 0.67;
+        m = 0.;
     }
     a[..12].copy_from_slice(
         &[
@@ -419,8 +438,24 @@ fn mat(key: &str, paints: &std::collections::HashMap<String, crate::garden::Pain
         ]
         .map(f32::to_bits),
     );
-    if !clay {transmission(slot, &mut a);}
-    let normal = if water {
+    if !clay {
+        transmission(slot, &mut a);
+        if let Some(alpha) = slot["coverage"].as_f64() {
+            a[4] = (alpha as f32).to_bits();
+            if let Some(cutoff) = slot["cutoff"].as_f64() {
+                a[7] = 1;
+                a[10] = (cutoff as f32).to_bits();
+            } else {
+                a[7] = 2;
+            }
+        }
+        a[12..15].copy_from_slice(&array(&slot["emission"], [0.; 3]).map(|x| (x as f32).to_bits()));
+    }
+    let normal = if slot["ripples"] == true {
+        4
+    } else if authored {
+        NONE
+    } else if water {
         4
     } else if key == "rc" {
         13
@@ -796,16 +831,27 @@ fn reuse_is_limited_to_factors_and_lighting() {
     assert_ne!(static_part(b, &slots), key);
 }
 
+pub(crate) mod optics;
+mod static_build;
+pub(crate) use static_build::prepare;
+
 pub unsafe fn load(
     g: &mut Gpu,
     w: u32,
     h: u32,
     mut source: Option<&mut crate::edit::Source>,
+    mut prepared: Option<static_build::Prepared>,
+    timing: &mut Value,
 ) -> Scene {
+    let start = std::time::Instant::now();
+    let now = || start.elapsed().as_secs_f64();
     let mut data = [0u64; 14];
     let mut slots = vec![];
     let (img, sky_table) = {
-        let (colors, table) = sky(look());
+        let (colors, table) = prepared
+            .as_mut()
+            .map(|p| std::mem::take(&mut p.sky))
+            .unwrap_or_else(|| sky(look()));
         let image = g.image(
             SKY.0 as _,
             SKY.1 as _,
@@ -814,36 +860,39 @@ pub unsafe fn load(
         );
         (image, g.upload(&table, STORE))
     };
+    let lamps = crate::environment::area_lights(look(), axes()).expect("Invalid area lights");
+    if !lamps.is_empty() {
+        data[6] = g.upload(bytes(&lamps), STORE).addr;
+        data[9] = lamps.len() as u64 | (1u64 << 32);
+        println!("Analytic area lights: {}", lamps.len());
+    }
     data[10] = 2u64 << 32;
     data[11] = sky_table.addr;
     data[12] = SKY.0 as u64 | ((SKY.1 as u64) << 32);
     data[13] = 1;
     let mut maps = vec![img];
+    let environment = now();
     let mut geos = vec![];
     let mut materials = vec![];
     let mut inst = vec![];
     let mut vk_inst = vec![];
     let usage = STORE | B::ACCELERATION_STRUCTURE_BUILD_INPUT_READ_ONLY_KHR;
-    let mut paints = std::collections::HashMap::new();
     let editable = source.is_some();
-    let mut stream = None;
-    let plant = if let Some(s) = source.as_deref_mut() {
-        s.initial(&mut paints)
-    } else {
-        let file = std::env::var("AEC_MODEL").unwrap_or_else(|_| "Plant.glb".to_string());
-        if std::fs::metadata(&file).unwrap().len() >= 8 * 1024 * 1024
-            || crate::pbr::bindings()
-                .as_object()
-                .is_some_and(|b| b.values().any(|v| v["asset"] == "glb:uv0"))
-        {
-            stream = Some(Stream::open(file.as_ref(), &mut paints));
-            Groups::new()
-        } else {
-            plant(file.as_ref(), &mut paints)
-        }
-    };
     let mut meshes = std::collections::HashMap::new();
-    let mut extra = crate::garden::context(&mut paints);
+    let pack_static = prepared.is_some();
+    let (mut paints, stream, plant, mut extra, mut waves_ready, cpu_s) = if let Some(p) = prepared {
+        (p.paints, p.stream, p.meshes, p.context, p.waves, p.elapsed)
+    } else {
+        let mut paints = Paints::new();
+        let (stream, plant) = if let Some(src) = source.as_deref_mut() {
+            (None, src.initial(&mut paints))
+        } else {
+            static_build::read_model(&mut paints)
+        };
+        let extra = crate::garden::context(&mut paints);
+        (paints, stream, plant, extra, None, 0.)
+    };
+    let geometry = now();
     let embedded = source
         .as_deref()
         .map(|s| {
@@ -856,7 +905,8 @@ pub unsafe fn load(
     let uses_stock = |key: &String| {
         let m = mat(key, &paints);
         let mapped = crate::pbr::bindings()[key].is_object();
-        m[60] != NONE || (!mapped && [24, 36, 48].iter().any(|&i| m[i] != NONE))
+        m[60] != NONE
+            || (!mapped && (m[24] != NONE || m[36] != NONE || (m[48] != NONE && m[48] != 4)))
     };
     if look()["specimens"].is_object()
         || extra.iter().any(|(k, _, _)| uses_stock(k))
@@ -913,7 +963,20 @@ pub unsafe fn load(
         ));
     } else {
         maps.resize(14, img);
-        println!("No stock texture references; skipped 13 maps");
+        let needs_wave = |k: &String| mat(k, &paints)[48] == 4;
+        if extra.iter().any(|(k, _, _)| needs_wave(k))
+            || plant.keys().any(needs_wave)
+            || stream
+                .as_ref()
+                .is_some_and(|s| s.sizes.keys().any(needs_wave))
+        {
+            maps[4] = g.image(
+                1024,
+                1024,
+                Some(&waves_ready.take().unwrap_or_else(waves)),
+                vk::Format::R8G8B8A8_UNORM,
+            );
+        }
     }
     if look()["specimens"].is_object() {
         let start = maps.len() as u32;
@@ -922,6 +985,7 @@ pub unsafe fn load(
         }
         crate::field::plants(&look()["specimens"], &mut extra, &mut paints, start);
     }
+    let expanded_stream = stream.is_some() && !plant.is_empty();
     for (k, v) in plant {
         extra.push((k, v, vec![Mat4::IDENTITY]));
     }
@@ -929,7 +993,7 @@ pub unsafe fn load(
         .into_iter()
         .map(|(name, mesh, x)| (name, Some(mesh), x))
         .collect();
-    if let Some(s) = &stream {
+    if let Some(s) = stream.as_ref().filter(|_| !expanded_stream) {
         for name in s.sizes.keys() {
             batches.push((name.clone(), None, vec![Mat4::IDENTITY]));
         }
@@ -941,70 +1005,112 @@ pub unsafe fn load(
     let mut river_grid = None;
     let wakes = crate::wake::Wake::read(look());
     let mut foam_meshes = Vec::new();
-    for (name, mesh, transforms) in batches {
+    let procedural = now();
+    let textures = crate::pbr::upload_embedded(g, &mut maps, embedded);
+    let textures_ready = now();
+    let (mut expand, mut upload, mut blas_time) = (0., 0., 0.);
+    let mut detail = std::collections::HashMap::new();
+    let (mut packed, packed_groups) = if pack_static {
+        static_build::pack(g, &batches, &mut upload, &mut blas_time)
+    } else {
+        (Vec::new(), 0)
+    };
+    for (index, (name, mesh, transforms)) in batches.into_iter().enumerate() {
+        let begin = now();
         let mesh = mesh.unwrap_or_else(|| stream.as_ref().unwrap().expand(&name));
+        let expanded = now();
+        expand += expanded - begin;
         let len = mesh.v.len();
         if mesh.f.is_empty() || transforms.is_empty() {
             continue;
         }
         assert!(len == mesh.n.len() && len == mesh.uv.len());
-        let readable = if editable {
-            usage | B::TRANSFER_SRC
-        } else {
-            usage
-        };
-        let pos = g.upload(bytes(&mesh.v), readable);
-        let foam_id = name.strip_prefix("wake_foam_").and_then(|s| s.parse::<usize>().ok())
-            .filter(|&i| i < wakes.len());
-        let displace = (name == "river" && knob("swell_m", 0.) > 0.) || foam_id.is_some();
-        if let Some(i) = foam_id {
-            foam_meshes.push((name.clone(), i, mesh.v));
-        } else if displace {
-            assert!(river_grid.is_none(), "Use a single river surface");
-            river_grid = Some(mesh.v);
-        } else {
-            drop(mesh.v);
-        }
-        let norm = g.upload(bytes(&mesh.n), readable);
-        drop(mesh.n);
-        // Zero requests Truvis' signed tangent reconstruction from the projected UVs.
-        let tangent = if crate::pbr::bindings()[&name].is_object() {
-            [0f32; 4]
-        } else {
-            [1f32, 0., 0., 1.]
-        };
-        let tan = g.upload(bytes(&vec![tangent; len]), usage).addr;
-        let uv = g.upload(bytes(&mesh.uv), readable);
-        if (name == "river" || name.starts_with("w_")) && !crate::pbr::bindings()[&name].is_object()
+        let (addresses, address) = if let Some(batch) = packed.get_mut(index).and_then(Option::take)
         {
-            water_uv.push((uv, mesh.uv));
+            (batch.addresses, batch.blas)
         } else {
-            drop(mesh.uv);
-        }
-        let ix = g.upload(&mesh.f, usage).addr;
-        let vertices = u32::try_from(len).unwrap();
-        let count = u32::try_from(mesh.f.len() / 3).unwrap();
-        drop(mesh.f);
-        let (blas, address) = g.build(triangles(pos.addr, ix, vertices), count, false, None);
-        if editable || displace {
-            // Stable sort above keeps the GLB group after any same-named context meshes.
-            meshes.insert(
-                name.clone(),
-                Resident {
-                    pos,
-                    norm,
-                    uv,
-                    indices: ix,
-                    vertices,
-                    count,
-                    blas,
-                },
+            let readable = if editable {
+                usage | B::TRANSFER_SRC
+            } else {
+                usage
+            };
+            // Zero requests signed tangent reconstruction from the authored UVs.
+            let tangent = if crate::pbr::bindings()[&name].is_object() {
+                [0f32; 4]
+            } else {
+                [1f32, 0., 0., 1.]
+            };
+            let [pos, norm, tangents, uv, indices] = g.upload_mesh(
+                [
+                    bytes(&mesh.v),
+                    bytes(&mesh.n),
+                    bytes(&vec![tangent; len]),
+                    bytes(&mesh.uv),
+                    bytes(&mesh.f),
+                ],
+                readable,
             );
-        }
-        let mi = geos.len() as u32;
-        geos.push([pos.addr, norm.addr, tan, uv.addr, ix]);
+            let (tan, ix) = (tangents.addr, indices.addr);
+            let foam_id = name
+                .strip_prefix("wake_foam_")
+                .and_then(|s| s.parse::<usize>().ok())
+                .filter(|&i| i < wakes.len());
+            let displace = (name == "river" && knob("swell_m", 0.) > 0.) || foam_id.is_some();
+            if let Some(i) = foam_id {
+                foam_meshes.push((name.clone(), i, mesh.v));
+            } else if displace {
+                assert!(river_grid.is_none(), "Use a single river surface");
+                river_grid = Some(mesh.v);
+            } else {
+                drop(mesh.v);
+            }
+            drop(mesh.n);
+            if (name == "river" || name.starts_with("w_"))
+                && !crate::pbr::bindings()[&name].is_object()
+            {
+                water_uv.push((uv, mesh.uv));
+            } else {
+                drop(mesh.uv);
+            }
+            let vertices = u32::try_from(len).unwrap();
+            let count = u32::try_from(mesh.f.len() / 3).unwrap();
+            drop(mesh.f);
+            let uploaded = now();
+            upload += uploaded - expanded;
+            let (blas, address) = g.build(triangles(pos.addr, ix, vertices), count, false, None);
+            blas_time += now() - uploaded;
+            if editable || displace {
+                // Stable sort above keeps the GLB group after any same-named context meshes.
+                meshes.insert(
+                    name.clone(),
+                    Resident {
+                        pos,
+                        norm,
+                        uv,
+                        indices: ix,
+                        vertices,
+                        count,
+                        blas,
+                    },
+                );
+            }
 
-        let num_tints = if name.ends_with("leaves")
+            ([pos.addr, norm.addr, tan, uv.addr, ix], address)
+        };
+        let mi = geos.len() as u32;
+        geos.push(addresses);
+
+        // Share the geometry of repeated foliage while assigning stable tint
+        // variants by placement. Keep individually animated PBR slots unique.
+        let foliage = transforms.len() > 1
+            && look()["clay"] != true
+            && look()["materials"][&name]["leaf_transmission"]
+                .as_f64()
+                .unwrap_or(0.)
+                > 0.
+            && !crate::pbr::bindings()[&name].is_object();
+        let num_tints = if foliage
+            || name.ends_with("leaves")
             || name.starts_with("shrub_")
             || name.starts_with("leaf_")
         {
@@ -1014,7 +1120,30 @@ pub unsafe fn load(
         };
         let mat_start = materials.len() as u32;
         let mut base = mat(&name, &paints);
-        crate::pbr::attach(g, &mut maps, &name, &mut base, &mut bound, embedded);
+        let slot = &look()["materials"][&name];
+        if look()["clay"] != true && !crate::pbr::bindings()[&name].is_object() {
+            let scale = slot["uv_scale"].as_f64().unwrap_or(1.) as f32;
+            for lane in [16, 21, 40, 45] {
+                base[lane] = scale.to_bits();
+            }
+            let amount = slot["mottling"].as_f64().unwrap_or(0.) as f32;
+            if amount > 0. && base[24] == NONE {
+                base[24] = *detail.entry(amount.to_bits()).or_insert_with(|| {
+                    let map = crate::finish::mottling(amount);
+                    maps.push(g.image(1024, 1024, Some(&map), vk::Format::R8G8B8A8_UNORM));
+                    maps.len() as u32 - 1
+                });
+                for v in &mut base[..3] {
+                    *v = (2. * f32::from_bits(*v)).to_bits();
+                }
+            }
+        }
+        crate::pbr::attach(
+            g, &mut maps, &name, &mut base, &mut bound, embedded, &textures,
+        );
+        if look()["clay"] != true {
+            optics::encode(slot, 0.1 * knob("ray_scale", 1.), &mut base).expect("Invalid optics");
+        }
         if let Some(spec) = look()["subsurface"].get(&name) {
             volume(spec, 0.1 * knob("ray_scale", 1.), &mut base);
             scattering.insert(name.clone());
@@ -1054,7 +1183,11 @@ pub unsafe fn load(
             let mut raw = [0u32; 16];
             raw[..12].copy_from_slice(&model.transpose().to_cols_array().map(f32::to_bits)[..12]);
             raw[12] = id | 0xff000000;
-            raw[13] = 1 << 24;
+            let mut flags = vk::GeometryInstanceFlagsKHR::TRIANGLE_FACING_CULL_DISABLE;
+            if base[7] != 0 {
+                flags |= vk::GeometryInstanceFlagsKHR::FORCE_NO_OPAQUE;
+            }
+            raw[13] = flags.as_raw() << 24;
             raw[14] = address as u32;
             raw[15] = (address >> 32) as u32;
             vk_inst.push(raw);
@@ -1071,6 +1204,7 @@ pub unsafe fn load(
         }
     }
     println!("BLAS {} · TLAS {} instances", geos.len(), inst.len());
+    let meshes_ready = now();
     let vin = g.upload(&vk_inst, usage).addr;
     let (top, _) = g.build(instances(vin), vk_inst.len() as _, true, None);
     let material_buf = g.upload(bytes(&materials), STORE);
@@ -1086,6 +1220,7 @@ pub unsafe fn load(
     data[3] = table;
     data[7] = g.upload(bytes(&inst), STORE).addr;
     let input = Input {
+        analytic: !lamps.is_empty(),
         tlas: top,
         frame: g.upload(bytes(&frame(w, h, shot())), B::UNIFORM_BUFFER),
         data: g.upload(&data, B::UNIFORM_BUFFER),
@@ -1114,5 +1249,12 @@ pub unsafe fn load(
     if look()["wave_phase"].is_number() {
         scene.current_uv(g, look());
     }
+    *timing = serde_json::json!({
+        "cpu_overlap_s":cpu_s, "packed_groups":packed_groups,"environment_s":environment, "geometry_s":geometry-environment,
+        "procedural_s":procedural-geometry, "embedded_s":textures_ready-procedural,
+        "expand_s":expand, "upload_s":upload, "blas_s":blas_time,
+        "materials_instances_s":meshes_ready-textures_ready-expand-upload-blas_time,
+        "tlas_tables_s":now()-meshes_ready, "blas_count":geos.len(),"instances":vk_inst.len()
+    });
     scene
 }

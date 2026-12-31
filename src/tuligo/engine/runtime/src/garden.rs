@@ -152,6 +152,97 @@ fn shrub(n: usize) -> (Mesh, Mesh) {
     }
     (crown, leaf)
 }
+#[test]
+fn context_preserves_affine_instances() {
+    let mut v = serde_json::json!({});
+    assert_eq!(context_transforms(&v).unwrap(), vec![Mat4::IDENTITY]);
+    let m = Mat4::from_translation(Vec3::Z);
+    v["instances"] = serde_json::json!([m.to_cols_array(), m.to_cols_array()]);
+    assert_eq!(context_transforms(&v).unwrap(), vec![m, m]);
+    v["instances"][0][0] = 0.into();
+    assert!(context_transforms(&v).is_err());
+    v["instances"] = serde_json::json!([]);
+    assert!(context_transforms(&v).is_err());
+}
+
+fn context_transforms(m: &Value) -> Result<Vec<Mat4>, String> {
+    let Some(raw) = m.get("instances") else {
+        return Ok(vec![Mat4::IDENTITY]);
+    };
+    let items = raw
+        .as_array()
+        .filter(|v| !v.is_empty())
+        .ok_or("Expected nonempty instances")?;
+    items
+        .iter()
+        .map(|v| {
+            let a: [f32; 16] = serde_json::from_value(v.clone()).map_err(|e| e.to_string())?;
+            let t = Mat4::from_cols_array(&a);
+            if [a[3], a[7], a[11], a[15]] != [0., 0., 0., 1.]
+                || !t.is_finite()
+                || !t.inverse().is_finite()
+            {
+                return Err("Expected an invertible affine instance transform".into());
+            }
+            Ok(t)
+        })
+        .collect()
+}
+
+// The portable entry point admits only explicit local mesh batches. The SDK
+// also has legacy stock vegetation and terrain resources, not needed here.
+pub fn validate_context(path: &std::path::Path) -> Result<std::path::PathBuf, String> {
+    let path = path.canonicalize().map_err(|e| e.to_string())?;
+    let root = path.parent().ok_or("Invalid context directory")?;
+    let data = fs::read(&path).map_err(|e| e.to_string())?;
+    let doc: Value = serde_json::from_slice(&data).map_err(|e| e.to_string())?;
+    if doc.as_object().is_none_or(|o| o.len() != 1) {
+        return Err("Context requires a single meshes array".into());
+    }
+    for m in doc["meshes"]
+        .as_array()
+        .filter(|v| !v.is_empty())
+        .ok_or("Expected context meshes")?
+    {
+        if m.get("kind").is_some() {
+            return Err("Native context takes plain mesh batches only".into());
+        }
+        context_transforms(m)?;
+        let p = &m["mat"];
+        let rgb: [f32; 3] = serde_json::from_value(p["rgb"].clone()).map_err(|e| e.to_string())?;
+        if !rgb.iter().all(|x| x.is_finite() && *x >= 0.)
+            || !["m", "r"]
+                .iter()
+                .all(|k| p[*k].as_f64().is_some_and(|x| (0.0..=1.0).contains(&x)))
+        {
+            return Err("Invalid context color, roughness or metalness".into());
+        }
+        let f = root
+            .join(m["file"].as_str().ok_or("Missing context mesh file")?)
+            .canonicalize()
+            .map_err(|e| e.to_string())?;
+        if !f.starts_with(root) || !f.is_file() {
+            return Err("Context mesh must be under its manifest directory".into());
+        }
+        let b = fs::read(f).map_err(|e| e.to_string())?;
+        let n = m["n"]
+            .as_u64()
+            .filter(|n| *n >= 3 && *n < (b.len() / 12) as u64)
+            .ok_or("Invalid vertex count")? as usize;
+        if b.len() % 12 != 0
+            || !b[..12 * n]
+                .chunks_exact(4)
+                .all(|v| f32::from_le_bytes(v.try_into().unwrap()).is_finite())
+            || !b[12 * n..]
+                .chunks_exact(4)
+                .all(|v| (u32::from_le_bytes(v.try_into().unwrap()) as usize) < n)
+        {
+            return Err("Malformed context mesh or index out of range".into());
+        }
+    }
+    Ok(path)
+}
+
 pub fn context(mats: &mut HashMap<String, Paint>) -> Vec<Batch> {
     let Some(path) = crate::settings::shot()["context"].as_str() else {
         return vec![];
@@ -224,7 +315,8 @@ pub fn context(mats: &mut HashMap<String, Paint>) -> Vec<Batch> {
                 ),
             );
         }
-        output.push((id, group, vec![Mat4::IDENTITY]));
+        let transforms = context_transforms(m).expect("Invalid context matrices");
+        output.push((id, group, transforms));
     }
     crate::botanical::populate(&j["planting"], &mut output, mats);
     let mut treeplan = j["trees"].clone();

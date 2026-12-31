@@ -356,6 +356,8 @@ fn pose(key: &Value, world: bool) -> Result<Value, String> {
                 "azimuth_deg",
                 "elevation_deg",
                 "roll_deg",
+                "shift_x",
+                "shift_y",
             ],
         ) || ORBIT.iter().any(|&k| key.get(k).is_some())
         {
@@ -508,8 +510,14 @@ pub fn camera(pose: &Value, bounds: [[f64; 3]; 2], ratio: f64) -> Result<Value, 
         "sensor_mm":sensor,"lens_mm":lens,"height_ratio":height,
         "azimuth_deg":number(&data,"azimuth_deg",-120.)?,
         "elevation_deg":number(&data,"elevation_deg",36.)?});
-    if let Some(roll) = data.get("roll_deg") {
-        shot["roll_deg"] = json!(scalar(roll)?);
+    for key in ["roll_deg", "shift_x", "shift_y"] {
+        if let Some(v) = data.get(key) {
+            let x = scalar(v)?;
+            if key.starts_with("shift_") && x.abs() > 4.0 {
+                return Err(format!("{key} must be within four sensor widths"));
+            }
+            shot[key] = json!(x);
+        }
     }
     if let Some(right) = data.get("sun_from_right") {
         shot["sun_from_right"] = json!(right.as_bool().ok_or("Use boolean sun_from_right")?);

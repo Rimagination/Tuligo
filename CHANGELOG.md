@@ -4,6 +4,12 @@
 
 公开版本从 `0.1.0` 开始。Git 标签使用 `v` 前缀，安装包、命令行和插件使用相同的数字版本号。
 
+## Unreleased
+
+- Waterframe 支持 HDR 环境光、矩形面光源、相机移轴和 GLB 内嵌贴图。新增[幕墙镀膜、浅水折射与吸收、薄叶透光](docs/guides/native-materials.md)，可通过 `microcontrast` 调节降噪后的局部对比度。
+- 静态场景可在初始化 Vulkan 时并行准备网格，并分批上传和构建加速结构。`studio` 的 `views` 可让多个机位复用场景，`trace` 和 `studio` 可用 `--stream-glb` 省去模型工作副本。
+- 中英文首页的中意清华环境节能楼案例换用 Waterframe 渲染的南立面、中庭水池与北入口视图。
+
 ## 0.2.1
 
 2026-12-31

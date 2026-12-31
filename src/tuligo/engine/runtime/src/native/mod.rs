@@ -41,6 +41,7 @@ const USAGE: &str = "Tuligo Native · Waterframe
   film PLAN.json --plan
   mcp
 Images: --width W --height H --no-floor
+Static trace/studio: --stream-glb (omit working GLB copy), studio supports views[]
 Waterframe: --spp N --art ART.json --library ASSET_ROOT --oidn-shared ABSOLUTE_LIBRARY
 Use --json for one JSON response. Use - to read a JSON input from stdin.
 Output files and render directories must be new.";
@@ -80,7 +81,7 @@ fn capabilities() -> Value {
         "executable":env::current_exe().ok(),"requires_python":false,"requires_blender":false,
         "cpu":["example","model","inspect","preview","direct","timeline","film --plan","fit","gait","rig"],"vulkan_ray_tracing":["trace","animate","studio","film (3D scenes)"],
         "parts":["box","column","cylinder","beam","loft","sweep","railing","surface","relief","organic","oval","mirror","patch"],
-        "materials":["glb:uv0","maps","generate","pbr_catalogs","animated factors","clay","subsurface"],
+        "materials":["glb:uv0","maps","generate","pbr_catalogs","animated factors","clay","subsurface","coat_f0","water_layer","leaf_transmission"],
         "film":{"assembly":"ffmpeg + ffprobe","timeline":["3D","video","images","PNG sequence","transitions","grade","multi-track audio"]},
         "simulation":["surface sheets","wind modes","pins","bending","stall","ground friction","biped IK","shoe contact"],
         "rig":["walk example","custom skeleton","chain and nearest-bone weights","glTF 2.0 skin","joint tracks","bone follow"],
@@ -106,6 +107,7 @@ impl Options {
             };
             let flag = match key {
                 "no-floor" if gpu || action == "preview" => true,
+                "stream-glb" if matches!(action, "trace" | "studio") => true,
                 "mp4" if matches!(action, "animate" | "studio") => true,
                 "study" if matches!(action, "studio" | "film") => true,
                 "film" | "paper" | "walk" if action == "example" => true,

@@ -96,6 +96,7 @@ impl Gpu {
         Self::open(compute, false)
     }
     pub unsafe fn open(compute: bool, external: bool) -> Self {
+        let timer = std::time::Instant::now();
         let e = Entry::load().unwrap();
         let app = vk::ApplicationInfo::default()
             .application_name(c"Waterframe")
@@ -106,6 +107,7 @@ impl Gpu {
                 None,
             )
             .unwrap();
+        let loader = timer.elapsed().as_secs_f64();
         let p = ins
             .enumerate_physical_devices()
             .unwrap()
@@ -177,7 +179,13 @@ impl Gpu {
             .push_next(&mut fac)
             .push_next(&mut frt)
             .push_next(&mut frq);
+        let enumeration = timer.elapsed().as_secs_f64();
         let d = ins.create_device(p, &ci, None).expect("Vulkan features");
+        println!(
+            "Vulkan loader={loader:.4}s enumerate={:.4}s create={:.4}s",
+            enumeration - loader,
+            timer.elapsed().as_secs_f64() - enumeration
+        );
         let m = ins.get_physical_device_memory_properties(p);
         let q = d.get_device_queue(qi, 0);
         let pool = d
@@ -464,7 +472,10 @@ impl Gpu {
             }
             let (batch, rest) = spans.split_at(count);
             let b = self.alloc(size as u64, B::TRANSFER_SRC, true);
-            let ptr = self.d.map_memory(b.mem, 0, b.len, vk::MemoryMapFlags::empty()).unwrap();
+            let ptr = self
+                .d
+                .map_memory(b.mem, 0, b.len, vk::MemoryMapFlags::empty())
+                .unwrap();
             let mut cursor = ptr.cast::<u8>();
             for &(_, _, data) in batch {
                 ptr::copy_nonoverlapping(data.as_ptr(), cursor, data.len());
@@ -475,7 +486,10 @@ impl Gpu {
                 let mut src = 0;
                 for &(dst, offset, data) in batch {
                     let len = data.len() as u64;
-                    let region = vk::BufferCopy::default().src_offset(src).dst_offset(offset).size(len);
+                    let region = vk::BufferCopy::default()
+                        .src_offset(src)
+                        .dst_offset(offset)
+                        .size(len);
                     self.d.cmd_copy_buffer(c, b.h, dst.h, &[region]);
                     src += len;
                 }
@@ -516,6 +530,15 @@ impl Gpu {
             let b = self.bufs.pop().unwrap();
             self.destroy(b);
         }
+    }
+    /// Keep attributes independently editable while sharing a staging submission.
+    pub unsafe fn upload_mesh(&mut self, data: [&[u8]; 5], usage: B) -> [Buf; 5] {
+        let buffers =
+            data.map(|bytes| self.alloc(bytes.len() as u64, usage | B::TRANSFER_DST, false));
+        let spans: [_; 5] = std::array::from_fn(|i| (buffers[i], 0, data[i]));
+        self.update_spans(&spans);
+        self.bufs.extend(buffers);
+        buffers
     }
     pub unsafe fn upload<T: Pod>(&mut self, data: &[T], usage: B) -> Buf {
         let b = self.stage(bytemuck::cast_slice(data));
@@ -649,6 +672,78 @@ impl Gpu {
         self.destroy(b);
         result
     }
+    /// One Vulkan build command per group of immutable meshes. All
+    /// destinations and scratch slices must be disjoint within the command.
+    pub unsafe fn static_blas(
+        &mut self,
+        geometries: &[(vk::AccelerationStructureGeometryKHR<'static>, u32)],
+    ) -> Vec<u64> {
+        use vk::AccelerationStructureTypeKHR as Ty;
+        let mut properties = vk::PhysicalDeviceAccelerationStructurePropertiesKHR::default();
+        self.inst.get_physical_device_properties2(
+            self.physical,
+            &mut vk::PhysicalDeviceProperties2::default().push_next(&mut properties),
+        );
+        let align = properties.min_acceleration_structure_scratch_offset_alignment as u64;
+        let mut ranges = Vec::new();
+        let mut info = Vec::new();
+        let mut offsets = Vec::new();
+        let (mut storage, mut scratch) = (0u64, 0u64);
+        for (geom, count) in geometries {
+            let entry = vk::AccelerationStructureBuildGeometryInfoKHR::default()
+                .ty(Ty::BOTTOM_LEVEL)
+                .flags(vk::BuildAccelerationStructureFlagsKHR::PREFER_FAST_TRACE)
+                .mode(vk::BuildAccelerationStructureModeKHR::BUILD)
+                .geometries(std::slice::from_ref(geom));
+            let mut size = vk::AccelerationStructureBuildSizesInfoKHR::default();
+            self.ac.get_acceleration_structure_build_sizes(
+                vk::AccelerationStructureBuildTypeKHR::DEVICE,
+                &entry,
+                &[*count],
+                &mut size,
+            );
+            offsets.push((storage, size.acceleration_structure_size, scratch));
+            storage += size.acceleration_structure_size.next_multiple_of(256);
+            scratch += size.build_scratch_size.max(1).next_multiple_of(align);
+            info.push(entry);
+            ranges.push(
+                vk::AccelerationStructureBuildRangeInfoKHR::default().primitive_count(*count),
+            );
+        }
+        let backing = self.alloc(storage, B::ACCELERATION_STRUCTURE_STORAGE_KHR, false);
+        self.bufs.push(backing);
+        let temp = self.alloc(scratch + align, B::STORAGE_BUFFER, false);
+        let mut addresses = Vec::new();
+        for (entry, (offset, size, work)) in info.iter_mut().zip(offsets) {
+            let ac = self
+                .ac
+                .create_acceleration_structure(
+                    &vk::AccelerationStructureCreateInfoKHR::default()
+                        .buffer(backing.h)
+                        .offset(offset)
+                        .size(size)
+                        .ty(Ty::BOTTOM_LEVEL),
+                    None,
+                )
+                .unwrap();
+            self.acc.push(ac);
+            entry.dst_acceleration_structure = ac;
+            entry.scratch_data = vk::DeviceOrHostAddressKHR {
+                device_address: temp.addr.next_multiple_of(align) + work,
+            };
+            addresses.push(
+                self.ac.get_acceleration_structure_device_address(
+                    &vk::AccelerationStructureDeviceAddressInfoKHR::default()
+                        .acceleration_structure(ac),
+                ),
+            );
+        }
+        let ranges: Vec<_> = ranges.iter().map(std::slice::from_ref).collect();
+        self.submit(|c| self.ac.cmd_build_acceleration_structures(c, &info, &ranges));
+        self.destroy(temp);
+        addresses
+    }
+
     pub unsafe fn build(
         &mut self,
         geom: vk::AccelerationStructureGeometryKHR,

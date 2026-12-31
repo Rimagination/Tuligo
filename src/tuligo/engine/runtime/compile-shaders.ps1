@@ -4,7 +4,7 @@ $out=$PSScriptRoot
 Push-Location -LiteralPath $Source
 try {
  $offline='renderer/shader/entry/renderer/offline_rt'
- foreach($key in @('raygen','closest_hit','any_hit','miss_sky','miss_shadow','accum','depth')){
+ foreach($key in @('closest_hit','miss_sky','miss_shadow','accum','depth')){
   $file=if($key -eq 'accum'){'renderer/shader/entry/renderer/post/accum.slang'}elseif($key -eq 'depth'){"$out/depth.slang"}else{"$offline/$key.slang"}
   & $Slang -I engine/shader -I renderer/shader -matrix-layout-column-major -fvk-use-entrypoint-name -target spirv -o "$out/shaders/$key.spv" $file
   if($LASTEXITCODE -ne 0){throw "Failed compiling $key"}

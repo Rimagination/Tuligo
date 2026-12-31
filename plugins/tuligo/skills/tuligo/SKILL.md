@@ -33,6 +33,8 @@ description: 用 Tuligo 从文字、图像或工程资料制作和修改三维�
 
 **参考图拟合。** 有 `fit` 时用 `fit PLAN.json 新目录 --json` 调整静态配方，先锁定机位、前景和允许调整的几何参数。用可用的额外视角做独立检查，分别报告参与拟合和未参与拟合的结果。返回 2 时保留对照图并解释哪项未通过。轮廓一致不能证明不可见结构、真实尺寸或材质一致。详见 `native-fit.md`。
 
+**实拍感与性能分开判断。** 目标是像照片时，以实拍为参照。尽量匹配视角与光照，把各引擎的画面分别与照片并排看，标明估计机位、拍摄条件和布景差异。先查反射中实际可见的物体、遮挡与接触阴影，再改材质和曝光。引擎间相似度只作回归参考。计时另保留固定机位、分辨率和采样设置，分开记录建场、成像和复用。支持 `views` 时，同一静态布景的多张图可用 `studio` 一次渲染，`--stream-glb` 可省去模型工作副本。
+
 **保持依赖透明。** 正常创作不启动 Blender、bpy 或 Cycles，也不从 Blender 安装目录借用降噪库。对比实验仅在用户指定时进行。只对明确选定的独立 OIDN 使用 `--oidn-shared`。没有对应原生能力时说明缺口，用户要求仅用 Rust 时不得静默切到 Python 或其他渲染器。
 
 **兼容已有工程。** 能直接使用旧 GLB 和材质时，先接到原生流程。以下 SDK 命令只适用于允许 Python 的旧项目或完整依据验收。运行 `tuligo doctor --json` 确认 SDK。用 `tuligo direct --json` 发现参数，读 `tuligo guide direct`。从对话一次写入所有已知项，用 `intent --production` 保存，`tuligo direct --intent intent.json --json` 查下一步。续作使用 `intent --from-file` 和新路径。退出码 2 先读 result.next_question 或 blockers。保留源文件、锁定项和原始标准。

@@ -18,6 +18,16 @@ pub(super) struct Camera {
     focal: f64,
     center: P,
 }
+#[test]
+fn horizontal_sensor_shift_uses_width_on_both_axes() {
+    let shot = serde_json::json!({
+        "eye_m":[0,-10,0],"target_m":[0,0,0],"shift_x":0.1,"shift_y":-0.022
+    });
+    let cam = Camera::new(&shot, 2400, 1500).unwrap();
+    let (pixel, _) = cam.project(V::ZERO).unwrap();
+    assert!(pixel.distance(P::new(960., 697.2)) < 1e-6);
+}
+
 impl Camera {
     pub fn new(shot: &Value, w: usize, h: usize) -> Result<Self> {
         fields(
@@ -29,6 +39,8 @@ impl Camera {
                 "sensor_mm",
                 "height_ratio",
                 "roll_deg",
+                "shift_x",
+                "shift_y",
                 "azimuth_deg",
                 "elevation_deg",
                 "sun_from_right",
@@ -67,7 +79,8 @@ impl Camera {
             right: right * c + up * s,
             up: up * c - right * s,
             focal,
-            center: P::new(w as f64, h as f64) * 0.5,
+            center: P::new(w as f64, h as f64) * 0.5
+                + P::new(-field(shot, "shift_x", 0.)?, field(shot, "shift_y", 0.)?) * w as f64,
         })
     }
     pub fn key(&self) -> [u64; 15] {

@@ -323,7 +323,10 @@ pub fn draw_nodes(j: &Value) -> Vec<Draw> {
     out
 }
 pub fn plant(path: &Path, paints: &mut Paints) -> Groups {
-    let bin = fs::read(path).unwrap();
+    plant_bytes(fs::read(path).unwrap(), paints)
+}
+
+pub(crate) fn plant_bytes(bin: Vec<u8>, paints: &mut Paints) -> Groups {
     let (j, off) = split(&bin);
     let mut groups = Groups::new();
     append(
@@ -352,8 +355,7 @@ impl Stream {
     pub fn document(&self) -> (&Value, &[u8]) {
         (&self.doc, &self.bin[self.offset..])
     }
-    pub fn open(path: &Path, paints: &mut Paints) -> Self {
-        let bin = fs::read(path).unwrap();
+    pub(crate) fn from_bytes(bin: Vec<u8>, paints: &mut Paints) -> Self {
         let (doc, offset) = split(&bin);
         let draws = draw_nodes(&doc);
         let mut sizes = HashMap::new();
@@ -491,11 +493,17 @@ fn append_selected(
                 .as_str()
                 .unwrap_or(key);
             let desc = &mat["pbrMetallicRoughness"];
-            let color = array(&desc["baseColorFactor"], [0.5; 3]).map(|x| x as f32);
+            let gltf = crate::settings::look()["glb_materials"] == true;
+            let color =
+                array(&desc["baseColorFactor"], [if gltf { 1. } else { 0.5 }; 3]).map(|x| x as f32);
             paints.entry(key.into()).or_insert((
                 color,
-                desc["roughnessFactor"].as_f64().unwrap_or(0.65) as f32,
-                desc["metallicFactor"].as_f64().unwrap_or(0.) as f32,
+                desc["roughnessFactor"]
+                    .as_f64()
+                    .unwrap_or(if gltf { 1. } else { 0.65 }) as f32,
+                desc["metallicFactor"]
+                    .as_f64()
+                    .unwrap_or(if gltf { 1. } else { 0. }) as f32,
                 u32::MAX,
             ));
             let pos = &p["attributes"]["POSITION"];
@@ -593,8 +601,11 @@ fn append_selected(
             // Preserve explicit smoothing overrides on ordinary materials.
             let degrees = crate::settings::look()["materials"][key]["smooth_deg"].as_f64();
             let skin = (p["extras"]["tuligo_smooth"] == true
-                || p["extras"]["tuligo_surface"].is_array()) && degrees.is_none();
-            if (embedded || skin) && p["attributes"]["NORMAL"].is_u64() {
+                || p["extras"]["tuligo_surface"].is_array())
+                && degrees.is_none();
+            if (embedded || skin || (gltf && degrees.is_none()))
+                && p["attributes"]["NORMAL"].is_u64()
+            {
                 let normals = xyz(j, binary, &p["attributes"]["NORMAL"]);
                 let inv = world.inverse().transpose();
                 for (out, index) in model.n[start..].iter_mut().zip(&faces) {

@@ -47,6 +47,7 @@ fn worker(opt: &Options) -> Result<Command> {
     for key in [
         "AEC_RUNTIME",
         "AEC_MODEL",
+        "TULIGO_GLB_BYTES",
         "AEC_PBR",
         "AEC_ART",
         "AEC_LIBRARY",
@@ -216,8 +217,56 @@ fn studies(poses: Vec<Value>, plan: &Value) -> Result<(Vec<Value>, Vec<usize>)> 
     }
     Ok((ids.iter().map(|&i| poses[i].clone()).collect(), ids))
 }
+fn still_views(views: &Value, bounds: [[f64; 3]; 2]) -> Result<Vec<Value>> {
+    let views = views
+        .as_array()
+        .filter(|v| !v.is_empty())
+        .ok_or("Expected a nonempty views array")?;
+    let mut poses: Vec<Value> = Vec::with_capacity(views.len());
+    let options = Options::default();
+    for (i, v) in views.iter().enumerate() {
+        if !v["shot"].is_object()
+            || v.as_object()
+                .unwrap()
+                .keys()
+                .any(|k| !matches!(k.as_str(), "width" | "height" | "spp" | "shot"))
+        {
+            return Err(format!(
+                "View {i} expects shot, width, height and optional spp"
+            ));
+        }
+        let w = options.int("width", v, 0, 8192)?;
+        let h = options.int("height", v, 0, 8192)?;
+        let spp = options.int("spp", v, 32, 4096)?;
+        if w < 64 || h < 64 || w * h > 40_000_000 {
+            return Err(format!(
+                "View {i} requires 64..8192 pixels per axis and <=40 MP"
+            ));
+        }
+        let shot = direction::camera(v, bounds, h as f64 / w as f64)?;
+        if (shot["height_ratio"].as_f64().unwrap() * w as f64).round() as u32 != h {
+            return Err(format!("View {i} aspect conflicts with output size"));
+        }
+        if let Some(first) = poses.first() {
+            if ["azimuth_deg", "elevation_deg", "sun_from_right"]
+                .iter()
+                .any(|&k| first["shot"][k] != shot[k])
+            {
+                return Err(format!("View {i} must share the first view's sun settings"));
+            }
+        }
+        poses.push(json!({"shot":shot,"raster":[w,h,spp]}));
+    }
+    Ok(poses)
+}
+fn raster(pose: &Value, default: [u32; 3]) -> [u32; 3] {
+    pose.get("raster")
+        .map(|v| serde_json::from_value(v.clone()).expect("validated still view"))
+        .unwrap_or(default)
+}
 fn run_frames(
     cmd: &mut Command,
+    stream: Option<Vec<u8>>,
     out: &Path,
     sheets: bool,
     skin: bool,
@@ -240,7 +289,11 @@ fn run_frames(
             materials::animate(&mut look, &p["pbr"]).map_err(|e| format!("PBR frame {i}: {e}"))?;
         }
         let file = |suffix: &str| out.join(format!("{name}-{suffix}.json"));
-        save_json(&file("view"), &p["shot"])?;
+        let mut shot = p["shot"].clone();
+        if let Some(size) = p.get("raster") {
+            shot["_raster"] = size.clone();
+        }
+        save_json(&file("view"), &shot)?;
         if editing {
             save_json(
                 &file("nodes"),
@@ -278,12 +331,33 @@ fn run_frames(
         .arg(frame_name(0))
         .arg("--session");
     let log = out.join("waterframe.log");
-    let result = cmd
-        .stdin(fs::File::open(out.join("queue.jsonl")).map_err(error)?)
-        .stdout(fs::File::create_new(&log).map_err(error)?)
-        .stderr(Stdio::piped())
-        .output()
-        .map_err(error)?;
+    cmd.stdout(fs::File::create_new(&log).map_err(error)?)
+        .stderr(Stdio::piped());
+    let mut queue = fs::File::open(out.join("queue.jsonl")).map_err(error)?;
+    let result = if let Some(bytes) = stream {
+        // Frame the binary prefix by byte length. The worker reads exactly this
+        // many bytes before handing the rest of stdin to the usual JSONL loop.
+        // Drain stderr while writing, including on early GPU setup failure.
+        let mut child = cmd
+            .env("TULIGO_GLB_BYTES", bytes.len().to_string())
+            .stdin(Stdio::piped())
+            .spawn()
+            .map_err(error)?;
+        let mut stdin = child.stdin.take().unwrap();
+        let writer = std::thread::spawn(move || {
+            stdin.write_all(&bytes)?;
+            drop(bytes);
+            io::copy(&mut queue, &mut stdin)
+        });
+        let output = child.wait_with_output().map_err(error)?;
+        let written = writer.join().map_err(|_| "GLB writer failed")?;
+        if output.status.success() {
+            written.map_err(error)?;
+        }
+        output
+    } else {
+        cmd.stdin(queue).output().map_err(error)?
+    };
     if !result.status.success() {
         let msg = String::from_utf8_lossy(&result.stderr);
         fs::write(out.join("worker-error.log"), &result.stderr).map_err(error)?;
@@ -298,7 +372,8 @@ fn run_frames(
     let mut reused = 0;
     let mut first = Value::Null;
     let mut total = 0.;
-    for i in 0..poses.len() {
+    for (i, pose) in poses.iter().enumerate() {
+        let [width, height, _] = raster(pose, [width, height, 0]);
         let name = frame_name(i);
         let path = out.join(format!("{name}.png"));
         if image::image_dimensions(&path).ok() != Some((width, height)) {
@@ -322,7 +397,8 @@ fn run_frames(
     }
     Ok(
         json!({"resident_frames":resident,"post_only_frames":reused,"to_png_s":total,
-        "first_frame_s":first["to_png_s"],"denoiser":first.get("denoiser").cloned().unwrap_or(json!("waterframe"))}),
+        "first_frame_s":first["to_png_s"],"build_scene_s":first["build_scene_s"],
+        "scene":first["edit"]["scene"],"denoiser":first.get("denoiser").cloned().unwrap_or(json!("waterframe"))}),
     )
 }
 pub(super) fn run(action: &str, opt: &Options) -> Result<Value> {
@@ -386,6 +462,7 @@ pub(super) fn execute(
                 | "art"
                 | "rules"
                 | "video"
+                | "views"
                 | "shot"
                 | "width"
                 | "height"
@@ -414,7 +491,9 @@ pub(super) fn execute(
             ));
         }
     }
+    let preflight = start.elapsed().as_secs_f64();
     let report = geometry::inspect(&glb, job.get("rules"))?;
+    let inspected = start.elapsed().as_secs_f64();
     if report["geometry_passed"] == false {
         return Ok(report);
     }
@@ -423,6 +502,19 @@ pub(super) fn execute(
         report["bounds"]["max_m"]
     ]))
     .map_err(error)?;
+    let views = job.get("views");
+    if views.is_some()
+        && [
+            "video", "shot", "width", "height", "spp", "rig", "beats", "grade", "mp4", "study",
+        ]
+        .iter()
+        .any(|&k| job.get(k).is_some() || opt.has(k))
+    {
+        return Err(
+            "Set camera and resolution inside views and omit animation, rig and grade settings"
+                .into(),
+        );
+    }
     let clip = job.get("video");
     let cfg = clip.unwrap_or(&job);
     if opt.has("study") && (opt.has("mp4") || job.get("beats").is_none()) {
@@ -493,12 +585,15 @@ pub(super) fn execute(
         return Err("Use 64..8192 pixels per axis, <=40 MP, even sizes for MP4".into());
     }
     let ratio = h as f64 / w as f64;
-    let mut poses = if let Some(clip) = clip {
+    let mut poses = if let Some(views) = views {
+        still_views(views, bounds)?
+    } else if let Some(clip) = clip {
         direction::render_timeline(clip, bounds, ratio)?
     } else {
         let pose = shot.map(|s| json!({"shot":s})).unwrap_or(json!({}));
         vec![json!({"shot":direction::camera(&pose,bounds,ratio)?})]
     };
+    let [w, h, spp] = raster(&poses[0], [w, h, spp]);
     let mut sheets = geometry::sheets::solve(&job["model"], &job["video"], &mut poses)?;
     if let Some(take) = &actor {
         take.camera(&mut poses)?;
@@ -529,6 +624,22 @@ pub(super) fn execute(
             art.as_object_mut().unwrap().remove(key);
         }
     }
+    // Standalone GLBs use their authored materials, including names such as
+    // "stone" which the older scene protocol reserves for stock materials.
+    if !art.is_object() {
+        return Err("Expected art object".into());
+    }
+    art["native_model"] = json!(true);
+    crate::environment::resolve(&mut art, &art_root)?;
+    let context = art
+        .as_object_mut()
+        .unwrap()
+        .remove("context")
+        .map(|p| {
+            let file = art_root.join(p.as_str().ok_or("Expected local context manifest")?);
+            crate::garden::validate_context(&file)
+        })
+        .transpose()?;
     prepare(&poses, &art, &report)?;
     let timeline_frames = poses.len();
     let (poses, sampled) = if opt.has("study") {
@@ -543,6 +654,11 @@ pub(super) fn execute(
     };
     if art.get("ray_scale").is_none() {
         art["ray_scale"] = json!((16. / span.max(0.001)).clamp(1., 1000.));
+    }
+    if opt.has("stream-glb")
+        && (actor.is_some() || !sheets.is_empty() || poses.iter().any(|p| nonempty(&p["nodes"])))
+    {
+        return Err("--stream-glb requires static geometry".into());
     }
     let mut cmd = worker(opt)?;
     let grade = job.get("grade").map(grading::Grade::new).transpose()?;
@@ -560,18 +676,32 @@ pub(super) fn execute(
     if let Some(root) = library(opt)? {
         art["pbr_library"] = json!(root);
     }
+    let glb = if art["glb_materials"] == true && actor.is_none() {
+        materials::distinct_names(glb)?
+    } else {
+        glb
+    };
+    let named = start.elapsed().as_secs_f64();
     let bindings = materials::prepare(&mut art, &art_root, &glb, &out)?;
+    let bound = start.elapsed().as_secs_f64();
     if let Some(path) = &bindings {
         cmd.env("AEC_PBR", path);
     }
     let slots = art["pbr"].as_object().map_or(0, |m| m.len());
-    fs::write(out.join("Plant.glb"), glb).map_err(error)?;
+    let stream = if opt.has("stream-glb") {
+        Some(glb)
+    } else {
+        fs::write(out.join("Plant.glb"), glb).map_err(error)?;
+        None
+    };
     save_json(&out.join("inspection.json"), &report)?;
     save_json(&out.join("project.json"), &job)?;
     if let Some(beats) = beats {
         save_json(&out.join("beats.json"), &beats)?;
     }
-    if show_floor
+    if let Some(file) = context {
+        first["context"] = json!(file);
+    } else if show_floor
         && !opt.has("no-floor")
         && poses
             .iter()
@@ -585,8 +715,10 @@ pub(super) fn execute(
     if let Some(take) = &actor {
         take.save(&out, sampled.as_deref())?;
     }
-    let metrics = run_frames(
+    let prepared = start.elapsed().as_secs_f64();
+    let mut metrics = run_frames(
         &mut cmd,
+        stream,
         &out,
         !sheets.is_empty(),
         actor.is_some(),
@@ -596,6 +728,8 @@ pub(super) fn execute(
         h,
         spp,
     )?;
+    metrics["frontend"] = json!({"input_s":preflight,"inspect_s":inspected-preflight,
+        "prepare_s":named-inspected,"bindings_s":bound-named,"write_s":prepared-bound});
     if let Some(grade) = &grade {
         grade.apply(
             &out.join("frames"),
@@ -608,16 +742,34 @@ pub(super) fn execute(
     if opt.has("mp4") {
         encode(&out, fps.ok_or("Missing fps")?, poses.len())?;
     }
-    let result = json!({"engine":"Waterframe","directory":p.last(),"frames":poses.len(),"fps":fps,
+    let mut result = json!({"engine":"Waterframe","directory":p.last(),"frames":poses.len(),"fps":fps,
         "timeline_frames":timeline_frames,"sampled_frames":sampled,"simulated_sheets":sheets.len(),"rig":actor.map(|v|v.report),"pbr_slots":slots,"graded":grade.is_some(),
         "width":w,"height":h,"spp":spp,"first_png":"frames/000000.png","mp4":opt.has("mp4").then_some("film.mp4"),
-        "metrics":metrics,"elapsed_s":start.elapsed().as_secs_f64(),"delivery_allowed":false});
+        "streamed_glb":opt.has("stream-glb"),"metrics":metrics,"elapsed_s":start.elapsed().as_secs_f64(),"delivery_allowed":false});
+    if views.is_some() {
+        result["views"] = json!(poses);
+    }
     save_json(&out.join("manifest.json"), &result)?;
     Ok(result)
 }
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn still_batch_keeps_resolution_but_rejects_light_and_aspect_changes() {
+        let b = [[0.; 3], [1.; 3]];
+        let mut v = json!([{"width":800,"height":600,"shot":{"eye_m":[1,2,3],"target_m":[0,0,0]}},
+            {"width":600,"height":800,"spp":16,"shot":{"eye_m":[3,2,1],"target_m":[0,0,0]}}]);
+        let p = still_views(&v, b).unwrap();
+        assert_eq!(raster(&p[1], [0; 3]), [600, 800, 16]);
+        assert_eq!(p[0]["shot"]["height_ratio"], 0.75);
+        assert!(still_views(&json!([]), b).is_err());
+        v[1]["shot"]["azimuth_deg"] = json!(30);
+        assert!(still_views(&v, b).is_err());
+        v[0]["shot"]["azimuth_deg"] = json!(30);
+        v[1]["shot"]["height_ratio"] = json!(0.75);
+        assert!(still_views(&v, b).is_err());
+    }
     #[test]
     fn study_keeps_original_shutter_history_and_validates_transforms() {
         let poses = (0..6)

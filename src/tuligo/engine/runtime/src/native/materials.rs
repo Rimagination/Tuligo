@@ -365,6 +365,84 @@ fn resolve_maps(
     Ok(())
 }
 
+#[test]
+fn glb_coverage_and_emission_keep_explicit_art() {
+    let m = json!({"alphaMode":"BLEND","pbrMetallicRoughness":{"baseColorFactor":[1,1,1,0.6]},
+        "emissiveFactor":[0.5,1,0],"extensions":{"KHR_materials_emissive_strength":{"emissiveStrength":2}}});
+    let mut slot = Value::Null;
+    glb_surface(&m, &mut slot).unwrap();
+    assert_eq!(slot["coverage"], 0.6);
+    assert_eq!(slot["emission"], json!([1.0, 2.0, 0.0]));
+    let mut manual = json!({"transmission":0.7,"emission":[0,0,0]});
+    glb_surface(&m, &mut manual).unwrap();
+    assert!(manual.get("coverage").is_none());
+    assert_eq!(manual["emission"], json!([0, 0, 0]));
+}
+
+// Alpha is coverage of a thin surface, distinct from refractive transmission.
+fn glb_surface(m: &Value, slot: &mut Value) -> Result<()> {
+    if !slot.is_null() && !slot.is_object() {
+        return Err("Expected material object".into());
+    }
+    let alpha = &m["pbrMetallicRoughness"]["baseColorFactor"][3];
+    if slot.get("coverage").is_none() && slot.get("transmission").is_none() {
+        match m["alphaMode"].as_str().unwrap_or("OPAQUE") {
+            "MASK" | "BLEND" => {
+                slot["coverage"] = json!(alpha.as_f64().unwrap_or(1.));
+                if m["alphaMode"] == "MASK" {
+                    slot["cutoff"] = json!(m["alphaCutoff"].as_f64().unwrap_or(0.5));
+                }
+            }
+            "OPAQUE" => {}
+            _ => return Err("Unsupported GLB alpha mode".into()),
+        }
+    }
+    if let Some(factor) = m
+        .get("emissiveFactor")
+        .filter(|_| slot.get("emission").is_none())
+    {
+        let rgb: [f32; 3] =
+            serde_json::from_value(factor.clone()).map_err(|_| "Expected emissive RGB")?;
+        let k = m["extensions"]["KHR_materials_emissive_strength"]["emissiveStrength"]
+            .as_f64()
+            .unwrap_or(1.) as f32;
+        if !rgb.iter().all(|x| (*x * k).is_finite() && *x * k >= 0.) {
+            return Err("Invalid GLB emission".into());
+        }
+        slot["emission"] = json!(rgb.map(|x| x * k));
+    }
+    Ok(())
+}
+
+// Merging GLBs may create multiple materials with the same display name.
+pub(super) fn distinct_names(bytes: Vec<u8>) -> Result<Vec<u8>> {
+    let (mut doc, bin) = geometry::document(&bytes)?;
+    let mut names = BTreeSet::new();
+    let mut changed = false;
+    for (i, m) in doc["materials"]
+        .as_array_mut()
+        .into_iter()
+        .flatten()
+        .enumerate()
+    {
+        let label = m["name"].as_str().unwrap_or("");
+        if !label.is_empty() && names.insert(label.to_string()) {
+            continue;
+        }
+        let mut key = format!("{label}#{i}");
+        while !names.insert(key.clone()) {
+            key.push('_');
+        }
+        m["name"] = json!(key);
+        changed = true;
+    }
+    if changed {
+        geometry::pack(&doc, bin)
+    } else {
+        Ok(bytes)
+    }
+}
+
 pub(super) fn prepare(
     art: &mut Value,
     base: &Path,
@@ -389,6 +467,70 @@ pub(super) fn prepare(
     let (doc, bin) = geometry::document(glb)?;
     if art.get("pbr").is_some_and(|x| !x.is_object()) {
         return Err("Expected named PBR slots".into());
+    }
+    if art.get("glb_materials").is_some_and(|v| !v.is_boolean()) {
+        return Err("glb_materials must be boolean".into());
+    }
+    if art["glb_materials"] == true {
+        let used = slots(&doc, art)?;
+        for m in doc["materials"].as_array().into_iter().flatten() {
+            let Some(name) = m["name"].as_str() else {
+                continue;
+            };
+            if !used.contains_key(name) {
+                continue;
+            }
+            let mut slot = art["materials"][name].clone();
+            glb_surface(m, &mut slot)?;
+            if !slot.is_null() {
+                art["materials"][name] = slot;
+            }
+            if art["pbr"].get(name).is_some() {
+                continue;
+            }
+            let p = &m["pbrMetallicRoughness"];
+            if p.get("baseColorTexture").is_none()
+                && p.get("metallicRoughnessTexture").is_none()
+                && m.get("normalTexture").is_none()
+            {
+                continue;
+            }
+            let tint = crate::model::array(&p["baseColorFactor"], [1.; 3]);
+            art["pbr"][name] = json!({"asset":"glb:uv0","tint":tint,
+                "roughness_mul":p["roughnessFactor"].as_f64().unwrap_or(1.),
+                "metallic_mul":p["metallicFactor"].as_f64().unwrap_or(1.),
+                "normal_scale":m["normalTexture"]["scale"].as_f64().unwrap_or(1.)});
+        }
+    }
+    for (name, slot) in art["materials"].as_object().into_iter().flatten() {
+        crate::scene::optics::encode(slot, 1., &mut [0; 64])
+            .map_err(|e| format!("Material {name}: {e}"))?;
+        if slot.get("water_layer").is_some() && art["subsurface"].get(name).is_some() {
+            return Err(format!(
+                "Water and subsurface walk cannot share material {name}"
+            ));
+        }
+        for k in ["coverage", "cutoff", "mottling"] {
+            if slot.get(k).is_some_and(|v| !number(v, 0., 1.)) {
+                return Err(format!("Invalid material {k}"));
+            }
+        }
+        if slot.get("ripples").is_some_and(|v| !v.is_boolean()) {
+            return Err("ripples must be boolean".into());
+        }
+        if slot
+            .get("uv_scale")
+            .is_some_and(|x| !number(x, 0.001, 1000.))
+        {
+            return Err("Invalid uv_scale".into());
+        }
+        if let Some(c) = slot.get("emission") {
+            let rgb: [f32; 3] =
+                serde_json::from_value(c.clone()).map_err(|_| "Expected emissive RGB")?;
+            if !rgb.iter().all(|x| x.is_finite() && *x >= 0.) {
+                return Err("Invalid emission".into());
+            }
+        }
     }
     for material in doc["materials"].as_array().into_iter().flatten() {
         if material["extras"]["tuligo_ramp"] == true {
@@ -437,9 +579,12 @@ pub(super) fn prepare(
             .ok_or_else(|| format!("Unknown PBR material: {name}"))?;
         validate(spec, slot).map_err(|e| format!("PBR {name}: {e}"))?;
         if spec["asset"] == "glb:uv0" {
-            for bytes in pbr::embedded_sources(name, &doc, bin)? {
+            for bytes in pbr::embedded_sources(name, &doc, bin)?
+                .into_iter()
+                .flatten()
+            {
                 check_image(
-                    image::io::Reader::new(Cursor::new(bytes))
+                    image::io::Reader::new(Cursor::new(bytes.bytes))
                         .with_guessed_format()
                         .map_err(error)?,
                 )

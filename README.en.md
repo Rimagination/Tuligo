@@ -82,15 +82,15 @@ Select an image to see it at full size.
 
 ### Tsinghua University · From stepped terraces to the courtyard
 
-> Show both wings of Tsinghua’s SIEEB from the south. Move down to the pond to see the bridge, then around to the north plaza for the entrance.
+> Look down on the stepped terraces and solar canopies of Tsinghua’s SIEEB from the south. Move to the courtyard pond to see the reflections, then look up at the blue curtain wall from the sculpture on the north plaza.
 
 <p align="center">
   <a href="./docs/media/sieeb-terraces.webp"><img src="./docs/media/sieeb-terraces.webp" width="98%" alt="South view of SIEEB at Tsinghua University, with photovoltaic canopies and planted terraces framing the sunken courtyard"></a><br>
-  <a href="./docs/media/sieeb-courtyard.webp"><img src="./docs/media/sieeb-courtyard.webp" width="48.5%" alt="View across the courtyard pond toward the stepped water feature and glass bridge"></a>
-  <a href="./docs/media/sieeb-north.webp"><img src="./docs/media/sieeb-north.webp" width="48.5%" alt="Glass entrance and sculpture on the north plaza beneath the blue curtain wall"></a>
+  <a href="./docs/media/sieeb-courtyard.webp"><img src="./docs/media/sieeb-courtyard.webp" width="44.2%" alt="Water lilies, grasses and a stepped cascade along the angular banks of the sunken courtyard pond"></a>
+  <a href="./docs/media/sieeb-north.webp"><img src="./docs/media/sieeb-north.webp" width="52.8%" alt="Looking up past the Yuan sculpture on the north plaza toward the glass entrance and blue curtain wall"></a>
 </p>
 
-Blender Cycles rendered these model views. We used Tuligo to compare the building silhouette with reference photos and check the GLB files and meshes. Some courtyard and entrance details are estimates.
+**Waterframe, Tuligo’s native renderer, produced all three views.** We reused the existing GLB model and surrounding scenery, then used photographs to guide camera placement, glass reflections, water ripples and light passing through leaves. Parts of the courtyard layout and entrance are estimates.
 
 ### Dashuifa at the Old Summer Palace · Reconstruction study
 

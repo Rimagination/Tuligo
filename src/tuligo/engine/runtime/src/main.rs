@@ -7,6 +7,7 @@ mod film;
 mod finish;
 mod forge;
 mod garden;
+mod environment;
 #[path = "bin/glance.rs"]
 mod glance;
 mod gpu;
@@ -178,7 +179,9 @@ fn main() {
         .unwrap_or_else(|_| "320".to_owned())
         .parse::<u64>()
         .unwrap();
-    let keep = session && film::fits(w, h, budget) && env::var_os("GUIDES").is_none();
+    let retain = session && env::var_os("GUIDES").is_none();
+    let mut previous_format = [w, h, spp];
+    let mut target_mark = None;
     let mut linear: Option<film::Linear> = None;
     let mut sampling = serde_json::Value::Null;
     let mut state: Option<(gpu::Gpu, scene::Scene)> = None;
@@ -206,6 +209,21 @@ fn main() {
         } else {
             false
         };
+        let [w, h, spp] = previous_camera.get("_raster").map_or([w, h, spp], |v| {
+            let [width, height, samples]: [u32; 3] =
+                serde_json::from_value(v.clone()).expect("Invalid still size");
+            assert!(
+                !editing
+                    && (64..=8192).contains(&width)
+                    && (64..=8192).contains(&height)
+                    && width * height <= 40_000_000
+                    && (1..=4096).contains(&samples)
+            );
+            [width, height, samples]
+        });
+        let resized = previous_format != [w, h, spp];
+        previous_format = [w, h, spp];
+        let keep = retain && film::fits(w, h, budget);
         let glb = std::path::PathBuf::from(format!("{name}.glb"));
         if editing {
             let src = source.get_or_insert_with(|| edit::Source::open("Plant.glb".as_ref(), check));
@@ -279,14 +297,24 @@ fn main() {
             }
         } else {
             post = settings::first().1.clone();
+            let pending = (source.is_none() && settings::look()["native_model"] == true)
+                .then(|| std::thread::spawn(scene::prepare));
+            let init = stamp();
             let mut g = unsafe { gpu::Gpu::open(compute, shared.is_some()) };
+            metrics["device_open_s"] = (stamp() - init).into();
             g.refit = refit;
-            if let Some(path) = &shared {
-                let begin = stamp();
-                g.bridge = Some(unsafe { oidn::Shared::new(&mut g, path, w, h, spp) });
-                metrics["oidn_setup_s"] = (stamp() - begin).into();
-            }
-            let x = unsafe { scene::load(&mut g, w, h, source.as_mut()) };
+
+            let prepared = pending.map(|p| p.join().expect("Static scene preparation failed"));
+            let x = unsafe {
+                scene::load(
+                    &mut g,
+                    w,
+                    h,
+                    source.as_mut(),
+                    prepared,
+                    &mut metrics["scene"],
+                )
+            };
             if compute && g.edit_fp64 {
                 let cache = unsafe { deform::Pipeline::new(&mut g, source.as_ref().unwrap()) };
                 metrics["source_bytes"] = cache.bytes.into();
@@ -311,6 +339,29 @@ fn main() {
         post.lens = film::Focus::read(camera);
         post.motion = film::Shutter::read(camera);
         let (g, x) = state.as_mut().unwrap();
+        // Keep all scene allocations below this mark. Only the render targets
+        // and denoising buffers depend on the still's resolution and samples.
+        let mark = *target_mark.get_or_insert_with(|| g.frame_mark());
+        if resized {
+            unsafe {
+                g.d.device_wait_idle().unwrap();
+                if let Some(trace) = g.trace.take() {
+                    trace.destroy(&g.d);
+                }
+                if let Some(bridge) = g.bridge.take() {
+                    bridge.destroy(&g.d);
+                }
+                g.end_frame(mark);
+            }
+            metrics["resized"] = true.into();
+        }
+        if g.bridge.is_none() {
+            if let Some(path) = &shared {
+                let begin = stamp();
+                g.bridge = Some(unsafe { oidn::Shared::new(g, path, w, h, spp) });
+                metrics["oidn_setup_s"] = (stamp() - begin).into();
+            }
+        }
         post.water_lights(w as _, h as _, camera, &x.current);
         if !retone {
             let begin = stamp();

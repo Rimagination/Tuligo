@@ -11,6 +11,14 @@ use std::{
 };
 pub type Layers = (Vec<Vec3>, Vec<f32>, Vec<Vec3>, Vec<Vec3>);
 
+// Camera-space film offsets. Y points up, unlike the output pixel rows.
+fn sensor_shift(camera: &serde_json::Value) -> glam::Vec2 {
+    glam::vec2(
+        camera["shift_x"].as_f64().unwrap_or(0.) as f32,
+        camera["shift_y"].as_f64().unwrap_or(0.) as f32,
+    )
+}
+
 // World-space camera motion only. Reproject the primary hit through the preceding
 // lens and integrate a centred shutter in linear light, inside one shot.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -19,6 +27,8 @@ pub struct Shutter {
     offset: Vec3,
     pitch: f32,
     previous_pitch: f32,
+    shift: glam::Vec2,
+    previous_shift: glam::Vec2,
     fraction: f32,
     scale: f32,
 }
@@ -34,7 +44,15 @@ impl Shutter {
             let pitch = c["sensor_mm"].as_f64().unwrap() / c["lens_mm"].as_f64().unwrap();
             let roll = c["roll_deg"].as_f64().unwrap_or(0.).to_radians() as f32;
             let basis = glam::Mat3::from_cols(x, x.cross(f), f);
-            (eye, if roll == 0. { basis } else { basis * glam::Mat3::from_rotation_z(roll) }, pitch as f32)
+            (
+                eye,
+                if roll == 0. {
+                    basis
+                } else {
+                    basis * glam::Mat3::from_rotation_z(roll)
+                },
+                pitch as f32,
+            )
         };
         let (o, b, pitch) = basis(camera);
         let (prev, a, previous_pitch) = basis(&camera["motion_from"]);
@@ -43,6 +61,8 @@ impl Shutter {
             offset: a.transpose() * (o - prev),
             pitch,
             previous_pitch,
+            shift: sensor_shift(camera),
+            previous_shift: sensor_shift(&camera["motion_from"]),
             fraction: angle / 360.,
             scale: knob("ray_scale", 1.),
         })
@@ -57,14 +77,16 @@ impl Shutter {
                 let x = (i % w) as f32;
                 let y = (i / w) as f32;
                 let u = x + 0.5 - width * 0.5;
-                let v = y + 0.5 - h as f32 * 0.5;
+                let v = h as f32 * 0.5 - (y + 0.5);
+                let film = glam::vec2(u, v) + self.shift * width;
                 let hit = self.from
-                    * (vec3(u * pitch, v * pitch, 1.).normalize() * (range[i] / self.scale))
+                    * ((film * pitch).extend(1.).normalize() * (range[i] / self.scale))
                     + self.offset;
                 if hit.z <= 0.001 {
                     return *c;
                 }
-                let delta = (hit.truncate() * (f / hit.z) - glam::vec2(u, v)) * self.fraction;
+                let previous = hit.truncate() * (f / hit.z) - self.previous_shift * width;
+                let delta = glam::vec2(previous.x - u, v - previous.y) * self.fraction;
                 let len = delta.length();
                 if len < 0.7 || len > 100. {
                     return *c;
@@ -103,12 +125,21 @@ fn static_projection_is_sharp() {
         offset: Vec3::ZERO,
         pitch: 0.7,
         previous_pitch: 0.7,
+        shift: glam::Vec2::ZERO,
+        previous_shift: glam::Vec2::ZERO,
         fraction: 0.5,
         scale: 1.,
     };
     let mut src = vec![Vec3::ZERO; 48];
     src[19] = Vec3::ONE;
     assert_eq!(m.integrate(8, 6, &src, &[1.; 48]), src);
+    let shift = glam::vec2(0.2, -0.25);
+    let still = Shutter {
+        shift,
+        previous_shift: shift,
+        ..m
+    };
+    assert_eq!(still.integrate(8, 6, &src, &[1.; 48]), src);
     let pan = Shutter {
         offset: Vec3::X * 0.6,
         ..m
@@ -120,6 +151,7 @@ fn static_projection_is_sharp() {
 // axial depth. Keep the disk pattern fixed across frames to avoid shimmer.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Focus {
+    shift: glam::Vec2,
     distance: f32,
     sensor_over_focal: f32,
     radius_factor: f32,
@@ -135,6 +167,7 @@ impl Focus {
         Some(Self {
             distance,
             sensor_over_focal: sensor / f,
+            shift: sensor_shift(camera),
             radius_factor: 0.5 * f * f / (sensor * n * (distance - f)),
             scale: knob("ray_scale", 1.),
         })
@@ -148,8 +181,8 @@ impl Focus {
             .par_iter()
             .enumerate()
             .map(|(i, d)| {
-                let x = ((i % w) as f32 + 0.5 - w as f32 * 0.5) * pitch;
-                let y = ((i / w) as f32 + 0.5 - h as f32 * 0.5) * pitch;
+                let x = ((i % w) as f32 + 0.5 - w as f32 * (0.5 - self.shift.x)) * pitch;
+                let y = ((i / w) as f32 + 0.5 - h as f32 * 0.5 - w as f32 * self.shift.y) * pitch;
                 self.radius(w as f32, d / (self.scale * (1. + x * x + y * y).sqrt()))
             })
             .collect();
@@ -190,6 +223,7 @@ impl Focus {
 #[test]
 fn focal_plane_and_aperture() {
     let lens = Focus {
+        shift: glam::Vec2::ZERO,
         distance: 2.,
         sensor_over_focal: 0.72,
         radius_factor: 0.01,
@@ -242,7 +276,7 @@ macro_rules! post_controls {
     };
 }
 post_controls! {
-    exposure:1.14, bloom:0.12, haze:0.00061, contrast:1., saturation:1.,
+    exposure:1.14, bloom:0.12, microcontrast:0., haze:0.00061, contrast:1., saturation:1.,
     shoulder:0., glare:0.8, sky:1., scatter:1., far_mist:0., air:0., output_width:0., optics:0.,sky_radiance:0.,
 }
 pub fn fits(w: u32, h: u32, mib: u64) -> bool {
@@ -451,10 +485,63 @@ impl Write for PngFile {
     }
 }
 impl Post {
-    pub fn water_lights(&mut self, w: usize, h: usize, camera: &serde_json::Value, art: &serde_json::Value) {
+    pub fn water_lights(
+        &mut self,
+        w: usize,
+        h: usize,
+        camera: &serde_json::Value,
+        art: &serde_json::Value,
+    ) {
         self.reflections = river_lights::Reflections::read(w, h, camera, art);
     }
 }
+// Restore small variations suppressed by the denoiser before applying
+// lens blur. Bound luminance to the neighbourhood and scale RGB together.
+fn detail(p: &[Vec3], i: usize, w: usize, amount: f32) -> Vec3 {
+    let x = p[i];
+    if amount <= 0. || i < w || i + w >= p.len() || i % w == 0 || i % w == w - 1 {
+        return x;
+    }
+    let v = luma(x);
+    if v <= 0.0001 {
+        return x;
+    }
+    let (mut lo, mut hi, mut sum) = (v, v, 0f32);
+    for k in [
+        i - w - 1,
+        i - w,
+        i - w + 1,
+        i - 1,
+        i + 1,
+        i + w - 1,
+        i + w,
+        i + w + 1,
+    ] {
+        let y = luma(p[k]);
+        lo = lo.min(y);
+        hi = hi.max(y);
+        sum += y;
+    }
+    let delta = (v - sum * 0.125) * amount.min(1.);
+    let gain = (v + delta).clamp(lo, hi) / v;
+    x * gain.clamp(0.78, 1.22)
+}
+
+#[test]
+fn detail_keeps_flat_fields_extrema_and_chromaticity() {
+    let green = vec3(0.12, 0.42, 0.08);
+    let mut p = [green; 9];
+    assert!((detail(&p, 4, 3, 1.) - green).length() < 1e-6);
+    p[4] = green * 2.;
+    assert_eq!(detail(&p, 4, 3, 1.), p[4]);
+    p[0] = green * 3.;
+    let bright = detail(&p, 4, 3, 0.5);
+    assert!(bright.y > p[4].y && bright.y <= p[0].y);
+    assert!(bright.cross(green).length() < 1e-6);
+    assert_eq!(detail(&p, 4, 3, 0.), p[4]);
+    assert_eq!(detail(&p, 0, 3, 1.), p[0]);
+}
+
 pub fn finish(w: usize, h: usize, linear: &Linear, name: &str, post: &Post) -> (f64, f64) {
     let start = std::time::Instant::now();
     let n = linear.pixels.len();
@@ -483,7 +570,7 @@ pub fn finish(w: usize, h: usize, linear: &Linear, name: &str, post: &Post) -> (
             -2.
         };
         let v = (i / w) as f32 / h as f32;
-        let mut radiance = linear.pixels[i];
+        let mut radiance = detail(&linear.pixels, i, w, post.microcontrast);
         if let Some(lights) = &post.reflections {
             radiance += lights.sample(i % w, i / w, d);
         }
@@ -527,64 +614,69 @@ pub fn finish(w: usize, h: usize, linear: &Linear, name: &str, post: &Post) -> (
     if let Some(motion) = post.motion {
         dst = motion.integrate(w, h, &dst, &linear.depth);
     }
-    // Clamp once per pixel, then convolve independent adjacent columns together.
-    // Keep both the old left-to-right reduction and its edge normalization.
-    let mut src: Vec<_> = dst
-        .par_iter()
-        .map(|c| (*c - 1.25).clamp(Vec3::ZERO, Vec3::splat(4.)))
-        .collect();
-    let mut blur = vec![Vec3::ZERO; n];
-    let radius = (w / 200).max(2);
-    for axis in [1, w] {
-        let (input, output) = if axis == 1 {
-            (&src, &mut blur)
-        } else {
-            (&blur, &mut src)
-        };
-        let high = if axis == 1 { w } else { h };
-        output.par_chunks_mut(w).enumerate().for_each(|(y, row)| {
-            const W: usize = 8;
-            let mut x = 0;
-            while x < w {
-                let l = if axis == 1 { x } else { y };
-                let start = l.saturating_sub(radius);
-                let end = (l + radius).min(high - 1);
-                let first = y * w + x - l * axis;
-                let mut norm = 0f32;
-                if x + W <= w && (axis != 1 || (x >= radius && x + W + radius <= w)) {
-                    let mut sum = [Vec3::ZERO; W];
-                    for j in start..=end {
-                        let q = (radius + 1 - j.abs_diff(l)) as f32;
-                        let k = first + j * axis;
-                        let group = &input[k..k + W];
-                        for i in 0..W {
-                            sum[i] += group[i] * q;
+    let glow = if bloom != 0. {
+        // Clamp once per pixel, then convolve independent adjacent columns together.
+        // Keep both the old left-to-right reduction and its edge normalization.
+        let mut src: Vec<_> = dst
+            .par_iter()
+            .map(|c| (*c - 1.25).clamp(Vec3::ZERO, Vec3::splat(4.)))
+            .collect();
+        let mut blur = vec![Vec3::ZERO; n];
+        let radius = (w / 200).max(2);
+        for axis in [1, w] {
+            let (input, output) = if axis == 1 {
+                (&src, &mut blur)
+            } else {
+                (&blur, &mut src)
+            };
+            let high = if axis == 1 { w } else { h };
+            output.par_chunks_mut(w).enumerate().for_each(|(y, row)| {
+                const W: usize = 8;
+                let mut x = 0;
+                while x < w {
+                    let l = if axis == 1 { x } else { y };
+                    let start = l.saturating_sub(radius);
+                    let end = (l + radius).min(high - 1);
+                    let first = y * w + x - l * axis;
+                    let mut norm = 0f32;
+                    if x + W <= w && (axis != 1 || (x >= radius && x + W + radius <= w)) {
+                        let mut sum = [Vec3::ZERO; W];
+                        for j in start..=end {
+                            let q = (radius + 1 - j.abs_diff(l)) as f32;
+                            let k = first + j * axis;
+                            let group = &input[k..k + W];
+                            for i in 0..W {
+                                sum[i] += group[i] * q;
+                            }
+                            norm += q;
                         }
-                        norm += q;
+                        for i in 0..W {
+                            row[x + i] = sum[i] / norm;
+                        }
+                        x += W;
+                    } else {
+                        let mut sum = Vec3::ZERO;
+                        for j in start..=end {
+                            let q = (radius + 1 - j.abs_diff(l)) as f32;
+                            sum += input[first + j * axis] * q;
+                            norm += q;
+                        }
+                        row[x] = sum / norm;
+                        x += 1;
                     }
-                    for i in 0..W {
-                        row[x + i] = sum[i] / norm;
-                    }
-                    x += W;
-                } else {
-                    let mut sum = Vec3::ZERO;
-                    for j in start..=end {
-                        let q = (radius + 1 - j.abs_diff(l)) as f32;
-                        sum += input[first + j * axis] * q;
-                        norm += q;
-                    }
-                    row[x] = sum / norm;
-                    x += 1;
                 }
-            }
-        });
-    }
-    drop(blur);
+            });
+        }
+        Some(src)
+    } else {
+        None
+    };
     let data: Vec<u16> = dst
         .par_iter()
         .enumerate()
         .flat_map_iter(|(i, x)| {
-            let mut y = curve((*x + bloom * src[i]) * vec3(1.013, 0.988, 0.976));
+            let color = glow.as_ref().map_or(*x, |src| *x + bloom * src[i]);
+            let mut y = curve(color * vec3(1.013, 0.988, 0.976));
             y = Vec3::from_array(y.to_array().map(curve_light));
             y = Vec3::splat(luma(y))
                 .lerp(y, sat)
@@ -597,7 +689,7 @@ pub fn finish(w: usize, h: usize, linear: &Linear, name: &str, post: &Post) -> (
         })
         .collect();
     println!("Film {:0.3}s", start.elapsed().as_secs_f64());
-    drop(src);
+    drop(glow);
     drop(dst);
     let img = ImageBuffer::<Rgb<u16>, _>::from_vec(w as u32, h as u32, data).unwrap();
     let delivery = post.output_width as u32;

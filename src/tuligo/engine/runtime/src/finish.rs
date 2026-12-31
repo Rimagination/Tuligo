@@ -20,6 +20,23 @@ pub fn noise(x: f32, y: f32, m: i32, n: i32) -> f32 {
     (a(i, j) * (1. - t) + a(i + 1, j) * t) * (1. - s)
         + (a(i, j + 1) * (1. - t) + a(i + 1, j + 1) * t) * s
 }
+/// Periodic, linear, mean-neutral diffuse variation for untextured meshes.
+/// The GPU multiplies this map by twice the base reflectance.
+pub fn mottling(amount: f32) -> Vec<u8> {
+    let mut map = vec![0; 1024 * 1024 * 4];
+    map.par_chunks_exact_mut(4).enumerate().for_each(|(i, rgba)| {
+        let x = (i % 1024) as f32 / 1024.;
+        let y = (i / 1024) as f32 / 1024.;
+        let grain = 0.45 * noise(x, y, 13, 14)
+            + 0.50 * noise(x, y, 39, 42)
+            + 0.32 * noise(x, y, 108, 117)
+            + 0.29 * noise(x, y, 236, 248)
+            + 0.25 * hash(i as i32, 42);
+        let v = ((1. + grain * amount) * 127.5).round() as u8;
+        rgba.copy_from_slice(&[v, v, v, 255]);
+    });
+    map
+}
 fn groove(t: f32, w: f32) -> f32 {
     let u = (t - t.round()).abs();
     1. - (u / w).min(1.)

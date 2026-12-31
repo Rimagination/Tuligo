@@ -7,6 +7,7 @@ use ash::vk::{
 };
 use std::{ffi::CStr, io::Cursor};
 pub struct Input {
+    pub analytic: bool,
     pub tlas: vk::AccelerationStructureKHR,
     pub frame: Buf,
     pub data: Buf,
@@ -116,6 +117,7 @@ pub struct Pipeline {
     pool: vk::DescriptorPool,
     sets: Vec<vk::DescriptorSet>,
     sampler: vk::Sampler,
+    clamp: vk::Sampler,
     rpl: vk::PipelineLayout,
     cp: vk::PipelineLayout,
     pipe: vk::Pipeline,
@@ -139,6 +141,7 @@ impl Pipeline {
             d.destroy_descriptor_set_layout(l, None)
         }
         d.destroy_sampler(self.sampler, None);
+        d.destroy_sampler(self.clamp, None);
     }
 }
 unsafe fn prepare(
@@ -229,6 +232,18 @@ unsafe fn prepare(
             None,
         )
         .unwrap();
+    let clamp = d
+        .create_sampler(
+            &vk::SamplerCreateInfo::default()
+                .min_filter(vk::Filter::LINEAR)
+                .mag_filter(vk::Filter::LINEAR)
+                .address_mode_u(vk::SamplerAddressMode::CLAMP_TO_EDGE)
+                .address_mode_v(vk::SamplerAddressMode::CLAMP_TO_EDGE),
+            None,
+        )
+        .unwrap();
+    let mut samplers = [vk::DescriptorImageInfo::default().sampler(sampler); 25];
+    samplers[24].sampler = clamp;
     let imgs: Vec<_> = x
         .maps
         .iter()
@@ -259,8 +274,7 @@ unsafe fn prepare(
     };
     d.update_descriptor_sets(
         &[
-            write(0, 0, Ty::SAMPLER)
-                .image_info(&[vk::DescriptorImageInfo::default().sampler(sampler); 25]),
+            write(0, 0, Ty::SAMPLER).image_info(&samplers),
             write(1, 0, Ty::SAMPLED_IMAGE).image_info(&imgs),
             write(2, 0, Ty::UNIFORM_BUFFER).buffer_info(&[info(x.frame)]),
             write(2, 1, Ty::UNIFORM_BUFFER).buffer_info(&[info(x.data)]),
@@ -413,6 +427,7 @@ unsafe fn prepare(
         pool,
         sets,
         sampler,
+        clamp,
         rpl,
         cp,
         pipe,
@@ -522,6 +537,7 @@ pub unsafe fn render(
         d.cmd_bind_pipeline(c, BP::RAY_TRACING_KHR, pipe);
         d.cmd_bind_descriptor_sets(c, BP::RAY_TRACING_KHR, rpl, 0, &sets[..4], &[]);
         let mut pc = constants(i, ch, count, grouped);
+        pc[4] = u32::from(x.analytic);
         // A centre-only guide aliases high-frequency weave and can reintroduce
         // noise in the RT filter. Integrate the guide over the same pixel footprint.
         if g.bridge.is_some() && grouped && matches!(ch, 1 | 2) {

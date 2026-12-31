@@ -82,15 +82,15 @@ Tuligo 把形状、部件位置和材质写进可读的 JSON 文件。你可以�
 
 ### 中意清华环境节能楼 · 从退台到中庭
 
-> 从南侧看清两翼层层退后的露台，再到池边看连桥，最后绕到北广场看蓝色幕墙下的入口。
+> 从南侧俯瞰两翼的退台和光伏挑棚，到中庭池边看水面倒影，再从雕塑《源》前仰看北侧的蓝色幕墙。
 
 <p align="center">
   <a href="./docs/media/sieeb-terraces.webp"><img src="./docs/media/sieeb-terraces.webp" width="98%" alt="从南侧俯瞰中意清华环境节能楼，两翼的光伏挑棚和绿化露台环抱下沉庭院"></a><br>
-  <a href="./docs/media/sieeb-courtyard.webp"><img src="./docs/media/sieeb-courtyard.webp" width="48.5%" alt="中庭池岸视角，水边植物、叠水和上方的玻璃连桥"></a>
-  <a href="./docs/media/sieeb-north.webp"><img src="./docs/media/sieeb-north.webp" width="48.5%" alt="北广场视角，蓝色幕墙下的玻璃门厅和雕塑《源》"></a>
+  <a href="./docs/media/sieeb-courtyard.webp"><img src="./docs/media/sieeb-courtyard.webp" width="44.2%" alt="中庭下沉水池，折形池岸旁的草木、睡莲和远处的阶梯叠水"></a>
+  <a href="./docs/media/sieeb-north.webp"><img src="./docs/media/sieeb-north.webp" width="52.8%" alt="从北广场的雕塑《源》前仰看玻璃门厅和蓝色幕墙"></a>
 </p>
 
-这组三维模型效果图由 Blender Cycles 渲染。Tuligo 用于比对参考照片中的建筑轮廓，并检查 GLB 文件和网格。庭院布置与入口细节含推定。
+**三张效果图均由 Tuligo 的原生渲染器 Waterframe 输出。** 我们沿用已有的 GLB 模型和配景，参考实拍照片设置机位，调整幕墙反射、水面波纹和叶片透光。庭院布局和入口细节部分为推定。
 
 ### 圆明园大水法 · 历史复原研究
 

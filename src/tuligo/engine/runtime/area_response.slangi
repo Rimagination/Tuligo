@@ -1,0 +1,14 @@
+// A diffuse-only bounce card must not produce a second specular highlight.
+// Keep the ordinary visibility test, light PDF and cosine-weighted diffuse lobe.
+float3 brdf_cos = RtMaterialSampler::eval_brdf(surface, view_dir, candidate.direction);
+if (candidate.kind == RtLightCandidate::kind_analytic_area())
+{
+    const engine::light::AreaLight lamp = engine::binding::gpu_scene.area_lights[candidate.sample_key.light_index];
+    if (lamp._radiance_padding > 0.5f)
+    {
+        const bool valid = !surface.is_delta_path() && surface.material_type != MaterialType::EMISSIVE &&
+            surface.in_shading_hemisphere(view_dir) && surface.in_shading_hemisphere(candidate.direction);
+        brdf_cos = valid ? surface.base_color * ((1.f - surface.metallic) *
+            dot(surface.forward_normal, candidate.direction) / M_PI) : float3(0.f);
+    }
+}

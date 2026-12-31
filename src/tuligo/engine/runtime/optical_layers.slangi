@@ -1,0 +1,92 @@
+// The three layer models are optional. Each BLAS has one geometry.
+// Reads the spare texture words written in scene/optics.rs. No extra ray payload.
+#include "lib/engine/scene/scene_access.slangi"
+
+struct TuligoMedium {
+    float3 extinction;
+    float3 scatter;
+    bool active;
+};
+
+// Evaluate only on beauty paths, after first-hit OIDN guides have been emitted.
+// Use a single water boundary, including for thin proxy slabs. Absorption is
+// measured up to the first submerged object, not the bottom of the proxy.
+static bool tuligo_layer(inout RtSurfaceHit s, inout RtTracePayload payload,
+                         inout RayDesc ray, inout RtPathState path, inout TuligoMedium water)
+{
+    engine::material::PbrMaterial* m = SceneAccess::get_material(s.instance_id, 0u);
+    const uint kind = m.textures[2]._padding_0;
+    if (water.active)
+    {
+        float3 T = exp(-water.extinction * max(s.hit_t, 0.0f));
+        path.add_radiance(path.throughput * water.scatter * (1.f - T));
+        path.throughput *= T;
+        path.roulette_throughput *= T;
+        if (kind == 3u && dot(ray.Direction, s.origin_normal) > 0.f)
+        {
+            ray.Origin = offset_ray_origin(s.position, s.origin_normal, ray.Direction);
+            ray.TMin = 0.f;
+            return true;
+        }
+        water.active = false;
+    }
+    if (kind == 0u) return false;
+    float strength = asfloat(m.textures[2]._padding_1);
+    if (kind == 1u)
+    {
+        // Slight, spatially coherent pane distortion in metre-space. A neutral
+        // outer reflection is sampled separately from the tinted substrate.
+        float warp = asfloat(m.textures[3]._padding_1);
+        float3 p = s.object_position;
+        float3 d = float3(sin(2.81f*p.x+0.24f*p.z)+0.43f*sin(6.09f*p.x-0.61f*p.z),
+                          sin(2.63f*p.y+0.41f*p.z),sin(2.12f*p.z+0.45f*(p.x+p.y)));
+        float3 normal = normalize(s.forward_normal + warp*d);
+        float cosine = saturate(dot(-ray.Direction, normal));
+        float fresnel = strength + (1.f-strength)*pow(1.f-cosine,5.f);
+        if (cosine>0.f && Random::rnd(payload.random_seed)<fresnel)
+        {
+            s.forward_normal=normal;
+            s.base_color=float3(1.f);
+            s.metallic=1.f;
+            s.roughness=asfloat(m.textures[3]._padding_0);
+            s.material_type = s.roughness <= 0.02f ? MaterialType::DELTA_SPECULAR : MaterialType::ROUGH_SURFACE;
+        }
+    }
+    else if (kind == 2u && Random::rnd(payload.random_seed)<strength)
+    {
+        // Thin diffuse transmission. The back lobe redirects part of the
+        // incident energy, including next-event estimation, to the other side.
+        s.forward_normal=-s.forward_normal;
+        ray.Direction=-s.forward_normal;
+        s.roughness=1.f;
+        s.metallic=0.f;
+        s.material_type=MaterialType::ROUGH_SURFACE;
+    }
+    else if (kind == 3u)
+    {
+        // Perturb the Snell boundary using the same normal map as the reflection.
+        // Reflect or transmit by exact unpolarized dielectric Fresnel.
+        s.material_type=MaterialType::DELTA_TRANSMISSION;
+        if (dot(ray.Direction,s.forward_normal)>=0.f) s.forward_normal=faceforward(s.origin_normal,ray.Direction,s.origin_normal);
+        const RtDielectricInterface face=RtDielectricInterface::evaluate(s,ray.Direction);
+        if (!face.valid || face.total_internal_reflection || Random::rnd(payload.random_seed)<face.reflectance)
+        {
+            ray.Direction=reflect(ray.Direction,s.forward_normal);
+        }
+        else
+        {
+            ray.Direction=face.refracted_direction;
+            water.active=true;
+            water.extinction=float3(asfloat(m.textures[0]._padding_0),
+                asfloat(m.textures[0]._padding_1),asfloat(m.textures[1]._padding_0));
+            water.scatter=float3(asfloat(m.textures[1]._padding_1),
+                asfloat(m.textures[3]._padding_0),asfloat(m.textures[3]._padding_1));
+        }
+        ray.Origin=offset_ray_origin(s.position,s.origin_normal,ray.Direction);
+        ray.TMin=0.f;
+        path.prev_is_delta=true;
+        path.prev_brdf_pdf=1.f;
+        return true;
+    }
+    return false;
+}

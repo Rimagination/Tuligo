@@ -1,0 +1,15 @@
+// Stochastic alpha coverage for thin layers (glTF BLEND). Use the same
+// micro-coverage for the primary, indirect and inline shadow intersections.
+// Jittered samples land at different points, even on a mesh with no UVs.
+if (mat.coverage_mode == 2u)
+{
+    const float alpha_value = saturate(alpha(mat, GeometryEval::interp_uv(geometry, triangle, barycentrics)));
+    uint h = asuint(barycentrics.x) * 0x9e3779b9u ^ asuint(barycentrics.y) * 0x85ebca6bu;
+    h ^= instance_id * 0xc2b2ae35u ^ primitive_id;
+    h ^= h >> 16;
+    h *= 0x7feb352du;
+    h ^= h >> 15;
+    h *= 0x846ca68bu;
+    h ^= h >> 16;
+    return float(h >> 8) * (1.0f / 16777216.0f) >= alpha_value;
+}

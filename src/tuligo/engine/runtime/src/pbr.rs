@@ -74,13 +74,17 @@ pub fn factors(spec: &Value, mat: &mut [u32; 64]) {
     mat[5] = scalar(spec, "roughness_mul", 1.).to_bits();
     mat[11] = scalar(spec, "normal_scale", 1.).to_bits();
 }
-// Shared preflight and worker rules for named, opaque, repeat-sampled UV0 materials.
+// GLB channels are independent. Missing maps leave the corresponding factor active.
 // Never resolve URIs embedded in an untrusted GLB.
+pub(crate) struct Embedded<'a> {
+    pub bytes: &'a [u8],
+    pub clamp: bool,
+}
 pub(crate) fn embedded_sources<'a>(
     name: &str,
     d: &Value,
     data: &'a [u8],
-) -> Result<[&'a [u8]; 3], String> {
+) -> Result<[Option<Embedded<'a>>; 3], String> {
     let mut materials = d["materials"]
         .as_array()
         .ok_or("Missing materials")?
@@ -89,28 +93,32 @@ pub(crate) fn embedded_sources<'a>(
     let m = materials
         .next()
         .ok_or_else(|| format!("Missing embedded material {name}"))?;
-    if materials.next().is_some() || m.get("alphaMode").is_some_and(|v| v != "OPAQUE") {
-        return Err(format!("Expected one opaque GLB material named {name}"));
+    if materials.next().is_some()
+        || m.get("alphaMode")
+            .is_some_and(|v| v != "OPAQUE" && v != "BLEND" && v != "MASK")
+    {
+        return Err(format!("Expected one valid GLB material named {name}"));
     }
     let at = |key: &str, id: &Value| {
         id.as_u64()
             .and_then(|i| d[key].get(i as usize))
             .ok_or_else(|| format!("Invalid {key} index on {name}"))
     };
-    let map = |source: &Value| -> Result<&'a [u8], String> {
+    let map = |source: &Value| -> Result<Embedded<'a>, String> {
         if source.get("texCoord").is_some_and(|k| k != 0) || !source["extensions"].is_null() {
             return Err(format!(
                 "Unsupported GLB texture transform or UV set on {name}"
             ));
         }
         let texture = at("textures", &source["index"])?;
+        let mut clamp = false;
         if let Some(id) = texture.get("sampler") {
             let sampler = at("samplers", id)?;
-            if ["wrapS", "wrapT"]
-                .iter()
-                .any(|&k| sampler.get(k).is_some_and(|x| x != 10497))
-            {
-                return Err(format!("Expected GLB repeat wrapping on {name}"));
+            let mode = |k: &str| sampler.get(k).map_or(Some(10497), Value::as_u64);
+            match (mode("wrapS"), mode("wrapT")) {
+                (Some(10497), Some(10497)) => {}
+                (Some(33071), Some(33071)) => clamp = true,
+                _ => return Err(format!("Expected GLB repeat or clamp wrapping on {name}")),
             }
         }
         let image = at("images", &texture["source"])?;
@@ -126,15 +134,40 @@ pub(crate) fn embedded_sources<'a>(
             .as_u64()
             .ok_or("Missing texture length")?;
         let end = start.checked_add(length).ok_or("Invalid texture range")?;
-        data.get(start as usize..end as usize)
-            .ok_or_else(|| format!("Truncated GLB texture on {name}"))
+        let bytes = data
+            .get(start as usize..end as usize)
+            .ok_or_else(|| format!("Truncated GLB texture on {name}"))?;
+        Ok(Embedded { bytes, clamp })
     };
     let p = &m["pbrMetallicRoughness"];
+    let sources = [
+        p.get("baseColorTexture"),
+        p.get("metallicRoughnessTexture"),
+        m.get("normalTexture"),
+    ];
+    if sources.iter().all(|x| x.is_none()) {
+        return Err(format!("No embedded maps on {name}"));
+    }
+    let [base, mr, normal] = sources;
     Ok([
-        map(&p["baseColorTexture"])?,
-        map(&p["metallicRoughnessTexture"])?,
-        map(&m["normalTexture"])?,
+        base.map(map).transpose()?,
+        mr.map(map).transpose()?,
+        normal.map(map).transpose()?,
     ])
+}
+
+#[test]
+fn independent_glb_channels_and_sampler() {
+    let mut doc = serde_json::json!({
+        "materials":[{"name":"wall","normalTexture":{"index":0}}],
+        "textures":[{"source":0,"sampler":0}],"samplers":[{"wrapS":33071,"wrapT":33071}],
+        "images":[{"bufferView":0}],"bufferViews":[{"buffer":0,"byteLength":3}]
+    });
+    let [base, mr, n] = embedded_sources("wall", &doc, b"map").unwrap();
+    assert!(base.is_none() && mr.is_none() && n.unwrap().clamp);
+    assert!(embedded_sources("wall", &doc, b"ma").is_err());
+    doc["images"][0]["uri"] = "x".into();
+    assert!(embedded_sources("wall", &doc, b"map").is_err());
 }
 
 fn rgba(value: &Value) -> image::RgbaImage {
@@ -229,6 +262,79 @@ fn external_maps(record: &Value) -> (image::RgbaImage, image::RgbaImage, Vec<u8>
     (base, normal, mr)
 }
 
+/// Decode each GLB buffer view once per colour space, in bounded batches.
+/// Index keys refer to immutable bytes in the GLB for this scene only.
+type ViewKey = (usize, usize, bool);
+pub type ImageSlots = std::collections::HashMap<ViewKey, u32>;
+fn view_key(data: &[u8], srgb: bool) -> ViewKey {
+    (data.as_ptr() as usize, data.len(), srgb)
+}
+pub unsafe fn upload_embedded(
+    g: &mut Gpu,
+    maps: &mut Vec<Pic>,
+    embedded: Option<(&Value, &[u8])>,
+) -> ImageSlots {
+    let mut slots = ImageSlots::new();
+    let Some((doc, bin)) = embedded else {
+        return slots;
+    };
+    let mut work = Vec::new();
+    for (name, binding) in bindings().as_object().into_iter().flatten() {
+        if binding["asset"] != "glb:uv0" {
+            continue;
+        }
+        for (i, map) in embedded_sources(name, doc, bin)
+            .expect("Invalid UV0 maps")
+            .into_iter()
+            .enumerate()
+        {
+            let Some(map) = map else { continue };
+            let key = view_key(map.bytes, i == 0);
+            if slots.contains_key(&key) {
+                continue;
+            }
+            let (w, h) = image::io::Reader::new(std::io::Cursor::new(map.bytes))
+                .with_guessed_format()
+                .unwrap()
+                .into_dimensions()
+                .unwrap();
+            slots.insert(key, (maps.len() + work.len()) as u32);
+            work.push((map.bytes, i == 0, w as u64 * h as u64));
+        }
+    }
+    let mut pending = work.as_slice();
+    while !pending.is_empty() {
+        let mut pixels = 0;
+        let mut n = 0;
+        for &(_, _, size) in pending {
+            if n > 0 && pixels + size > 12 * 1024 * 1024 {
+                break;
+            }
+            pixels += size;
+            n += 1;
+        }
+        let (batch, rest) = pending.split_at(n);
+        let decoded: Vec<_> = batch
+            .par_iter()
+            .map(|(bytes, srgb, _)| {
+                let img = image::load_from_memory(bytes)
+                    .expect("Invalid embedded texture")
+                    .into_rgba8();
+                let format = if *srgb {
+                    Format::R8G8B8A8_SRGB
+                } else {
+                    Format::R8G8B8A8_UNORM
+                };
+                (img, format)
+            })
+            .collect();
+        for (img, format) in decoded {
+            maps.push(g.image(img.width(), img.height(), Some(img.as_raw()), format));
+        }
+        pending = rest;
+    }
+    slots
+}
 pub unsafe fn attach(
     g: &mut Gpu,
     maps: &mut Vec<Pic>,
@@ -236,6 +342,7 @@ pub unsafe fn attach(
     mat: &mut [u32; 64],
     used: &mut BTreeSet<String>,
     embedded: Option<(&Value, &[u8])>,
+    slots: &ImageSlots,
 ) {
     let record = &bindings()[name];
     if record.is_null() {
@@ -252,16 +359,11 @@ pub unsafe fn attach(
             .into_iter()
             .enumerate()
         {
-            let pixels = image::load_from_memory(bytes)
-                .expect("Invalid embedded texture")
-                .into_rgba8();
-            mat[24 + i * 12] = maps.len() as u32;
-            let fmt = if i == 0 {
-                Format::R8G8B8A8_SRGB
-            } else {
-                Format::R8G8B8A8_UNORM
-            };
-            maps.push(g.image(pixels.width(), pixels.height(), Some(pixels.as_raw()), fmt));
+            let Some(map) = bytes else { continue };
+            if map.clamp {
+                mat[25 + i * 12] = 24;
+            }
+            mat[24 + i * 12] = slots[&view_key(map.bytes, i == 0)];
         }
         println!("PBR {name} embedded UV0 base/MR/normal");
         return;
