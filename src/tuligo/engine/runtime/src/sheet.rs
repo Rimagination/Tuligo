@@ -102,8 +102,9 @@ fn contact(p: &mut V, old: V, n: V, depth: f64, mu: f64) {
     *p -= slide.clamp_length_max(mu * depth);
 }
 pub fn run() -> Result<(), String> {
-    let mut input = io::stdin().lock();
-    let mut out = io::BufWriter::new(io::stdout().lock());
+    solve(io::stdin().lock(), io::BufWriter::new(io::stdout().lock()))
+}
+pub(crate) fn solve(mut input: impl BufRead, mut out: impl Write) -> Result<(), String> {
     let mut line = String::new();
     input
         .by_ref()

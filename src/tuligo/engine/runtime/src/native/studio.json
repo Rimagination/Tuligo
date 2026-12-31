@@ -1,0 +1,48 @@
+{
+  "model": {
+    "metres_per_unit": 1,
+    "materials": {
+      "Enamel": {"color":[0.015,0.084,0.111],"roughness":0.23,"metallic":0.24},
+      "Ochre": {"color":[0.82,0.202,0.038],"roughness":0.27,"metallic":0.12},
+      "Copper": {"color":[0.87,0.49,0.24],"roughness":0.24,"metallic":0.9}
+    },
+    "parts": [
+      {"name":"Foot","material":"Enamel","kind":"loft","params":{
+        "segments":128,"subdivisions":5,
+        "sections":[[0,0.077],[0.003,0.081],[0.012,0.081],[0.019,0.078],[0.026,0.068],[0.032,0.042],[0.039,0.023],[0.052,0.017],[0.073,0.016]]}},
+      {"name":"Stem","material":"Copper","kind":"cylinder","origin":[0,0,0.073],"params":{"radius":0.012,"height":0.106,"segments":96}},
+      {"name":"Socket","material":"Enamel","kind":"loft","origin":[0,0,0.179],"params":{
+        "segments":96,"subdivisions":4,"sections":[[0,0.016],[0.011,0.016],[0.018,0.021],[0.025,0.035],[0.029,0.037]]}},
+      {"name":"Ring","material":"Copper","kind":"cylinder","origin":[0,0,0.208],"params":{"radius":0.114,"height":0.005,"segments":160}},
+      {"name":"Shade","material":"Ochre","kind":"loft","origin":[0,0,0.213],"params":{
+        "segments":160,"subdivisions":5,
+        "sections":[[0,0.121],[0.002,0.125],[0.012,0.125],[0.030,0.120],[0.055,0.106],[0.076,0.081],[0.090,0.047],[0.095,0.020],[0.096,0.004]]}}
+    ]
+  },
+  "rules":{"metres_per_unit":1,"rules":[
+    {"id":"support","kind":"level","source":"table","mesh":"Foot","face":"bottom","z_m":0,"tol_m":0.0001},
+    {"id":"height","kind":"level","source":"assembled design","mesh":"Shade","face":"top","z_m":0.309,"tol_m":0.0001}
+  ]},
+  "art":{
+    "materials":{"Enamel":{"smooth_deg":40},"Copper":{"smooth_deg":30},"Ochre":{"smooth_deg":45}},
+    "studio_set":{"floor_rgb":[0.49,0.426,0.365],"roughness":0.77},
+    "exposure":0.52,"fill":0.21,"contrast":1.05,"grain":0,"bloom":0.018,
+    "softboxes":[
+      {"azimuth_deg":-154,"elevation_deg":37,"size_deg":[36,44],"radiance":[12.9,11.7,10.2]},
+      {"azimuth_deg":-41,"elevation_deg":26,"size_deg":[28,37],"radiance":[2.5,2.9,3.3]},
+      {"azimuth_deg":109,"elevation_deg":55,"size_deg":[38,20],"radiance":[8.8,9.1,9.6]},
+      {"azimuth_deg":-112,"elevation_deg":14,"size_deg":[8,47],"radiance":[3.9,3.68,3.4]}
+    ]
+  },
+  "beats":{"fps":24,"silent":true,"message":"An exploded view settles into the assembled lamp.","beats":[
+    {"visual":"Suspended shade and brass rim","camera":"Start just above the rim","end_frame":16},
+    {"visual":"Ring seats, then the shade settles","camera":"Ease into a three-quarter portrait","hit_s":1.5,"end_frame":40},
+    {"visual":"Hold the assembled silhouette","check":"Inspect contact at the rim and base","read_s":0.25,"end_frame":48}
+  ]},
+  "video":{"width":640,"height":480,"spp":16,"fps":24,"keyframes":[
+    {"frame":0,"shot":{"eye_m":[-0.56,-0.81,0.485],"target_m":[0,0,0.19],"lens_mm":56},"nodes":{"Shade":{"offset_m":[0,0,0.078]},"Ring":{"offset_m":[0,0,0.036]}},"curve":"smooth"},
+    {"frame":32,"shot":{"eye_m":[0.29,-0.86,0.39],"target_m":[0,0,0.153],"lens_mm":60},"nodes":{"Shade":{"offset_m":[0,0,0.006]},"Ring":{"offset_m":[0,0,0]}},"curve":"smooth"},
+    {"frame":39,"shot":{"eye_m":[0.31,-0.85,0.4],"target_m":[0,0,0.151],"lens_mm":60},"nodes":{"Shade":{"offset_m":[0,0,0]},"Ring":{"offset_m":[0,0,0]}}},
+    {"frame":47,"shot":{"eye_m":[0.31,-0.85,0.4],"target_m":[0,0,0.151],"lens_mm":60},"nodes":{"Shade":{"offset_m":[0,0,0]},"Ring":{"offset_m":[0,0,0]}}}
+  ]}
+}

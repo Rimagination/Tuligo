@@ -4,6 +4,16 @@
 
 公开版本从 `0.1.0` 开始。Git 标签使用 `v` 前缀，安装包、命令行和插件使用相同的数字版本号。
 
+## 0.2.1
+
+2026-12-31
+
+- 新增 [Tuligo Native](docs/guides/native.md) 独立命令行预览版。Windows x64 便携包内含台灯示例，可在 CPU 上从参数生成 GLB、核对尺寸和预览造型，无需 Python 或 Blender。旧项目仍可使用 `tuligo` SDK，新入口是 `tuligo-native`。
+- 支持有机曲面、贴附与融合、[多通道 PBR 贴图](docs/guides/native-materials.md)和[固定机位的多视角拟合](docs/guides/native-fit.md)。可将部分参考图留作独立检查。
+- 新增[角色绑定与动画 GLB 交换](docs/guides/native-rig.md)、[平地步态和鞋底检查](docs/guides/native-gait.md)。`example --walk` 提供可编辑工程。
+- 支持 Waterframe 光追、[独立 OIDN 降噪](docs/guides/oidn-standalone.md)、纸张双面印刷和风场跟拍。`film` 支持[多镜头试拍、调色、转场和音轨合成](docs/guides/native-assembly.md)，`--picture-from` 可复用画面改声音。MP4 合成依赖 FFmpeg 和 ffprobe。
+- 更新 Codex 和 Qoder 插件指引。`tuligo-native mcp` 提供六个处理内联数据的工具，覆盖模型、镜头、时间轴、剪辑计划、绑定和步态检查。
+
 ## 0.2.0
 
 2026-12-30

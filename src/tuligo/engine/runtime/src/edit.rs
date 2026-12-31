@@ -153,6 +153,42 @@ impl Source {
         self.draws = next;
         dirty
     }
+    pub fn pose(&mut self, take: &crate::native::rig::Player, frame: usize, dirty: &mut Vec<Draw>) {
+        take.deform(frame, &mut self.raw[self.off..])
+            .expect("Failed to skin mesh");
+        for &node in take.nodes() {
+            dirty.push(
+                *self
+                    .draws
+                    .iter()
+                    .find(|d| d.2 == node)
+                    .expect("Missing rigged mesh"),
+            );
+        }
+    }
+    // Private frame protocol. Only Tuligo's own dense, fixed-topology surfaces
+    // enter this path. The original GLB on disk remains the rest mesh.
+    pub fn update_sheets(&mut self, names: &[String], mut data: &[u8], dirty: &mut Vec<Draw>) {
+        for name in names {
+            let id = self.names[name].expect("Ambiguous sheet name");
+            let draw = self.draws.iter().find(|d| d.2 == id).unwrap();
+            let p = &self.doc["meshes"][draw.0]["primitives"][0];
+            assert!(p["extras"]["tuligo_surface"].is_array());
+            for key in ["POSITION", "NORMAL"] {
+                let a = &self.doc["accessors"][p["attributes"][key].as_u64().unwrap() as usize];
+                assert_eq!(a["type"], "VEC3");
+                assert_eq!(a["componentType"], 5126);
+                let view = &self.doc["bufferViews"][a["bufferView"].as_u64().unwrap() as usize];
+                let start = self.off + view["byteOffset"].as_u64().unwrap() as usize;
+                let len = a["count"].as_u64().unwrap() as usize * 12;
+                assert_eq!(view["byteLength"], len);
+                self.raw[start..start + len].copy_from_slice(&data[..len]);
+                data = &data[len..];
+            }
+            dirty.push(*draw);
+        }
+        assert!(data.is_empty(), "Unexpected trailing surface vertices");
+    }
     pub fn save(&self, path: &Path) {
         let mut out = fs::File::create_new(path).unwrap();
         if self.originals.is_empty() {

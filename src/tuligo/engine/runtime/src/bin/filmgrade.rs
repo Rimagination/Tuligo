@@ -25,7 +25,7 @@ fn smooth(a: f32, b: f32, x: f32) -> f32 {
     let t = ((x - a) / (b - a)).clamp(0., 1.);
     t * t * (3. - 2. * t)
 }
-struct Look {
+pub(crate) struct Look {
     levels: Vec<f32>,
     shadows: Vec3,
     midtones: Vec3,
@@ -36,7 +36,7 @@ struct Look {
     amount: f32,
 }
 impl Look {
-    fn load(spec: &Value) -> Result<Self, String> {
+    pub(crate) fn load(spec: &Value) -> Result<Self, String> {
         let config = spec.as_object().ok_or("expected object")?;
         for key in config.keys() {
             if !matches!(
@@ -130,7 +130,7 @@ impl Look {
         let g = Vec3::splat(l) + offset + selective * taper + c * (self.sat * scale);
         p.lerp(g, self.amount).clamp(Vec3::ZERO, Vec3::ONE)
     }
-    fn lattice(&self, n: usize) -> Vec<Vec3> {
+    pub(crate) fn lattice(&self, n: usize) -> Vec<Vec3> {
         (0..n * n * n)
             .into_par_iter()
             .map(|i| {
@@ -143,7 +143,7 @@ impl Look {
     }
 }
 // Tetrahedral interpolation follows the neutral axis when R=G=B.
-fn sample(lut: &[Vec3], n: usize, rgb: Vec3) -> Vec3 {
+pub(crate) fn sample(lut: &[Vec3], n: usize, rgb: Vec3) -> Vec3 {
     let v = rgb * (n - 1) as f32;
     let o = v.floor().min(Vec3::splat((n - 2) as f32));
     let start = o.x as usize + n * (o.y as usize + n * o.z as usize);
@@ -164,6 +164,7 @@ fn sample(lut: &[Vec3], n: usize, rgb: Vec3) -> Vec3 {
         + lut[start + a + b] * (v - w)
         + lut[start + a + b + c] * w
 }
+#[allow(dead_code)]
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     let mut a = std::env::args_os().skip(1);
     let data = std::fs::read(a.next().ok_or("expected LOOK.json then cube or bgr")?)?;

@@ -5,7 +5,7 @@ use ash::vk::{
     self, BufferUsageFlags as B, DescriptorType as Ty, PipelineBindPoint as BP,
     ShaderStageFlags as Sh,
 };
-use std::{ffi::CStr, fs, io::Cursor};
+use std::{ffi::CStr, io::Cursor};
 pub struct Input {
     pub tlas: vk::AccelerationStructureKHR,
     pub frame: Buf,
@@ -298,7 +298,7 @@ unsafe fn prepare(
         16,
     );
     let stage = |file: &str, n: &'static CStr, k| {
-        let b = fs::read(crate::settings::runtime().join(format!("shaders/{file}.spv"))).unwrap();
+        let b = crate::settings::shader(file);
         let bytes = ash::util::read_spv(&mut Cursor::new(&b)).unwrap();
         let m = d
             .create_shader_module(&vk::ShaderModuleCreateInfo::default().code(&bytes), None)

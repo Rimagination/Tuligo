@@ -7,9 +7,12 @@ mod film;
 mod finish;
 mod forge;
 mod garden;
+#[path = "bin/glance.rs"]
+mod glance;
 mod gpu;
 mod integrations;
 mod model;
+mod native;
 mod oidn;
 mod patina;
 mod pbr;
@@ -28,6 +31,9 @@ use std::{
 fn main() {
     let start = Instant::now();
     let mut args: Vec<_> = env::args().collect();
+    if let Some(code) = native::dispatch(&args[1..]) {
+        std::process::exit(code);
+    }
     // Only explicit lab invocations can load native code. Never read a library path from scene data.
     let oidn = if args.get(1).is_some_and(|s| s == "--study-oidn") {
         args.remove(1);
@@ -63,6 +69,18 @@ fn main() {
     let compute = take("--gpu-edits");
     let refit = take("--refit");
     let frames_only = take("--frames-only");
+    let sheet_frames = take("--sheet-frames");
+    let skin_frames = take("--skin-frames");
+    assert!(!skin_frames || (frames_only && !compute));
+    let player =
+        skin_frames.then(|| native::rig::Player::open().expect("Invalid skeletal playback"));
+    let mut pose_index = 0;
+    assert!(!sheet_frames || (frames_only && !compute));
+    let sheets: Vec<String> = if sheet_frames {
+        serde_json::from_slice(&fs::read("sheets.json").unwrap()).unwrap()
+    } else {
+        Vec::new()
+    };
     let moving = args.get(1).is_some_and(|s| s == "--sequence");
     if moving {
         args.remove(1);
@@ -195,6 +213,17 @@ fn main() {
                 serde_json::from_slice(&fs::read(format!("{name}-nodes.json")).unwrap()).unwrap();
             let before = stamp();
             dirty = src.apply(&edits);
+            if let Some(take) = &player {
+                src.pose(take, pose_index, &mut dirty);
+                pose_index += 1;
+            }
+            if sheet_frames {
+                src.update_sheets(
+                    &sheets,
+                    &fs::read(format!("{name}-sheets.bin")).unwrap(),
+                    &mut dirty,
+                );
+            }
             metrics["transform_s"] = (stamp() - before).into();
             metrics["changed_nodes"] = dirty.len().into();
             let before = stamp();
@@ -274,7 +303,11 @@ fn main() {
             metrics["mesh_verified"] = true.into();
             metrics["verification_s"] = (stamp() - before).into();
         }
-        let camera = if moving { &previous_camera } else { settings::shot() };
+        let camera = if moving {
+            &previous_camera
+        } else {
+            settings::shot()
+        };
         post.lens = film::Focus::read(camera);
         post.motion = film::Shutter::read(camera);
         let (g, x) = state.as_mut().unwrap();

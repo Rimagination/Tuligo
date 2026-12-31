@@ -6,38 +6,14 @@
 
 **简体中文** · [English](./README.en.md)
 
-**用 AI Agent 建模、调度镜头，在本地渲染成片。**<br>
-通过同一套命令行编辑三维模型、核对尺寸，并调用基于 Rust 和 Vulkan 的 Waterframe 渲染器。
+**让 AI 助手在本地创建、修改和检查三维模型。**<br>
+从一句描述、参考图或尺寸表出发，保留可编辑的模型参数，导出 GLB、效果图或动画。
 
 [快速开始](#快速开始) · [案例图库](#案例图库) · [性能实测](./docs/benchmarks/README.md) · [运行条件](#运行条件)
 
-[下载 **0.2.0**](https://github.com/Rimagination/Tuligo/releases/tag/v0.2.0) · [更新日志](./CHANGELOG.md) · [接入 Codex / Qoder](./docs/guides/agent.md) · [Apache-2.0](./LICENSE)
+[下载 **0.2.1**](https://github.com/Rimagination/Tuligo/releases/tag/v0.2.1) · [更新日志](./CHANGELOG.md) · [接入 Codex / Qoder](./docs/guides/agent.md) · [Apache-2.0](./LICENSE)
 
 </div>
-
-## 上海外滩十二号 · 汇丰银行
-
-**这支 68 秒的短片，从建模到渲染都没用 Blender。** 一张报纸从船上卷起，擦过街边的积水。等它从镜头前滑落，纸上的建筑和眼前的建筑对上了。
-
-<p align="center">
-  <a href="https://github.com/Rimagination/Tuligo/releases/download/v0.2.0/Tuligo-HSBC-Bund-12.mp4"><img src="./docs/media/hsbc-bund-12.webp" width="800" alt="《上海外滩十二号》无声片段，白模组装、铜狮材质、报纸飞行与江面全景。点击下载有声完整版"></a>
-</p>
-
-**[下载有声完整版 · MP4 · 68 秒 · 210 MiB](https://github.com/Rimagination/Tuligo/releases/download/v0.2.0/Tuligo-HSBC-Bund-12.mp4)**　[制作复盘](./docs/guides/visual-production.md) · [水面、布光与调色](./docs/guides/filmgrade.zh-CN.md)
-
-| 片中时刻 | Tuligo 如何参与制作 |
-| --- | --- |
-| **00:10** 从线稿到立面 | 按最近的观看距离分配几何和材质细节，用白模检查比例，再切换到实际材质。 |
-| **00:29** 从船舷到街面 | 用世界坐标控制相机、观察点和焦距。Waterframe 在本地处理水面起伏、反光和光影。 |
-| **00:54** 贴水、复飞、揭晓 | 用薄片模拟处理风力与弯曲，按动作时刻检查相机跟随、遮挡和停留时间。 |
-
-这是基于照片和历史线索的艺术重建，缺失尺寸含推定。影片由 Codex 配合 Tuligo 和项目脚本制作，配乐及部分音效由 Sound 生成，最终用 FFmpeg 封装。Tuligo 使用了[开源组件和素材](./THIRD_PARTY.md)。
-
-## 快速开始
-
-**从一句话开始。** 告诉助手你希望观众看懂什么，例如「给通勤的人看这把折叠椅收起来有多小，竖屏，保留配色」。也可以只说要改哪一处，例如「画面不动，结尾给动作声留一点空间」。
-
-**先试拍，再精修。** 用 [`tuligo direct`](./src/tuligo/references/direct.md) 规划机位，用[节奏表](./src/tuligo/references/storyboard.md)抽取关键动作和切点前后的姿态。改稿时用 [`pipeline --previous`](./src/tuligo/references/production.md) 复用符合条件的画面，按本版要求重新审查。
 
 <div align="center">
 
@@ -51,37 +27,45 @@
 
 </div>
 
-有机角色可用截面曲线、随形色块、镜像和曲面附着来建模。`fusion` 可将躯干和四肢融合成一张闭合外皮。使用 [有机建模指南](src/tuligo/references/organic.md) 中的 `tuligo organic`，按固定机位和关键点校形，检查接触与遮挡。
+Tuligo 把形状、部件位置和材质写进可读的 JSON 文件。你可以让 AI 助手改其中一项，也可以直接编辑文件，用命令行重新生成模型。比如把台灯的灯罩抬高 5 毫米，底座和连接环保持原样，再检查整灯是否超高。
 
-用 `tuligo softbody` 对闭合外皮施加局部按压和褶皱约束，导出加载、保持和回弹各帧。`trace` 支持按材质启用[次表面散射](src/tuligo/references/render.md)，可在相同机位和逆光下对比透光效果。
+## 可以用 Tuligo 做什么
 
-### 先确定画面目标，再安排镜头
+| 想完成的事 | 可以从这里开始 |
+| --- | --- |
+| 设计产品和家具 | [调整花盆的截面曲线](./examples/README.md#glazed-planter)，给[沙发](./examples/README.md#upholstered-sofa)换面料，用同一机位比较材质。 |
+| 搭建建筑和场地 | 按[参考图校准轮廓](./docs/guides/native-fit.md)，换个方向检查比例。也可用 SDK 从场地底图绘制[景观彩平](./src/tuligo/references/landscape.md)。 |
+| 按图纸核对尺寸 | 给部件指定尺寸、标高和公差，输出[逐项检查结果](./examples/lamp/expected.json)。需要追溯图纸依据时看[工程指南](./src/tuligo/references/engineering.md)。 |
+| 塑造角色 | 用[有机曲面](./docs/guides/native.md)连接躯干与四肢，再做[骨架绑定](./docs/guides/native-rig.md)和[步态检查](./docs/guides/native-gait.md)，导出带动作的 GLB。 |
+| 渲染静帧和动画 | 用基于 Rust 和 Vulkan 的 Waterframe 渲染器检查[材质与灯光](./docs/guides/native-materials.md)，输出产品图，或进一步[编排镜头和声音](./docs/guides/native-assembly.md)。 |
 
-AI 助手可通过 `tuligo direct --json` 获取参数示例、能力边界和下一步。
+## 快速开始
 
-“像当年在街上拍摄，镜头会走到银行门前”对应实拍观感。山水画看留白和层次，卡通角色看剪影、神态和转面。宿主模型结合语境选择风格，记录 `--goal visual --style photo`、`painted` 或 `cartoon` 等组合。模型细节和输出预算分开确定。按图纸、实测或史料逐项核验用 `--goal reference`。旧版 cinematic 项目保留原有约定。
+### 和 AI 助手一起设计
 
-### 创意建模 · 用 AI Agent 设计花盆
+[将 Tuligo 接入 Codex 或 Qoder](./docs/guides/agent.md)，描述想要的结果和要保留的部分。例如先试一个造型，再改一次。
 
-[接入 Tuligo](./docs/guides/agent.md) 后，直接描述你想看到的效果。
+> 做一只青釉花盆，口沿圆润，底部露出一圈陶土。给我可编辑的模型和一张能看清釉面的产品图。
 
-> 做一只青釉花盆，口沿圆润，底部露出一圈陶土。给我一张能看清釉面纹理的产品照。
+> 把盆身改得矮一点，保持口径、釉色和机位不变。把两版放在一起比较。
 
-你可以指定造型、风格和画质，也可以让助手先试一个方案。只有会影响结果的分歧才需要追问。
+要按尺寸制作，请提供单位和公差。按照片创作时，可以让助手标出推定的部分。单张照片通常无法确定绝对尺寸和背面结构。
 
-### 精确建模 · 用三条命令核对台灯尺寸
+### 用三条命令建一盏台灯
 
-在仓库根目录运行。这个示例用 Python 3.11+ 和 CPU 即可完成，无需 AI 服务。
+下载 [Windows x64 便携包](https://github.com/Rimagination/Tuligo/releases/download/v0.2.1/Tuligo-Native-0.2.1-win64.zip)，解压后在含 `tuligo-native.exe` 的目录打开 PowerShell。这个例子只用 CPU，无需 AI 服务、Python 或 Blender。
 
-```sh
-python -m pip install -e .
-tuligo model examples/lamp/model.json lamp.glb --json
-tuligo inspect lamp.glb examples/lamp/rules.json audit.json --json
+```powershell
+.\tuligo-native.exe model examples/lamp/model.json lamp.glb --json
+.\tuligo-native.exe inspect lamp.glb examples/lamp/rules.json audit.json --json
+.\tuligo-native.exe preview lamp.glb lamp.png --width 768
 ```
 
-打开 `lamp.glb`，可单独选中灯罩、连接环和底座。查看 `audit.json`，`match: 4` 表示四项尺寸检查全部通过。[查看报告](./examples/lamp/expected.json)
+打开 `lamp.png` 看造型。`lamp.glb` 中的灯罩、连接环和底座可分别选中。`audit.json` 中的 `summary.counts.match` 为 **4**，表示四项检查都通过了。
 
-把灯罩抬高 **5 毫米**，总高就会从 320 变成 325 毫米。Tuligo 会标出超差的那一项。[动手试试](./examples/README.md#table-lamp)
+想试一次改稿，可以复制[模型参数](./examples/lamp/model.json)，把 `Shade` 的 `origin` 第三个数从 `0.220` 改为 `0.225`。换用新文件名再运行，总高从 320 变成 325 毫米，[原来的规则](./examples/lamp/rules.json)会标出 `overall-height` 超差。
+
+[从源码构建 Rust 命令行](./docs/guides/native.md) · [使用 Python SDK](./examples/README.md#table-lamp) · [接入 MCP](./docs/guides/agent.md)
 
 ## 案例图库
 
@@ -125,15 +109,28 @@ Tuligo 本地渲染，点击查看原图。
 
 这版研究草稿中的喷泉水路仍属推定，尚未通过 L4 高保真复原验收。
 
+### 上海外滩十二号 · 汇丰银行
+
+**这支 68 秒的短片由 Tuligo 的 Waterframe 渲染。** 一张报纸从船上卷起，擦过街边的积水。等它从镜头前滑落，纸上的建筑和眼前的建筑对上了。
+
+<p align="center">
+  <a href="https://github.com/Rimagination/Tuligo/releases/download/v0.2.0/Tuligo-HSBC-Bund-12.mp4"><img src="./docs/media/hsbc-bund-12.webp" width="800" alt="《上海外滩十二号》无声片段，白模组装、铜狮材质、报纸飞行与江面全景。点击下载有声完整版"></a>
+</p>
+
+**[下载有声完整版 · MP4 · 68 秒 · 210 MiB](https://github.com/Rimagination/Tuligo/releases/download/v0.2.0/Tuligo-HSBC-Bund-12.mp4)**　[制作复盘](./docs/guides/visual-production.md) · [水面、布光与调色](./docs/guides/filmgrade.zh-CN.md)
+
+这是基于照片和历史线索的艺术重建，缺失尺寸含推定。影片由 Codex 配合 Tuligo 和项目脚本制作，配乐及部分音效由 Sound 生成，最终用 FFmpeg 封装。Tuligo 使用了[开源组件和素材](./THIRD_PARTY.md)。
+
 ## 性能实测
 
 从配方生成 GLB，花盆用时 **0.607 秒**，沙发 **0.621 秒**。数据来自首发前的 RTX 4070 Laptop 测试，取预热后多次运行的中位数。[查看建模与完整渲染对比](./docs/benchmarks/README.md)
 
 ## 运行条件
 
-- **建模与渲染**　主要处理静态 GLB。[原生工具](./examples/README.md#native-runtime)需要 Rust、Cargo 和链接器。材质生成需要 Vulkan，路径追踪需要显卡支持 Vulkan KHR 光追扩展。
-- **导出与验收**　视频编码需要 FFmpeg，完整 glTF 校验需要 Node.js。单张照片无法确定绝对尺寸或背面结构。[分级验收](./src/tuligo/references/deliver.md)通过后才能正式打包。
-- **外部服务**　AI Agent 和外部评审可能收费。将项目资料发送给第三方前需获得授权。
+- **Rust 原生预览版**　`tuligo-native` 支持 CPU 建模、尺寸检查、轮廓拟合、绑定和预览。便携包可直接运行。从源码构建需要 Rust、Cargo 和链接器。
+- **光追和视频**　Waterframe 光追需要支持 Vulkan KHR 光追扩展的显卡与驱动。合成 MP4 另需 FFmpeg 和 ffprobe。
+- **Python SDK**　`tuligo` 需要 Python 3.11 或更高版本，另提供[批处理](./docs/guides/workflows.zh-CN.md)、[软体变形](./src/tuligo/references/organic.md)和[分级验收](./src/tuligo/references/deliver.md)。完整 glTF 校验需要 Node.js。
+- **外部服务**　AI 助手和外部评审可能收费。将项目资料发送给第三方前需获得授权。
 
 ## 进阶指南
 

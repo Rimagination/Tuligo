@@ -1,7 +1,7 @@
 {
   "name": "tuligo",
   "displayName": "Tuligo",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "从一句想法、草图或工程资料开始。按观看目标制作模型、静帧和宣传片，先试关键动作和声画节奏，再按反馈局部修订。支持 GLB 检查和独立尺寸核验。",
   "author": {
     "name": "Tuligo contributors"

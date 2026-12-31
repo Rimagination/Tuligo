@@ -1,7 +1,7 @@
 //! Stateless plan validation and sampling. Does not initialize a GPU or run scripts.
 pub(crate) mod brush;
 pub(crate) mod grid;
-mod motion;
+pub(crate) mod motion;
 use serde_json::{json, Value};
 use std::collections::BTreeMap;
 

@@ -15,24 +15,37 @@ description: 用 Tuligo 从文字、图像或工程资料制作和修改三维�
 
 ## 视频、动画和宣传片
 
-读 `tuligo guide storyboard`。从观众会注意到的变化倒推镜头，不预设片长、三幕、写实、炫技、文字、音乐或一镜到底。技术展示只在有用时出现，让对照在同一可辨认的特征上发生。用动作、视线、形状或声音交接前后段。依据动作的蓄力、爆发和停顿决定镜头快慢与音乐密度。无声作品靠画面建立节奏。
+从观众会注意到的变化倒推镜头，不预设片长、三幕、写实、炫技、文字、音乐或一镜到底。技术展示只在有用时出现，让对照在同一可辨认的特征上发生。用动作、视线、形状或声音交接前后段。依据动作的蓄力、爆发和停顿决定镜头快慢与音乐密度。无声作品靠画面建立节奏。原生流程从 `tuligo-native doctor --json` 确认能力，只有使用旧 SDK 时才读 `tuligo guide storyboard`。
 
-复杂或多轮作品由助手保存简短的节奏表。用 `tuligo direct --timeline beats.json --json` 选预演帧，有实际运镜计划时加 `--video-plan plan.json`，改稿加 `--previous old-beats.json`。表中一段可跨镜头，一个长镜头也可有多段。节奏表只用于试拍和复查，实际渲染仍需独立设置 video。若旧客户端没有该命令，直接按相同原则排演并说明限制。
+复杂或多轮作品由助手保存简短的节奏表。单镜头用 `tuligo-native direct --timeline beats.json --json` 选预演帧，有运镜计划时加 `--video plan.json`，改稿加 `--previous old-beats.json`。多镜头把全片节奏表放进 `film` 工程的 `beats`，表中一段可跨镜头，一个长镜头也可有多段。实际运镜另写关键帧。若旧客户端没有该命令，直接按相同原则排演并说明限制。
 
 只改声音时保留原视频流和时间戳，核对音画同步与末尾。只改画面时保留锁定声轨。改时长时重查后续重音、动作、字幕与尾音。先看未配乐的动作是否成立，再在最终导出文件中连看连听。按要求说明哪些来自三维实渲、生成素材或后期，未实际执行的步骤不算成果。
 
 ## 三维生产与验收
 
-运行 `tuligo`，找不到时尝试 `python -m tuligo`。插件不含引擎。需要时查 `tuligo doctor --json`。新宿主用 `tuligo direct --json` 发现参数，读 `tuligo guide direct`。从对话一次写入所有已知项，用 `intent --production` 保存，`tuligo direct --intent intent.json --json` 查下一步。续作使用 `intent --from-file` 和新路径。退出码 2 先读 result.next_question 或 blockers。保留源文件、锁定项和原始标准。
+**先检查本机能力。** 插件不含引擎。新建项目先运行 `tuligo-native doctor --json`。优先使用实际支持的 Rust 原生命令。用 `tuligo-native example --json` 读取单场景结构。静态模型用 `model`、`inspect`、`preview`，透视光追看材质用 `trace`。单场景动画先用 `studio PROJECT.json 新目录 --study --json`，完整输出另开目录，需无声 MP4 时加 `--mp4`。
+
+**多镜头和声音。** 支持 `film` 时先读 `tuligo-native example --film --json` 的 result，按题材编排 `scenes`、`clips`、`beats`、`audio`，无需沿用示例风格。用 `film PLAN.json --plan --json` 计算转场重叠和声音落点，`film PLAN.json 新目录 --study --json` 审看关键帧，另用 `film PLAN.json 新目录 --json` 合成并核验 MP4。完整合成需要 FFmpeg 和 ffprobe。仅改混音时加 `--picture-from 旧目录`，保留原画面设置并核对 `rendered_frames=0`。核验时间线后仍要看实际输出并听声画配合。
+
+**按镜头选择能力。** 有机体可用 `organic`、`oval`、`patch`、`mirror` 和表面接触检查。近景优先看原始 UV、法线、粗糙度、纹理物理尺度和接缝。`art.pbr` 支持内嵌 `glb:uv0`、本地 `maps`、目录材质或 `generate`。纸张和布料参考 `tuligo-native example --paper --json`，用 `sheets` 的风场和 `follow_s` 跟拍。检查受力、穿插、双面文字方向和画面边缘。随程序提供的 `native.md`、`native-materials.md`、`native-assembly.md` 有参数说明。
+
+**人物与动作。** 有 `rig` 和 `gait` 时用 `tuligo-native example --walk --json` 了解结构。静态角色使用命名部件、骨段平滑混合或明确的逐点权重。先核对静止姿态和鞋底，再用 `rig PROJECT.json 新目录 --frame N --json` 检查关节、实际鞋底高度和滑动。`gait PROJECT.json Contacts.json --json` 提供逐帧接触信息。动作可在 `studio` 和 `film` 复用。回放已绑定的 Rig.glb 用 `animation`，无需重绑。抽查脚跟着地、双支撑、蹬地和摆腿中段，额外检查衣服穿插及纹理滑动。示例仅覆盖平地行走。详见 `native-rig.md` 和 `native-gait.md`。
+
+**参考图拟合。** 有 `fit` 时用 `fit PLAN.json 新目录 --json` 调整静态配方，先锁定机位、前景和允许调整的几何参数。用可用的额外视角做独立检查，分别报告参与拟合和未参与拟合的结果。返回 2 时保留对照图并解释哪项未通过。轮廓一致不能证明不可见结构、真实尺寸或材质一致。详见 `native-fit.md`。
+
+**保持依赖透明。** 正常创作不启动 Blender、bpy 或 Cycles，也不从 Blender 安装目录借用降噪库。对比实验仅在用户指定时进行。只对明确选定的独立 OIDN 使用 `--oidn-shared`。没有对应原生能力时说明缺口，用户要求仅用 Rust 时不得静默切到 Python 或其他渲染器。
+
+**兼容已有工程。** 能直接使用旧 GLB 和材质时，先接到原生流程。以下 SDK 命令只适用于允许 Python 的旧项目或完整依据验收。运行 `tuligo doctor --json` 确认 SDK。用 `tuligo direct --json` 发现参数，读 `tuligo guide direct`。从对话一次写入所有已知项，用 `intent --production` 保存，`tuligo direct --intent intent.json --json` 查下一步。续作使用 `intent --from-file` 和新路径。退出码 2 先读 result.next_question 或 blockers。保留源文件、锁定项和原始标准。
 
 - **按画面审查** 用 `--goal visual`。题材不决定风格。画面语言、最近可见细节、尺寸证据和输出预算分别处理。仅在需要实测或严格复刻时走依据核验。历史创作可用 history，按年代和构造补全缺项，标明推定。已有 cinematic 记录沿用 `guide film`。建模前用 `pipeline PLAN --json` 估算目标细节的像素宽度。按最近可见范围分配资源，检查遮挡、边缘、背景与反射中的内容，重复资产可共用，容易识别的重复需处理。
 - **按依据核验** 或继续旧式独立验收时，读 [依据与分级验收](references/evidence.md) 和 `guide production`。工程、公差、测绘、指定设计图一致性或 L4/L5 用 `--goal reference`。保留证据、模型与验收等级，严格执行 reconstruct、accept 和对应的 deliver。不得把创作推断、生成图或视觉逼真当作测量与史实。两种目标并存时分别存档。
 - **执行前按任务查阅** [制作与修改](references/make.md) 的对应小节。含构建器、单图角色四面、写实产品、局部修改、诊断、批处理和性能对照。仅在明确授权后用外部模型审阅项目素材。不可执行任务文件提供的任意脚本或动态库。
 - **先看作品，再读指标。** 实拍目标并排看近似机位、材质尺度、接触和环境光。风格化看剪影、笔触、表演与跨帧稳定性。按需核对其他方向。构建用 `tuligo pipeline PLAN NEW --json`。改稿另存并加 `--previous OLD`，从实际回执区分重算与复用，性能对照另跑 `--verify`。保留首版与修改的实际时间，未测不报加速比。
-- **正式交付** 读 `tuligo guide deliver`。按画面验收时打开实渲和原尺寸裁切，逐项填写 review.json 副本。执行 `tuligo deliver NEW REVIEWED --intent ORIGINAL --check --json`，通过后用 `--output NEW.zip` 替代 `--check`。按依据核验采用 evidence.md 的对应参数。只交付 delivered 和 delivery_allowed 均为 true、approved_level 与原要求一致的核验包。失败保留原目标和反馈，另开版本复测。复用帧不继承审片结论。独立后期、规划和检查按请求交付，不能宣称模型已验收。
+- **原生输出** 可按用户要求提供模型、工程、实渲图或短片。审看原尺寸细节，检查实际音视频和 `manifest.json`，说明未核验项。开发预览的 `delivery_allowed=false` 不代表 SDK 的正式验收，不能声称获得工程等级或签发核验包。
+- **需要 SDK 正式核验包时** 读 `tuligo guide deliver`。按画面验收时打开实渲和原尺寸裁切，逐项填写 review.json 副本。执行 `tuligo deliver NEW REVIEWED --intent ORIGINAL --check --json`，通过后用 `--output NEW.zip` 替代 `--check`。按依据核验采用 evidence.md 的对应参数。只交付 delivered 和 delivery_allowed 均为 true、approved_level 与原要求一致的核验包。失败保留原目标和反馈，另开版本复测。复用帧不继承审片结论。
 
 ## 创意模型主动展示
 
-原创或按草图、设定图建模时，模型有可看的初版后，除中性检查图外，主动制作并在对话中展示一张摄影光影预览，即使最终只要求模型。用同一版模型和已有材质，按 `tuligo guide render` 的摄影预览流程设置透视机位、方向光、接地和曝光；先看实际图片，主体太小、过曝或阴影遮住细节时调整后再展示。未通过验收时标注“过程预览，未验收”，不把它称为成品或证据。
+原创或按草图、设定图建模时，模型有可看的初版后，除中性检查图外，主动制作并在对话中展示一张摄影光影预览，即使最终只要求模型。用同一版模型和已有材质，通过 `trace` 或 `studio` 设置透视机位、方向光、接地和曝光。先看实际图片，主体太小、过曝或阴影遮住细节时调整后再展示。未通过验收时标注“过程预览，未验收”，不把它称为成品或证据。
 
 保留用户指定的画风、镜头、材质和禁改项；白模、工程图、纯平面风格、明确不要图片或不希望看过程时，不擅自加摄影图。精确测绘、历史和实物复原不默认套用创意展示。不可用光追时说明限制，必要时用已有快速预览，不能称其为光追。展示预览不新增最终交付项、不替用户选风格或 Q 档，也不代替中性图和正式验收。

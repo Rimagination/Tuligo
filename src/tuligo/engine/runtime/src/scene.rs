@@ -63,6 +63,8 @@ fn sky(art: &Value) -> (Vec<[f32; 4]>, Vec<[u32; 4]>) {
     let warm = knob("warmth", 0.6);
     let fill = knob("fill", 1.);
     let direct = knob("direct", 7.8);
+    // Extend horizon radiance into the lower hemisphere on isolated architectural views.
+    let horizon = art["horizon_blend_deg"].as_f64().unwrap_or(0.).clamp(0.,90.).to_radians().sin() as f32;
     let colors: Vec<_> = if let Some(boxes) = art["softboxes"].as_array() {
         // Distant rectangular emitters in the same Z-up convention as the camera.
         let lamps: Vec<_> = boxes
@@ -113,20 +115,26 @@ fn sky(art: &Value) -> (Vec<[f32; 4]>, Vec<[u32; 4]>) {
                     .clamp(-1., 1.);
                 let halo = vec3(1., 0.69, 0.39)
                     * (1.8 * (35. * (k - 1.)).exp() + 0.57 * (4. * (k - 1.)).exp());
-                let val = if z < 0. {
-                    vec3(0.074, 0.087, 0.086)
+                let ground = vec3(0.074, 0.087, 0.086);
+                let val = if z < -horizon {
+                    ground
                 } else {
-                    fill * (if clouds > 0. {
-                        crate::patina::sky(phi, z, clouds, k)
+                    let altitude = z.max(0.);
+                    let sky = fill * (if clouds > 0. {
+                        crate::patina::sky(phi, altitude, clouds, k)
                     } else {
-                        vec3(0.84, 0.908, 0.982).lerp(vec3(0.125, 0.289, 0.565), z.powf(0.41))
+                        vec3(0.84, 0.908, 0.982).lerp(vec3(0.125, 0.289, 0.565), altitude.powf(0.41))
                     }) + halo
-                        + if k > rad.cos() {
+                        + if z >= 0. && k > rad.cos() {
                             vec3(1., 0.94 - 0.29 * warm, 0.88 - 0.51 * warm)
                                 * (direct / (TAU * (1. - rad.cos())))
                         } else {
                             Vec3::ZERO
-                        }
+                        };
+                    if z < 0. {
+                        let t = (-z / horizon).min(1.);
+                        sky.lerp(ground, t * t * (3. - 2. * t))
+                    } else { sky }
                 };
                 [val.x, val.y, val.z, 1.]
             })
@@ -388,6 +396,12 @@ fn mat(key: &str, paints: &std::collections::HashMap<String, crate::garden::Pain
     }
     let water = key.starts_with("w_") || key == "river";
     let mut a = [0u32; 64];
+    let clay=look()["clay"].as_bool()==Some(true) && !key.starts_with("bg_");
+    if clay {
+        rgb=[0.74,0.74,0.74];
+        r=0.67;
+        m=0.;
+    }
     a[..12].copy_from_slice(
         &[
             rgb[0],
@@ -405,7 +419,7 @@ fn mat(key: &str, paints: &std::collections::HashMap<String, crate::garden::Pain
         ]
         .map(f32::to_bits),
     );
-    transmission(slot, &mut a);
+    if !clay {transmission(slot, &mut a);}
     let normal = if water {
         4
     } else if key == "rc" {
@@ -419,7 +433,7 @@ fn mat(key: &str, paints: &std::collections::HashMap<String, crate::garden::Pain
         let o = 16 + 12 * i;
         a[o] = 1f32.to_bits();
         a[o + 5] = 1f32.to_bits();
-        a[o + 8] = if i == 0 {
+        a[o + 8] = if clay {NONE} else if i == 0 {
             t
         } else if i == 2 {
             normal

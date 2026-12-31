@@ -521,7 +521,8 @@ fn append_selected(
                 idx(j, binary, &p["indices"])
             };
             assert_eq!(faces.len() % 3, 0);
-            let embedded = crate::pbr::bindings()[key]["asset"] == "glb:uv0";
+            let binding = &crate::pbr::bindings()[key];
+            let embedded = binding["asset"] == "glb:uv0" || binding["projection"] == "uv0";
             let texcoords = embedded.then(|| {
                 assert_eq!(src, key, "Embedded PBR needs the original material name");
                 let uv = uv0(j, binary, &p["attributes"]["TEXCOORD_0"]);
@@ -591,7 +592,8 @@ fn append_selected(
             // Procedural skins also supply shared normals without a texture set.
             // Preserve explicit smoothing overrides on ordinary materials.
             let degrees = crate::settings::look()["materials"][key]["smooth_deg"].as_f64();
-            let skin = p["extras"]["tuligo_smooth"] == true && degrees.is_none();
+            let skin = (p["extras"]["tuligo_smooth"] == true
+                || p["extras"]["tuligo_surface"].is_array()) && degrees.is_none();
             if (embedded || skin) && p["attributes"]["NORMAL"].is_u64() {
                 let normals = xyz(j, binary, &p["attributes"]["NORMAL"]);
                 let inv = world.inverse().transpose();

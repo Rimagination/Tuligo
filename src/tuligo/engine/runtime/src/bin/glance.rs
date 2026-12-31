@@ -247,11 +247,16 @@ fn occlusion(sun: Ortho, map: &[Hit], pos: Vec3, n: Vec3, samples: &[Vec2], floo
     }
     count as f32 / samples.len() as f32
 }
+#[allow(dead_code)] // Also compiled as an in-memory preview in the native CLI.
 fn main() {
     let arg: Value = serde_json::from_slice(&fs::read("settings.json").unwrap()).unwrap();
-    let field = |k: &str| arg[k].as_f64().unwrap() as f32;
     let buf = fs::read("scene.bin").unwrap();
     let data: &[f32] = bytemuck::cast_slice(&buf);
+    render(&arg, data).save("proof.png").unwrap();
+}
+
+pub fn render(arg: &Value, data: &[f32]) -> RgbImage {
+    let field = |k: &str| arg[k].as_f64().unwrap() as f32;
     let mut points: Vec<_> = data.chunks_exact(12).map(vec).collect();
     let mut low = Vec3::splat(f32::INFINITY);
     let mut high = -low;
@@ -328,10 +333,10 @@ fn main() {
         .collect();
     if arg["style"] == "watercolor" {
         let pixels = watercolor::paint(
-            &arg, data, &points, cam, sun, &hits, &map, &mats, &textures, &kernel, ground,
+            arg, data, &points, cam, sun, &hits, &map, &mats, &textures, &kernel, ground,
             show_floor,
         );
-        return save(pixels, width, height, samples);
+        return resolve(pixels, width, height, samples);
     }
     let mut pixels = vec![0u8; width * height * 3];
     pixels
@@ -373,12 +378,12 @@ fn main() {
             let v = (color.clamp(Vec3::ZERO, Vec3::ONE).powf(1. / 2.2) * 255. + 0.5).to_array();
             out.copy_from_slice(&[v[0] as u8, v[1] as u8, v[2] as u8]);
         });
-    save(pixels, width, height, samples);
+    resolve(pixels, width, height, samples)
 }
 
-fn save(pixels: Vec<u8>, width: usize, height: usize, samples: usize) {
+fn resolve(pixels: Vec<u8>, width: usize, height: usize, samples: usize) -> RgbImage {
     let img = RgbImage::from_raw(width as u32, height as u32, pixels).unwrap();
-    let final_img = if samples == 1 {
+    if samples == 1 {
         img
     } else {
         resize(
@@ -387,6 +392,5 @@ fn save(pixels: Vec<u8>, width: usize, height: usize, samples: usize) {
             (height / samples) as u32,
             FilterType::Lanczos3,
         )
-    };
-    final_img.save("proof.png").unwrap();
+    }
 }

@@ -1,6 +1,6 @@
 //! Native authoring session. All parameter edits are relative to the base
 //! recipe, so comparisons and undo do not depend on the order of previews.
-mod bake;
+pub(crate) mod bake;
 mod glb;
 mod modifiers;
 mod shape;

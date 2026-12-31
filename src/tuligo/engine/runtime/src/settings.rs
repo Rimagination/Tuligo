@@ -35,6 +35,36 @@ pub fn triple(key: &str) -> glam::Vec3 {
 pub fn library() -> PathBuf {
     PathBuf::from(std::env::var_os("AEC_LIBRARY").expect("AEC_LIBRARY"))
 }
-pub fn runtime() -> PathBuf {
-    PathBuf::from(std::env::var_os("AEC_RUNTIME").expect("AEC_RUNTIME"))
+// The legacy SDK can supply its own shader build. Standalone jobs have no runtime tree.
+pub fn shader(file: &str) -> std::borrow::Cow<'static, [u8]> {
+    if let Some(root) = std::env::var_os("AEC_RUNTIME") {
+        return fs::read(PathBuf::from(root).join(format!("shaders/{file}.spv")))
+            .unwrap()
+            .into();
+    }
+    macro_rules! shaders {
+        ($($name:literal),+) => {
+            match file {
+                $($name => &include_bytes!(concat!("../shaders/", $name, ".spv"))[..],)+
+                _ => panic!("Unknown shader {file}"),
+            }
+        };
+    }
+    shaders!(
+        "accum",
+        "any_hit",
+        "closest_hit",
+        "depth",
+        "miss_shadow",
+        "miss_sky",
+        "raygen",
+        "raygen_adaptive",
+        "raygen_adaptive_skin",
+        "raygen_adaptive_tracked",
+        "raygen_batch",
+        "raygen_batch_skin",
+        "raygen_batch_tracked",
+        "raygen_skin"
+    )
+    .into()
 }

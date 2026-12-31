@@ -1,4 +1,4 @@
-//! Project bindings are checked by proof.py. Keep native texture IDs stable.
+//! The native frontend and SDK both emit AEC_PBR bindings. Keep native texture IDs stable.
 use crate::{
     gpu::{Gpu, Pic},
     settings::look,
@@ -74,46 +74,159 @@ pub fn factors(spec: &Value, mat: &mut [u32; 64]) {
     mat[5] = scalar(spec, "roughness_mul", 1.).to_bits();
     mat[11] = scalar(spec, "normal_scale", 1.).to_bits();
 }
-// Strict subset: named materials with three embedded maps, float UV0, repeat sampling.
-// Fail closed on unimplemented UV transforms and external textures.
-fn embedded_maps(name: &str, (d, data): (&Value, &[u8])) -> [image::RgbaImage; 3] {
-    use crate::model::num;
+// Shared preflight and worker rules for named, opaque, repeat-sampled UV0 materials.
+// Never resolve URIs embedded in an untrusted GLB.
+pub(crate) fn embedded_sources<'a>(
+    name: &str,
+    d: &Value,
+    data: &'a [u8],
+) -> Result<[&'a [u8]; 3], String> {
     let mut materials = d["materials"]
         .as_array()
-        .unwrap()
+        .ok_or("Missing materials")?
         .iter()
         .filter(|m| m["name"] == name);
-    let m = materials.next().expect("Missing embedded material");
-    assert!(
-        materials.next().is_none(),
-        "Duplicate embedded material name"
-    );
-    let p = &m["pbrMetallicRoughness"];
-    assert!(m["alphaMode"].as_str().unwrap_or("OPAQUE") == "OPAQUE");
-    [
-        &p["baseColorTexture"],
-        &p["metallicRoughnessTexture"],
-        &m["normalTexture"],
-    ]
-    .map(|map| {
-        assert!(map["index"].is_u64() && num(&map["texCoord"]) == 0 && map["extensions"].is_null());
-        let tex = &d["textures"][num(&map["index"])];
-        if tex["sampler"].is_u64() {
-            let s = &d["samplers"][num(&tex["sampler"])];
-            for k in ["wrapS", "wrapT"] {
-                assert_eq!(s[k].as_u64().unwrap_or(10497), 10497);
+    let m = materials
+        .next()
+        .ok_or_else(|| format!("Missing embedded material {name}"))?;
+    if materials.next().is_some() || m.get("alphaMode").is_some_and(|v| v != "OPAQUE") {
+        return Err(format!("Expected one opaque GLB material named {name}"));
+    }
+    let at = |key: &str, id: &Value| {
+        id.as_u64()
+            .and_then(|i| d[key].get(i as usize))
+            .ok_or_else(|| format!("Invalid {key} index on {name}"))
+    };
+    let map = |source: &Value| -> Result<&'a [u8], String> {
+        if source.get("texCoord").is_some_and(|k| k != 0) || !source["extensions"].is_null() {
+            return Err(format!(
+                "Unsupported GLB texture transform or UV set on {name}"
+            ));
+        }
+        let texture = at("textures", &source["index"])?;
+        if let Some(id) = texture.get("sampler") {
+            let sampler = at("samplers", id)?;
+            if ["wrapS", "wrapT"]
+                .iter()
+                .any(|&k| sampler.get(k).is_some_and(|x| x != 10497))
+            {
+                return Err(format!("Expected GLB repeat wrapping on {name}"));
             }
         }
-        assert!(tex["source"].is_u64());
-        let img = &d["images"][num(&tex["source"])];
-        assert!(img["bufferView"].is_u64() && img["uri"].is_null());
-        let v = &d["bufferViews"][num(&img["bufferView"])];
-        assert_eq!(num(&v["buffer"]), 0);
-        let start = num(&v["byteOffset"]);
-        image::load_from_memory(&data[start..start + num(&v["byteLength"])])
-            .unwrap()
-            .into_rgba8()
-    })
+        let image = at("images", &texture["source"])?;
+        let view = at("bufferViews", &image["bufferView"])?;
+        if !image["uri"].is_null() || view["buffer"] != 0 {
+            return Err(format!("Expected embedded texture data on {name}"));
+        }
+        let start = view
+            .get("byteOffset")
+            .map_or(Some(0), Value::as_u64)
+            .ok_or("Invalid GLB texture offset")?;
+        let length = view["byteLength"]
+            .as_u64()
+            .ok_or("Missing texture length")?;
+        let end = start.checked_add(length).ok_or("Invalid texture range")?;
+        data.get(start as usize..end as usize)
+            .ok_or_else(|| format!("Truncated GLB texture on {name}"))
+    };
+    let p = &m["pbrMetallicRoughness"];
+    Ok([
+        map(&p["baseColorTexture"])?,
+        map(&p["metallicRoughnessTexture"])?,
+        map(&m["normalTexture"])?,
+    ])
+}
+
+fn rgba(value: &Value) -> image::RgbaImage {
+    image::open(value.as_str().expect("Invalid image path"))
+        .expect("Cannot decode PBR texture")
+        .into_rgba8()
+}
+fn resized(v: &Value, w: u32, h: u32) -> image::RgbaImage {
+    let p = rgba(v);
+    if p.dimensions() == (w, h) {
+        p
+    } else {
+        image::imageops::resize(&p, w, h, image::imageops::FilterType::Triangle)
+    }
+}
+// AO is a linear visibility factor. Waterframe's hit shader consumes G/B from MR,
+// so fold it into sRGB albedo here, not into the roughness or metallic channels.
+fn occlude(base: &mut image::RgbaImage, occlusion: &[u8], strength: f32) {
+    let lut: [f32; 256] = std::array::from_fn(|i| {
+        let c = i as f32 / 255.;
+        if c <= 0.04045 {
+            c / 12.92
+        } else {
+            ((c + 0.055) / 1.055).powf(2.4)
+        }
+    });
+    let pixels: &mut [u8] = base.as_mut();
+    pixels
+        .par_chunks_exact_mut(4)
+        .zip(occlusion.par_chunks_exact(4))
+        .for_each(|(p, m)| {
+            let weight = 1. - strength * (1. - m[0] as f32 / 255.);
+            if weight != 1. {
+                for c in &mut p[..3] {
+                    let v = lut[*c as usize] * weight;
+                    let s = if v <= 0.0031308 {
+                        v * 12.92
+                    } else {
+                        1.055 * v.powf(1. / 2.4) - 0.055
+                    };
+                    *c = (255. * s).round() as u8;
+                }
+            }
+        });
+}
+#[test]
+fn ambient_visibility_modulates_light_before_srgb_encoding() {
+    let mut pixels = image::RgbaImage::from_pixel(2, 1, image::Rgba([255, 255, 255, 47]));
+    occlude(&mut pixels, &[128, 0, 0, 0, 255, 0, 0, 0], 1.);
+    assert_eq!(pixels.as_raw(), &[188, 188, 188, 47, 255, 255, 255, 47]);
+}
+
+fn external_maps(record: &Value) -> (image::RgbaImage, image::RgbaImage, Vec<u8>) {
+    use image::{Rgba, RgbaImage};
+    let mut base = rgba(&record["basecolor"]);
+    let (w, h) = base.dimensions();
+    let mut normal = if let Some(path) = record.get("normal") {
+        resized(path, w, h)
+    } else {
+        RgbaImage::from_pixel(w, h, Rgba([128, 128, 255, 255]))
+    };
+    if record["normal_format"] == "DirectX" {
+        for p in normal.pixels_mut() {
+            p[1] = 255 - p[1];
+        }
+    }
+    let mut mr = if let Some(path) = record.get("orm").or_else(|| record.get("mr")) {
+        resized(path, w, h).into_raw()
+    } else {
+        RgbaImage::from_pixel(w, h, Rgba([255, 128, 0, 255])).into_raw()
+    };
+    for (channel, index) in [("roughness", 1), ("metallic", 2)] {
+        if let Some(value) = record.get(channel) {
+            if let Some(n) = value.as_f64() {
+                for p in mr.chunks_exact_mut(4) {
+                    p[index] = (n * 255.).round() as u8;
+                }
+            } else {
+                let map = resized(value, w, h);
+                for (p, src) in mr.chunks_exact_mut(4).zip(map.pixels()) {
+                    p[index] = src[0];
+                }
+            }
+        }
+    }
+    let strength = scalar(record, "ao_strength", 1.);
+    if let Some(path) = record.get("ao") {
+        occlude(&mut base, resized(path, w, h).as_raw(), strength);
+    } else if record.get("orm").is_some() {
+        occlude(&mut base, &mr, strength);
+    }
+    (base, normal, mr)
 }
 
 pub unsafe fn attach(
@@ -133,10 +246,15 @@ pub unsafe fn attach(
     used.insert(name.into());
     if record["asset"] == "glb:uv0" {
         factors(spec, mat);
-        for (i, pixels) in embedded_maps(name, embedded.expect("Missing GLB texture source"))
-            .iter()
+        let (doc, data) = embedded.expect("Missing GLB texture source");
+        for (i, bytes) in embedded_sources(name, doc, data)
+            .expect("Invalid UV0 maps")
+            .into_iter()
             .enumerate()
         {
+            let pixels = image::load_from_memory(bytes)
+                .expect("Invalid embedded texture")
+                .into_rgba8();
             mat[24 + i * 12] = maps.len() as u32;
             let fmt = if i == 0 {
                 Format::R8G8B8A8_SRGB
@@ -148,23 +266,8 @@ pub unsafe fn attach(
         println!("PBR {name} embedded UV0 base/MR/normal");
         return;
     }
-    let read = |key: &str| {
-        image::open(record[key].as_str().unwrap())
-            .unwrap()
-            .into_rgba8()
-    };
-    let mut base = read("basecolor");
-    let mut normal = read("normal");
-    let rough = read("roughness");
-    let metal = read("metallic");
+    let (mut base, mut normal, mut mr) = external_maps(record);
     let (w, h) = base.dimensions();
-    for other in [&normal, &rough, &metal] {
-        assert_eq!((w, h), other.dimensions())
-    }
-    let mut mr = vec![0u8; (w * h * 4) as usize];
-    mr.par_chunks_exact_mut(4).enumerate().for_each(|(i, p)| {
-        p.copy_from_slice(&[255, rough.as_raw()[4 * i], metal.as_raw()[4 * i], 255])
-    });
     factors(spec, mat);
     // Keep the original mean when reducing high-contrast staining on a new structure.
     let variation = scalar(spec, "variation", 1.);
@@ -226,13 +329,19 @@ pub unsafe fn attach(
         }
         "asphalt" => {
             // The gravel graph supplies fine aggregate and microrelief. Mix in a photographic binder.
-            let road = image::open(crate::settings::library().join("assets/clean_asphalt.jpg"))
-                .unwrap()
-                .into_rgb8();
+            let road = image::open(
+                record["asphalt_map"]
+                    .as_str()
+                    .map(std::path::PathBuf::from)
+                    .unwrap_or_else(|| crate::settings::library().join("assets/clean_asphalt.jpg")),
+            )
+            .unwrap()
+            .into_rgb8();
             let road = image::imageops::resize(&road, w, h, image::imageops::FilterType::Triangle);
             let average = base.pixels().map(|p| p[1] as u64).sum::<u64>() as f32 / (w * h) as f32;
             let pixels: &mut [u8] = base.as_mut();
             let aggregate = scalar(spec, "aggregate", 0.19);
+            let rough: Vec<_> = mr.chunks_exact(4).map(|p| p[1]).collect();
             pixels
                 .par_chunks_exact_mut(4)
                 .zip(mr.par_chunks_exact_mut(4))
@@ -245,8 +354,7 @@ pub unsafe fn attach(
                         1. + 0.084 * n(u, v, 2, 9) + 0.046 * n(u, v, 5, 36) + 0.035 * n(u, v, 4, 3);
                     let idx =
                         ((i / w as usize * 5) % h as usize * w as usize + (i * 5) % w as usize) * 4;
-                    let mineral =
-                        (rough.as_raw()[idx] as f32 - rough.as_raw()[4 * i] as f32) * 0.04;
+                    let mineral = (rough[idx / 4] as f32 - rough[i] as f32) * 0.04;
                     for k in 0..3 {
                         let binder = road.as_raw()[3 * i + k] as f32;
                         p[k] = (binder * q + (p[k] as f32 - average) * aggregate + mineral)

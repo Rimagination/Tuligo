@@ -231,10 +231,10 @@ fn field(parts: &[Part], g: Grid) -> Result<(Vec<f32>, Vec<u32>), String> {
 
 // Sample a shared vertex in each sign-changing cube, then join the four
 // incident cells around each crossing edge. One ring per edge, no seams.
-struct Net {
-    xyz: Vec<Vec3>,
-    labels: Vec<u32>,
-    faces: Vec<[u32; 3]>,
+pub(crate) struct Net {
+    pub(crate) xyz: Vec<Vec3>,
+    pub(crate) labels: Vec<u32>,
+    pub(crate) faces: Vec<[u32; 3]>,
 }
 fn extract(g: Grid, mut d: Vec<f32>, owners: &[u32]) -> Result<Net, String> {
     let [sx, sy, sz] = g.step;
@@ -393,6 +393,22 @@ pub fn run() -> Result<(), String> {
     let mut line = String::new();
     input.read_line(&mut line).map_err(|e| e.to_string())?;
     let header: Value = serde_json::from_str(&line).map_err(|e| e.to_string())?;
+    let net = fuse(&header, input)?;
+    let xyz: Vec<_> = net.xyz.iter().map(Vec3::to_array).collect();
+    let mut out = io::stdout().lock();
+    for bytes in [
+        bytemuck::cast_slice(&[xyz.len() as u32, net.faces.len() as u32]),
+        bytemuck::cast_slice(&xyz),
+        bytemuck::cast_slice(&net.labels),
+        bytemuck::cast_slice(&net.faces),
+    ] {
+        out.write_all(bytes).map_err(|e| e.to_string())?;
+    }
+    Ok(())
+}
+
+/// Accept the same triangle stream from either the legacy worker or the in-process modeller.
+pub(crate) fn fuse(header: &Value, mut input: impl Read) -> Result<Net, String> {
     let number = |v: &Value| {
         v.as_f64()
             .map(|x| x as f32)
@@ -475,20 +491,9 @@ pub fn run() -> Result<(), String> {
         }
     }
     let (d, owners) = field(&parts, g)?;
-    let net = extract(g, d, &owners)?;
-    let xyz: Vec<_> = net
-        .xyz
-        .iter()
-        .map(|v| (*v * cell + origin).to_array())
-        .collect();
-    let mut out = io::stdout().lock();
-    for bytes in [
-        bytemuck::cast_slice(&[xyz.len() as u32, net.faces.len() as u32]),
-        bytemuck::cast_slice(&xyz),
-        bytemuck::cast_slice(&net.labels),
-        bytemuck::cast_slice(&net.faces),
-    ] {
-        out.write_all(bytes).map_err(|e| e.to_string())?;
+    let mut net = extract(g, d, &owners)?;
+    for v in &mut net.xyz {
+        *v = *v * cell + origin;
     }
-    Ok(())
+    Ok(net)
 }

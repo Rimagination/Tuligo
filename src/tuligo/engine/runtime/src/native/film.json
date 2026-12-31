@@ -1,0 +1,202 @@
+{
+  "width": 768,
+  "height": 576,
+  "spp": 24,
+  "fps": 24,
+  "scenes": {
+    "bird": {
+      "model": {
+        "metres_per_unit": 1,
+        "materials": {
+          "Jade": {"color":[0.018,0.27,0.32],"roughness":0.24},
+          "Cream": {"color":[0.86,0.74,0.53],"roughness":0.32},
+          "Sea": {"color":[0.004,0.036,0.085],"roughness":0.29,"gradient":{"from_m":[0,0,0.11],"to_m":[0,0,0.29],"color":[0.028,0.35,0.38]}},
+          "Iris": {"color":[0.009,0.007,0.005],"roughness":0.1,"metallic":0.18},
+          "Amber": {"color":[0.99,0.31,0.04],"roughness":0.32},
+          "Brass": {"color":[0.86,0.53,0.18],"roughness":0.22,"metallic":0.95},
+          "Walnut": {"color":[0.16,0.061,0.031],"roughness":0.45}
+        },
+        "parts": [
+          {
+            "name": "Pedestal",
+            "kind": "loft",
+            "material": "Walnut",
+            "params": {"segments":144,"subdivisions":4,"sections":[[0,0.138],[0.003,0.143],[0.008,0.145],[0.035,0.145],[0.042,0.142],[0.045,0.138]]}
+          },
+          {"name":"Inlay","kind":"cylinder","material":"Brass","params":{"radius":0.1453,"height":0.002,"segments":144},"origin":[0,0,0.031]},
+          {
+            "name": "Body",
+            "kind": "organic",
+            "material": "Jade",
+            "params": {
+              "sections": [
+                [0,0.012,0.041,0,0],
+                [0,0.015,0.045,0.061,0.063],
+                [0,0.026,0.067,0.093,0.128],
+                [0,0.025,0.137,0.129,0.159],
+                [0,0.005,0.197,0.116,0.136],
+                [0,-0.034,0.24,0.097,0.101],
+                [0,-0.044,0.286,0.103,0.102],
+                [0,-0.049,0.336,0.085,0.08],
+                [0,-0.05,0.364,0.044,0.046],
+                [0,-0.05,0.369,0,0]
+              ],
+              "profile": "bspline",
+              "steps": 8,
+              "segments": 96
+            }
+          },
+          {
+            "name": "Bill",
+            "kind": "organic",
+            "material": "Amber",
+            "params": {
+              "sections": [[0,-0.124,0.273,0,0],[0,-0.136,0.274,0.041,0.025],[0,-0.153,0.273,0.041,0.025],[0,-0.196,0.267,0.022,0.014],[0,-0.206,0.26,0,0]],
+              "profile": "bspline",
+              "steps": 8,
+              "segments": 96,
+              "axis": [0,-1,0]
+            }
+          },
+          {
+            "name": "Bib",
+            "kind": "patch",
+            "material": "Cream",
+            "params": {"span_uv":[0.285,0.285],"thickness_m":0.003,"segments":80,"steps":10},
+            "attach": {"parent":"Body","uv":[0,0.39]}
+          },
+          {
+            "name": "EyeRim",
+            "kind": "oval",
+            "material": "Brass",
+            "params": {"radii":[0.019,0.019,0.019],"segments":64,"steps":10},
+            "origin": [0.07,-0.098,0.292]
+          },
+          {"name":"EyeRimLeft","kind":"mirror","material":"Brass","params":{"of":"EyeRim","axis":"x"}},
+          {
+            "name": "Eye",
+            "kind": "oval",
+            "material": "Iris",
+            "params": {"radii":[0.0165,0.0165,0.0165],"segments":64,"steps":10},
+            "origin": [0.074,-0.101,0.293]
+          },
+          {"name":"EyeLeft","kind":"mirror","material":"Iris","params":{"of":"Eye","axis":"x"}},
+          {
+            "name": "Wing",
+            "kind": "organic",
+            "material": "Sea",
+            "params": {
+              "sections": [
+                [0.106,-0.044,0.164,0,0],
+                [0.113,-0.031,0.165,0.023,0.046],
+                [0.115,0.001,0.167,0.032,0.063],
+                [0.112,0.057,0.16,0.034,0.056],
+                [0.092,0.118,0.152,0.024,0.037],
+                [0.066,0.178,0.134,0,0]
+              ],
+              "profile": "bspline",
+              "steps": 8,
+              "segments": 96,
+              "axis": [0,1,0]
+            }
+          },
+          {"name":"WingLeft","kind":"mirror","material":"Sea","params":{"of":"Wing","axis":"x"}},
+          {
+            "name": "Tail",
+            "kind": "organic",
+            "material": "Sea",
+            "params": {
+              "sections": [[0,0.109,0.114,0,0],[0,0.128,0.131,0.078,0.036],[0,0.182,0.167,0.055,0.026],[0,0.222,0.202,0.045,0.014],[0,0.24,0.221,0,0]],
+              "profile": "bspline",
+              "steps": 8,
+              "segments": 96,
+              "axis": [0,1,0]
+            }
+          }
+        ],
+        "contacts": [["Eye","Body"],["Wing","Body"],["WingLeft","Body"],["Bill","Body"],["Tail","Body"]]
+      },
+      "art": {
+        "materials": {"Jade":{"smooth_deg":55},"Sea":{"smooth_deg":55},"Cream":{"smooth_deg":55}},
+        "pbr": {
+          "Jade": {
+            "generate": {"color":[0.032,0.425,0.505],"size":[512,512],"finish":"glaze","variation":0.1,"pores":0.06,"relief":0.024,"roughness":0.26},
+            "tile_m": 0.135,
+            "normal_scale": 0.085
+          },
+          "Walnut": {
+            "generate": {"color":[0.39,0.181,0.084],"size":[512,512],"finish":"walnut","roughness":0.38,"variation":0.215,"pores":0.2,"relief":0.05},
+            "tile_m": 0.385,
+            "normal_scale": 0.18
+          }
+        },
+        "studio_set": {"floor_rgb":[0.33,0.305,0.274],"roughness":0.72},
+        "exposure": 0.55,
+        "contrast": 1.045,
+        "grain": 0,
+        "fill": 0.27,
+        "bloom": 0.014,
+        "softboxes": [
+          {"azimuth_deg":-141,"elevation_deg":42,"size_deg":[43,49],"radiance":[11.8,11.5,10.6]},
+          {"azimuth_deg":-47,"elevation_deg":28,"size_deg":[16,36],"radiance":[5.5,5.7,5.8]},
+          {"azimuth_deg":110,"elevation_deg":57,"size_deg":[42,27],"radiance":[9.2,9.1,9]}
+        ]
+      }
+    }
+  },
+  "clips": [
+    {
+      "scene": "bird",
+      "art": {"clay":true,"saturation":0.14,"exposure":0.43},
+      "keyframes": [
+        {"frame":0,"curve":"smooth","shot":{"eye_m":[-0.88,-0.7,0.55],"target_m":[0,0,0.181],"lens_mm":52}},
+        {"frame":35,"curve":"smooth","shot":{"eye_m":[-0.284,-1.03,0.491],"target_m":[0,0,0.185],"lens_mm":52}}
+      ]
+    },
+    {
+      "scene": "bird",
+      "transition": {"type":"fade","frames":12},
+      "keyframes": [
+        {
+          "frame": 0,
+          "curve": "smooth",
+          "shot": {"eye_m":[-0.39,-1.02,0.5],"target_m":[0,0,0.185],"lens_mm":52},
+          "pbr": {"Jade":{"roughness_mul":1.7}}
+        },
+        {
+          "frame": 53,
+          "curve": "smooth",
+          "shot": {"eye_m":[0.776,-0.71,0.477],"target_m":[0,-0.013,0.181],"lens_mm":52},
+          "pbr": {"Jade":{"roughness_mul":0.94}}
+        }
+      ]
+    },
+    {
+      "scene": "bird",
+      "keyframes": [
+        {"frame":0,"curve":"smooth","shot":{"eye_m":[0.488,-0.26,0.39],"target_m":[0.095,-0.02,0.21],"lens_mm":48}},
+        {"frame":41,"curve":"smooth","shot":{"eye_m":[0.355,-0.396,0.46],"target_m":[0.046,-0.112,0.268],"lens_mm":49}}
+      ],
+      "grade": {"warm":0.16,"cool":0.08}
+    },
+    {
+      "scene": "bird",
+      "transition": {"type":"fade","frames":12},
+      "keyframes": [
+        {"frame":0,"curve":"smooth","shot":{"eye_m":[0.864,-0.54,0.449],"target_m":[0,-0.016,0.178],"lens_mm":53}},
+        {"frame":59,"curve":"smooth","shot":{"eye_m":[0.619,-0.923,0.5],"target_m":[0,0.003,0.182],"lens_mm":53}}
+      ],
+      "grade": {"warm":0.16,"cool":0.08}
+    }
+  ],
+  "beats": {
+    "fps": 24,
+    "message": "A carved ceramic bird takes on its glaze.",
+    "beats": [
+      {"visual":"Read the unpainted silhouette","end_frame":24},
+      {"visual":"Glaze and wood grain appear","end_frame":78,"hit_s":1.25},
+      {"visual":"Reveal gold edging and the wing glaze","end_frame":108},
+      {"visual":"Settle on the complete sculpture","end_frame":168,"read_s":1}
+    ]
+  }
+}

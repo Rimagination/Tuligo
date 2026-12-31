@@ -1,0 +1,37 @@
+{
+  "model": {
+    "metres_per_unit":1,
+    "materials":{
+      "Paper":{"color":[0.92,0.73,0.46],"roughness":0.82,"metallic":0},
+      "Slate":{"color":[0.016,0.054,0.077],"roughness":0.41,"metallic":0.06}
+    },
+    "parts":[
+      {"name":"Page","kind":"surface","material":"Paper","params":{"subdivisions":7,
+        "grid":[[[-0.21,-0.14,0.023],[0,-0.14,0.005],[0.21,-0.14,0.018]],
+                [[-0.21,0,0.009],[0,0,0.004],[0.21,0,0.009]],
+                [[-0.21,0.14,0.017],[0,0.14,0.005],[0.21,0.14,0.008]]]}},
+      {"name":"Table","kind":"box","material":"Slate","params":{"size":[9,9,0.05]},"origin":[0,0,-0.05]}
+    ]
+  },
+  "floor":false,
+  "art":{"fill":0.61,"direct":4.2,"exposure":0.68,"sun_angle":12,"warmth":0.2,"sky":0.92,"horizon_blend_deg":10,"grain":0.005},
+  "beats":{"fps":24,"silent":true,"beats":[
+    {"visual":"A gust catches the near edge","end_frame":18},
+    {"visual":"Track the lift and stall","end_frame":43},
+    {"visual":"Air drops away and the sheet settles","end_frame":72}
+  ]},
+  "video":{"width":768,"height":432,"spp":24,"fps":24,
+    "sheets":{"Page":{"follow_s":0.028,"floor":0.002,"stall_angle_deg":22,"bend":3.0,
+      "wind":[{"frame":0,"mps":[0.2,0.05,0]},{"frame":4,"mps":[1.5,0.1,2.3]},
+        {"frame":13,"mps":[1.8,0.7,2.1]},{"frame":23,"mps":[1.7,0.1,0.21]},
+        {"frame":32,"mps":[1.1,0.6,1.9]},{"frame":44,"mps":[0.28,0.1,0.08]},
+        {"frame":56,"mps":[0,0,0]}],
+      "wind_modes":[[9,4,1.3,7.5,0.2,0.22,0.08,0.39],[-3.2,6,1.1,5.6,2,0.05,0.17,0.42]]
+    }},
+    "keyframes":[
+      {"frame":0,"shot":{"eye_m":[-0.43,-0.78,0.68],"target_m":[0,0,0.03],"lens_mm":50},"curve":"smooth"},
+      {"frame":14,"shot":{"eye_m":[-0.22,-1.08,0.71],"target_m":[0,0,0.012],"lens_mm":38},"curve":"smooth"},
+      {"frame":32,"shot":{"eye_m":[0.18,-1.02,0.58],"target_m":[0,0,0.03],"lens_mm":43},"curve":"smooth"},
+      {"frame":71,"shot":{"eye_m":[0.33,-0.51,0.73],"target_m":[0,0,0.007],"lens_mm":53}}
+    ]}
+}

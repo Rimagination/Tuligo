@@ -118,7 +118,7 @@ impl Gpu {
             .push_next(&mut rt_info)
             .push_next(&mut id);
         ins.get_physical_device_properties2(p, &mut prop);
-        println!(
+        eprintln!(
             "Device {:?} handle={} stride alignment={}",
             CStr::from_ptr(prop.properties.device_name.as_ptr()),
             rt_info.shader_group_handle_size,

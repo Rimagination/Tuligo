@@ -4,6 +4,7 @@ use glam::{vec2, vec3, Mat4, Quat, Vec2, Vec3};
 use rand::{rngs::StdRng, Rng, SeedableRng};
 use rayon::prelude::*;
 use serde_json::Value;
+use std::f32::consts::{FRAC_PI_2, FRAC_PI_6, TAU};
 use std::{collections::HashMap, fs};
 pub type Paint = ([f32; 3], f32, f32, u32);
 pub type Batch = (String, Mesh, Vec<Mat4>);
@@ -115,7 +116,7 @@ fn shrub(n: usize) -> (Mesh, Mesh) {
         let center = vec3(a.cos() * rad, a.sin() * rad, h);
         let mut prev = [Vec3::ZERO; 10];
         for l in 0..7 {
-            let phi = l as f32 * 0.5235988 - 1.5707963;
+            let phi = l as f32 * FRAC_PI_6 - FRAC_PI_2;
             let mut next = [Vec3::ZERO; 10];
             for k in 0..10 {
                 let u = (k as f32 + 0.5 * (l % 2) as f32) * 0.62831853;
@@ -297,7 +298,7 @@ pub fn context(mats: &mut HashMap<String, Paint>) -> Vec<Batch> {
             let f = if idx < 5 { 1. } else { 0.72 };
             locs.push(Mat4::from_scale_rotation_translation(
                 vec3(w * f, d * f, h * f),
-                Quat::from_rotation_z(rng.gen_range(0.0..6.283)),
+                Quat::from_rotation_z(rng.gen_range(0.0..TAU)),
                 vec3(x, y, z),
             ));
         }
