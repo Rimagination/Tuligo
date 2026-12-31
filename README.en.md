@@ -69,7 +69,7 @@ To try a revision, copy the [model file](./examples/lamp/model.json) and change 
 
 ## Gallery
 
-Tuligo rendered each view locally. Select an image to see it at full size.
+Select an image to see it at full size.
 
 ### Raspberry donut · From concept art to close-up
 
@@ -80,23 +80,17 @@ Tuligo rendered each view locally. Select an image to see it at full size.
   <a href="./docs/media/icing-detail.jpg"><img src="./docs/media/icing-detail.jpg" width="53%" alt="Close-up of the icing edge, raspberry seeds and air pockets in the dough"></a>
 </p>
 
-### Temple of Heaven · From roofline to painted brackets
+### Tsinghua University · From stepped terraces to the courtyard
 
-> Use the reference photos to model the three roofs of the Hall of Prayer for Good Harvests. Show the painted brackets under the eaves in detail.
-
-<p align="center">
-  <a href="./docs/media/qiniandian.jpg"><img src="./docs/media/qiniandian.jpg" width="38%" alt="Architectural study of the Hall of Prayer for Good Harvests with three blue roofs and a gold finial"></a>
-  <a href="./docs/media/qiniandian-eaves.jpg"><img src="./docs/media/qiniandian-eaves.jpg" width="59%" alt="Detail study of the painted brackets and tile ends beneath the eaves"></a>
-</p>
-
-### Tsinghua University · One building, two views
-
-> Show how the terraces step back above the courtyard. Then orbit to the other side to reveal the entrance and window layout.
+> Show both wings of Tsinghua’s SIEEB from the south. Move down to the pond to see the bridge, then around to the north plaza for the entrance.
 
 <p align="center">
-  <a href="./docs/media/sieeb-terraces.jpg"><img src="./docs/media/sieeb-terraces.jpg" width="47%" alt="Terraces and shading structures above the SIEEB courtyard"></a>
-  <a href="./docs/media/sieeb-entrance.jpg"><img src="./docs/media/sieeb-entrance.jpg" width="50%" alt="Northwest view of the blue facade, entrance and glass curtain wall"></a>
+  <a href="./docs/media/sieeb-terraces.webp"><img src="./docs/media/sieeb-terraces.webp" width="98%" alt="South view of SIEEB at Tsinghua University, with photovoltaic canopies and planted terraces framing the sunken courtyard"></a><br>
+  <a href="./docs/media/sieeb-courtyard.webp"><img src="./docs/media/sieeb-courtyard.webp" width="48.5%" alt="View across the courtyard pond toward the stepped water feature and glass bridge"></a>
+  <a href="./docs/media/sieeb-north.webp"><img src="./docs/media/sieeb-north.webp" width="48.5%" alt="Glass entrance and sculpture on the north plaza beneath the blue curtain wall"></a>
 </p>
+
+Blender Cycles rendered these model views. We used Tuligo to compare the building silhouette with reference photos and check the GLB files and meshes. Some courtyard and entrance details are estimates.
 
 ### Dashuifa at the Old Summer Palace · Reconstruction study
 

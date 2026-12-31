@@ -69,7 +69,7 @@ Tuligo 把形状、部件位置和材质写进可读的 JSON 文件。你可以�
 
 ## 案例图库
 
-Tuligo 本地渲染，点击查看原图。
+点击图片查看大图。
 
 ### 覆盆子甜甜圈 · 从设定图到商品特写
 
@@ -80,23 +80,17 @@ Tuligo 本地渲染，点击查看原图。
   <a href="./docs/media/icing-detail.jpg"><img src="./docs/media/icing-detail.jpg" width="53%" alt="微距镜头下的糖霜边缘、果籽与面包气孔"></a>
 </p>
 
-### 天坛祈年殿 · 从三重檐到斗拱
+### 中意清华环境节能楼 · 从退台到中庭
 
-> 按参考照片搭出三层屋檐，再给我一张能看清斗拱和彩画的近景。
-
-<p align="center">
-  <a href="./docs/media/qiniandian.jpg"><img src="./docs/media/qiniandian.jpg" width="38%" alt="祈年殿展示模型的蓝色三重檐、金顶和白石台阶"></a>
-  <a href="./docs/media/qiniandian-eaves.jpg"><img src="./docs/media/qiniandian-eaves.jpg" width="59%" alt="祈年殿檐下斗拱和蓝绿金色彩画的示意细节"></a>
-</p>
-
-### 中意清华环境节能楼 · 多视角展示
-
-> 从庭院上方看两翼的阶梯露台，再绕到背面看入口和窗户的排列。
+> 从南侧看清两翼层层退后的露台，再到池边看连桥，最后绕到北广场看蓝色幕墙下的入口。
 
 <p align="center">
-  <a href="./docs/media/sieeb-terraces.jpg"><img src="./docs/media/sieeb-terraces.jpg" width="47%" alt="从庭院上方看中意清华环境节能楼的退台与遮阳架"></a>
-  <a href="./docs/media/sieeb-entrance.jpg"><img src="./docs/media/sieeb-entrance.jpg" width="50%" alt="西北视角下的蓝色立面、入口和玻璃幕墙"></a>
+  <a href="./docs/media/sieeb-terraces.webp"><img src="./docs/media/sieeb-terraces.webp" width="98%" alt="从南侧俯瞰中意清华环境节能楼，两翼的光伏挑棚和绿化露台环抱下沉庭院"></a><br>
+  <a href="./docs/media/sieeb-courtyard.webp"><img src="./docs/media/sieeb-courtyard.webp" width="48.5%" alt="中庭池岸视角，水边植物、叠水和上方的玻璃连桥"></a>
+  <a href="./docs/media/sieeb-north.webp"><img src="./docs/media/sieeb-north.webp" width="48.5%" alt="北广场视角，蓝色幕墙下的玻璃门厅和雕塑《源》"></a>
 </p>
+
+这组三维模型效果图由 Blender Cycles 渲染。Tuligo 用于比对参考照片中的建筑轮廓，并检查 GLB 文件和网格。庭院布置与入口细节含推定。
 
 ### 圆明园大水法 · 历史复原研究
 
