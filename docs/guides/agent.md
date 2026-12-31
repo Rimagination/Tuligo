@@ -93,6 +93,35 @@ python -m pip install -e .
 tuligo --version
 ```
 
+<a id="auto-update"></a>
+
+## 通用技能与自动更新 · Portable skill and automatic updates
+
+支持 [Agent Skills](https://agentskills.io/specification) 本地目录的客户端可以共用同一份 `SKILL.md`。从 [GitHub 正式版](https://github.com/Rimagination/Tuligo/releases/latest) 下载 [tuligo-update.py](https://github.com/Rimagination/Tuligo/releases/latest/download/tuligo-update.py)，按同页的 `SHA256SUMS.txt` 核对文件。更新器只依赖 Python 3.11+ 标准库。以下命令按需选一条。
+
+| 操作 | 命令 |
+| --- | --- |
+| 立即安装并启用每日更新 | `python tuligo-update.py enable` |
+| 只查版本 | `python tuligo-update.py check` |
+| 只安装或同步一次 | `python tuligo-update.py sync` |
+| 停止每日更新，保留已安装文件 | `python tuligo-update.py disable` |
+
+默认目录为 `~/.agents/skills/tuligo`。如果客户端不扫描这里，让它加载该目录或加 `--target` 指定一个新的目录，路径包含末尾的 `tuligo`。多个客户端共享一个目录时只需启用一次。独立目录逐一启用。以下为替代用法。
+
+```sh
+python tuligo-update.py enable --target "~/.local/share/my-agent/skills/tuligo"
+python tuligo-update.py enable --kind codex --target "~/.local/share/my-codex-plugins/tuligo"
+python tuligo-update.py enable --kind qoder --target "~/.local/share/my-qoder-plugins/tuligo"
+```
+
+各命令复用相同的 `--kind` 和 `--target`。首次迁移选择新目录，切换客户端的加载路径，避免同时加载两份。已有商店安装的缓存请交给客户端管理。客户端若不支持加载本地目录，仍需走其安装流程。更新后按客户端要求刷新或新开会话。没有 Python 时可手动解压 `tuligo-skill-VERSION.zip` 到技能目录。
+
+**工作方式**　`enable` 先同步一次，随后把本地更新脚本复制到 `~/.tuligo/updaters/`。Windows 使用当前用户的任务计划程序，Linux 和 macOS 使用用户 crontab，计划于本机时间每天 12:30 执行。机器当时需运行且允许该用户执行计划任务。如果调度不可用，检查返回的 `error`，也可用现有调度器定期运行 `sync`。手动同步不会创建定时任务。
+
+**更新范围**　只获取 Tuligo 正式版的校验清单及所选小包，按具体版本下载并检查 SHA-256。校验依赖同一 GitHub 仓库的发布权限。不会上传项目、降级或自动执行下载包里的脚本。断网、文件校验失败、目标已有未托管内容或本地修改时停止替换。要保留定制版本，可先停用更新，再为官方版指定新路径。引擎、SDK 和更新器本身仍由用户升级。
+
+**English** · Run `python tuligo-update.py enable` once to opt in, or `sync` for a one-time install. The default is `~/.agents/skills/tuligo`. Use `--target` for a different, initially empty folder. Use the same options with `check` or `disable`. Point each compatible host at the managed folder and reload if needed. Scheduled checks run at 12:30 local time via Windows Task Scheduler or user cron. An offline machine can miss a run. Local edits and unmanaged folders are preserved. Engine, SDK and updater upgrades are separate.
+
 ## 2. 连接客户端 · Connect your client
 
 告诉助手要做什么、交付什么、哪些参数要保持不变。例如「把灯罩抬高 5 毫米，保留底座，给我新模型和尺寸报告」。助手负责写 JSON。只有需要视频时，才把动作、摄影和声音排进[节奏表](../../src/tuligo/references/storyboard.md)。

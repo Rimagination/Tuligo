@@ -11,7 +11,7 @@ Start with a description, reference images or a dimensioned drawing. Keep the mo
 
 [Quick start](#quick-start) · [Gallery](#gallery) · [Benchmarks](./docs/benchmarks/README.md) · [Requirements](#requirements)
 
-[Download **0.3.0**](https://github.com/Rimagination/Tuligo/releases/tag/v0.3.0) · [Changelog](./CHANGELOG.md) · [Connect Codex or Qoder](./docs/guides/agent.md) · [Apache-2.0](./LICENSE)
+[Download **0.3.0**](https://github.com/Rimagination/Tuligo/releases/tag/v0.3.0) · [Changelog](./CHANGELOG.md) · [Connect an agent](./docs/guides/agent.md) · [Automatic updates](./docs/guides/agent.md#auto-update) · [Apache-2.0](./LICENSE)
 
 </div>
 
@@ -46,6 +46,10 @@ Tuligo stores shapes, part positions and materials in readable JSON files. Ask a
 > Make the planter shorter. Keep the rim diameter, glaze and camera fixed. Show the two versions side by side.
 
 For dimensional work, supply units and tolerances. When working from photos, ask the agent to mark estimates. A single view rarely establishes absolute scale or hidden geometry.
+
+### Share one skill across agents
+
+Download [tuligo-update.py](https://github.com/Rimagination/Tuligo/releases/latest/download/tuligo-update.py) and run `python tuligo-update.py enable` once with Python 3.11+. It installs the portable skill in `~/.agents/skills/tuligo` and checks stable releases daily. Point compatible agents at that directory or [choose another path, sync once or disable updates](./docs/guides/agent.md#auto-update). Install the engine separately.
 
 ### Build a lamp in three commands
 

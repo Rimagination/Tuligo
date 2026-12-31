@@ -11,7 +11,7 @@
 
 [快速开始](#快速开始) · [案例图库](#案例图库) · [性能实测](./docs/benchmarks/README.md) · [运行条件](#运行条件)
 
-[下载 **0.3.0**](https://github.com/Rimagination/Tuligo/releases/tag/v0.3.0) · [更新日志](./CHANGELOG.md) · [接入 Codex / Qoder](./docs/guides/agent.md) · [Apache-2.0](./LICENSE)
+[下载 **0.3.0**](https://github.com/Rimagination/Tuligo/releases/tag/v0.3.0) · [更新日志](./CHANGELOG.md) · [接入 AI 助手](./docs/guides/agent.md) · [插件自动更新](./docs/guides/agent.md#auto-update) · [Apache-2.0](./LICENSE)
 
 </div>
 
@@ -46,6 +46,10 @@ Tuligo 把形状、部件位置和材质写进可读的 JSON 文件。你可以�
 > 把盆身改得矮一点，保持口径、釉色和机位不变。把两版放在一起比较。
 
 要按尺寸制作，请提供单位和公差。按照片创作时，可以让助手标出推定的部分。单张照片通常无法确定绝对尺寸和背面结构。
+
+### 让多个 Agent 共用最新版技能
+
+下载 [tuligo-update.py](https://github.com/Rimagination/Tuligo/releases/latest/download/tuligo-update.py)，用 Python 3.11+ 运行一次 `python tuligo-update.py enable`。它把通用 Skill 安装到 `~/.agents/skills/tuligo`，每天检查正式版。让支持本地 Skill 的助手加载此目录，也可[指定其他目录、改为手动更新或关闭](./docs/guides/agent.md#auto-update)。引擎单独安装。
 
 ### 用三条命令建一盏台灯
 

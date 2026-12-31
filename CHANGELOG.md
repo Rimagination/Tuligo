@@ -12,6 +12,7 @@
 
 ### AI 调用与核验
 
+- 新增[跨 Agent 的技能包与更新器](docs/guides/agent.md#auto-update)。显式启用后每天同步 GitHub 正式版，下载后校验 SHA-256，检测到个人修改时保留本地文件。引擎和 Python SDK 单独升级。
 - [原生 AI 调用指南](docs/guides/agent.md) 增加按任务查询的 `guide`、只读 MCP 工具 `tuligo_guide` 和可选的 `--brief` JSON 回执。覆盖参数建模、编辑、装配、人物、城市、材质、动画、EXR 后期和渲染诊断。独立人像程序单独标明适用范围。
 - 建模、绑定、城区、渲染和批处理等 8 条命令支持 `--check`。用原参数在 CPU 上预检，无需创建输出。渲染预检给出计划帧数和像素采样量。
 - **升级注意**　显式启用装配核验时，待复查的场景会在渲染前停下，CLI 返回 2。MCP 的核验未通过或需复查时返回 `isError: true`，保留结构化证据。调用方应读取 `structuredContent`。没有尺寸规则时 `geometry_passed` 仍为 null。

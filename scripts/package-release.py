@@ -1,6 +1,7 @@
 """Package a clean Windows x64 checkout after building and testing the native CLI."""
 import hashlib
 import json
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -44,6 +45,9 @@ def main():
             archive.extractall(work)
         src = work / "Tuligo"
         plugin = src / "plugins/tuligo"
+        skill = plugin / "skills/tuligo"
+        pack(out / f"tuligo-skill-{version}.zip", skill, skill.rglob("*"))
+        shutil.copyfile(src / "scripts/tuligo-update.py", out / "tuligo-update.py")
         for client in ("codex", "qoder"):
             files = [plugin / f".{client}-plugin/plugin.json", *(plugin / "skills").rglob("*")]
             if client == "codex":
@@ -70,10 +74,11 @@ def main():
             archive.getinfo("tuligo/engine/runtime/src/native/guide.json")
         sums = []
         for file in sorted(out.iterdir()):
-            with ZipFile(file) as archive:
-                bad = archive.testzip()
-                if bad:
-                    raise SystemExit(f"Damaged member in {file.name}: {bad}")
+            if file.suffix in (".zip", ".whl"):
+                with ZipFile(file) as archive:
+                    bad = archive.testzip()
+                    if bad:
+                        raise SystemExit(f"Damaged member in {file.name}: {bad}")
             with file.open("rb") as stream:
                 sums.append(f"{hashlib.file_digest(stream, 'sha256').hexdigest()}  {file.name}\n")
         (out / "SHA256SUMS.txt").write_text("".join(sums), encoding="utf8", newline="\n")
